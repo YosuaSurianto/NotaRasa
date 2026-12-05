@@ -81,6 +81,18 @@ Key Demo wajib berasal dari **Google Cloud Project yang berbeda** dari Key Dev (
 - **Dev Google Cloud Project ID (Sabtu):** `gen-lang-client-0443979092` (`Default Gemini Project`, Free tier)
 - **Demo Google Cloud Project ID (Minggu 10.00 WIB):** *(buat project baru berbeda dari `gen-lang-client-0443979092` saat ganti key Demo Minggu 10.00 WIB)*
 
+### Kuota Aktual Gemini API (`aistudio.google.com/rate-limit`, Free Tier)
+
+Dicatat langsung dari dashboard Google AI Studio (`project=gen-lang-client-0443979092`, 2026-12-05 17.48 WIB, bukan angka estimasi/laporan):
+
+| Model | RPM | TPM | RPD | Terpakai / Sisa (Sabtu 17.48 WIB) |
+| :--- | :-: | :-: | :-: | :-: |
+| `gemini-4-hydrogen` | 5 | 250K | 20 | 0 / 20 (sisa 20, peak RPM 7/5) |
+| `gemini-3.5-flash-lite` | 15 | 250K | 500 | 38 / 500 (sisa 462, peak RPM 15/15) |
+| `gemini-3.6-flash` | 5 | 250K | 20 | 0 / 20 (sisa 20, peak RPM 2/5) |
+
+**Keputusan operasional Demoday:** Pertahankan **`AI_MODE=lite`** di Vercel Production karena `gemini-3.5-flash-lite` memiliki jatah **500 RPD & 15 RPM** (25x lipat RPD Hydrogen/3.6-Flash yang hanya 20 RPD), ditambah proteksi Preset Cache (0 kuota, `<200ms`) dan SHA-256 Client Cache (`sessionStorage`).
+
 ### SOP Ganti Key Demo & Rollback (Minggu 10.00 WIB)
 
 1. Pasang `GEMINI_API_KEY` dari **Demo Project** di Vercel Dashboard -> Environment Variables (`Production`), lalu redeploy.

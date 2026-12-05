@@ -121,4 +121,36 @@ describe('cache.ts: preset cache 0 kuota (<200ms) + SHA-256 client cache', () =>
     expect(getMemoryCacheSize()).toBe(0);
     expect(getCachedExtraction(`hash-${MAX_CLIENT_CACHE_ENTRIES + 1}`, session)).toBeNull();
   });
+
+  it('hash SHA-256 dihitung dari isi byte file terkompresi, BUKAN dari nama file', async () => {
+    const bytesSame = new Uint8Array([10, 20, 30, 40, 50]);
+    const bytesDiff = new Uint8Array([10, 20, 30, 40, 99]);
+
+    const fileNameA = new File([bytesSame], 'screenshot-wa-1.jpg', { type: 'image/jpeg' });
+    const fileNameB = new File([bytesSame], 'IMG_20261205_9999.jpg', { type: 'image/jpeg' });
+    const fileSameNameDiffBytes = new File([bytesDiff], 'screenshot-wa-1.jpg', { type: 'image/jpeg' });
+
+    const hashA = await computeCanonicalInputHash({
+      rawChat: 'Bu pesan 20 box nasi kuning',
+      screenshots: [fileNameA],
+      receiptPhoto: null,
+      voiceNote: null,
+    });
+    const hashB = await computeCanonicalInputHash({
+      rawChat: 'Bu pesan 20 box nasi kuning',
+      screenshots: [fileNameB],
+      receiptPhoto: null,
+      voiceNote: null,
+    });
+    const hashDiff = await computeCanonicalInputHash({
+      rawChat: 'Bu pesan 20 box nasi kuning',
+      screenshots: [fileSameNameDiffBytes],
+      receiptPhoto: null,
+      voiceNote: null,
+    });
+
+    expect(hashA).toBeTruthy();
+    expect(hashA).toBe(hashB);
+    expect(hashA).not.toBe(hashDiff);
+  });
 });
