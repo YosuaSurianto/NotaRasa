@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ChefHat, ClipboardList, ShoppingBasket, Tag } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Pesanan", icon: ClipboardList },
+  { href: "/pesan", label: "Pesanan", icon: ClipboardList },
   { href: "/resep", label: "Resep", icon: ChefHat },
   { href: "/belanja", label: "Belanja", icon: ShoppingBasket },
   { href: "/harga-pasar", label: "Harga Pasar", icon: Tag },

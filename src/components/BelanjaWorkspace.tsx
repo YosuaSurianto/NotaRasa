@@ -227,7 +227,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
             <span>Muat 2 Contoh Pesanan Tanggal Sama</span>
           </button>
           <Link
-            href="/"
+            href="/pesan"
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97]"
           >
             <span>+ Catat Pesanan</span>
@@ -277,7 +277,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <Link
-                href="/"
+                href="/pesan"
                 className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97]"
               >
                 <span>Buka Halaman Pesanan</span>
