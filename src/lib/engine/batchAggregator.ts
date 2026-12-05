@@ -5,8 +5,10 @@ import type {
   ShoppingLineItem,
   UnitType,
 } from '../../types/notarasa';
-import { buildShoppingList, type ShoppingGroup } from './docFormatter';
-import { formatBaseQty, unitFactor } from './unitConverter';
+import { buildShoppingList, formatDateId, STALL_LABEL, type ShoppingGroup } from './docFormatter';
+import { formatRupiah } from './format';
+import { formatBaseQty, round2, unitFactor } from './unitConverter';
+import { isRealDate } from './validation';
 
 /**
  * Rekap Belanja Gabungan: menjumlahkan bahan lintas pesanan pada tanggal kirim yang sama.
@@ -41,6 +43,10 @@ export function canBatch(orders: ApprovedOrder[]): BatchCheck {
     return { ok: false, reason: 'Pesanan yang sama dipilih dua kali, belanjanya akan terhitung ganda.' };
   }
   const dates = new Set(orders.map((o) => o.extraction.deliveryDate.value));
+  // Tanggal kosong atau tidak nyata bukan "tanggal yang sama": belanja tidak bisa digabung tanpa jadwal pasti
+  if ([...dates].some((d) => !isRealDate(d))) {
+    return { ok: false, reason: 'Tanggal kirim pesanan belum diisi atau tidak valid, belum bisa digabung.' };
+  }
   if (dates.size > 1) {
     return { ok: false, reason: 'Tanggal kirim pesanan harus sama untuk digabung.' };
   }
@@ -48,6 +54,11 @@ export function canBatch(orders: ApprovedOrder[]): BatchCheck {
 }
 
 const LAYER_RANK: Record<PriceLayer, number> = { PORTAL_RESMI: 0, NOTA_UMKM: 1, ESTIMASI: 2 };
+
+/** Nama bahan tanpa keterangan dalam kurung milik satu resep. */
+function baseName(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim() || name;
+}
 
 export function aggregateShopping(orders: ApprovedOrder[]): AggregatedShopping {
   const check = canBatch(orders);
@@ -70,7 +81,9 @@ export function aggregateShopping(orders: ApprovedOrder[]): AggregatedShopping {
         priceUnits.set(key, it.priceUnit);
         continue;
       }
-      existing.normalizedBaseQty += it.normalizedBaseQty;
+      existing.normalizedBaseQty = round2(existing.normalizedBaseQty + it.normalizedBaseQty);
+      // Nama berbeda antar resep (contoh "Telur ayam (dadar iris)" dan "Telur ayam"): pakai nama dasar tanpa keterangan resep
+      if (existing.name !== it.name) existing.name = baseName(existing.name);
       existing.subtotal += it.subtotal;
       existing.cashSubtotal += cash;
       existing.orderIds.push(order.orderId);
@@ -113,4 +126,28 @@ export function aggregateShopping(orders: ApprovedOrder[]): AggregatedShopping {
     totalHppBahan: lines.reduce((s, l) => s + l.subtotal, 0),
     totalMarketCashNeeded: lines.reduce((s, l) => s + l.cashSubtotal, 0),
   };
+}
+
+/**
+ * Teks WhatsApp rekap belanja gabungan: satu daftar per lapak untuk semua pesanan di tanggal yang sama.
+ * Baris yang sebagian stoknya ada di rumah diberi tanda sendiri, karena uang belanjanya lebih kecil dari modalnya.
+ */
+export function aggregatedToWhatsApp(agg: AggregatedShopping): string {
+  const lines: string[] = [
+    '*REKAP BELANJA GABUNGAN*',
+    `Kirim: ${formatDateId(agg.deliveryDate)}`,
+    `Pesanan: ${agg.orderIds.join(', ')}`,
+  ];
+  for (const g of agg.groups) {
+    lines.push('', `*${STALL_LABEL[g.stall]}*`);
+    for (const it of g.items as AggregatedShoppingLine[]) {
+      const stock =
+        it.cashSubtotal === 0 ? ' (sudah ada di rumah)' : it.cashSubtotal < it.subtotal ? ' (sebagian ada di rumah)' : '';
+      const flag = it.needsConfirmation ? ' [perlu dicek]' : '';
+      lines.push(`[ ] ${it.name} ${it.displayQty}: ${formatRupiah(it.subtotal)}${stock}${flag}`);
+    }
+  }
+  lines.push('', `Uang belanja pasar: *${formatRupiah(agg.totalMarketCashNeeded)}*`);
+  lines.push(`Modal bahan (HPP): ${formatRupiah(agg.totalHppBahan)}`);
+  return lines.join('\n');
 }

@@ -47,24 +47,66 @@ export function makeOrderId(now: Date, sequence: number): string {
   return `NR-${wib.slice(2, 4)}${wib.slice(5, 7)}${wib.slice(8, 10)}-${String(seq).padStart(2, '0')}`;
 }
 
+/** Format nomor pesanan NR-YYMMDD-NN dengan bulan 01..12 dan hari 01..31. */
+export function isValidOrderId(id: string): boolean {
+  return /^NR-\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])-\d{2,}$/.test(id);
+}
+
 /** Tautan wa.me dengan teks siap kirim. Tanpa nomor, pengguna memilih kontak sendiri. */
 export function waLink(text: string, phone?: string): string {
   const digits = (phone ?? '').replace(/\D/g, '');
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
-/** Kata yang menandakan catatan bebas memuat uang: tidak boleh muncul di SPK Dapur. */
-const MONEY_IN_TEXT = /\brp\s*\.?\s*\d|\d+\s*(?:rb|ribu|k)\b|\bdp\b|\bharga\b|\bbayar\b|\btransfer\b/i;
+/**
+ * Batas teks aman untuk tautan wa.me. TIDAK ada angka resmi dari WhatsApp (dicek 2026-12-05,
+ * sumber tidak resmi menyebut 140 atau sekitar 1000 karakter), jadi ini ambang konservatif.
+ * Teks yang lebih panjang sebaiknya dikirim lewat tombol "Salin WA", bukan tautan.
+ */
+export const WA_LINK_MAX_TEXT_CHARS = 1000;
 
-function orderDetails(order: ApprovedOrder): { packaging: string; addons: string[]; notes: string[] } {
+export function isWaLinkSafe(text: string): boolean {
+  return text.length <= WA_LINK_MAX_TEXT_CHARS;
+}
+
+/**
+ * Isian bebas yang memuat uang: tidak boleh muncul di SPK Dapur. Mencakup Rp, rb, ribu, juta,
+ * angka berpemisah ribuan (18.000), serta kata harga, DP, bayar, transfer, HPP, margin, laba, modal.
+ */
+const MONEY_IN_TEXT =
+  /\brp\s*\.?\s*\d|\d+\s*(?:rb|ribu|k)\b|\d{1,3}(?:\.\d{3})+\b(?!\s*(?:box|dus|pcs|porsi|bungkus|gram|kg|ml|liter)\b)|\b(?:juta|rupiah|dp|harga|bayar|transfer|hpp|margin|laba|profit|modal)\b/i;
+
+/** Nama kolom revisi yang berisi uang: seluruh revisinya dibuang dari SPK. */
+const MONEY_FIELD = /harga|\bdp\b|bayar|biaya|total|ongkir|diskon|tarif|uang/i;
+
+const KITCHEN_MONEY_PLACEHOLDER = '(menyebut biaya, lihat chat asli)';
+
+/** Isian bebas untuk dokumen dapur: bila menyebut uang, diganti rujukan ke chat asli. */
+function kitchenSafe(text: string): string {
+  return MONEY_IN_TEXT.test(text) ? KITCHEN_MONEY_PLACEHOLDER : text;
+}
+
+/** Tanggal dan jam kirim untuk dokumen. Bila belum diisi, tertulis jelas, bukan kosong atau "undefined". */
+function deliveryText(date: string, time: string): string {
+  const d = date.trim() ? formatDateId(date) : '(tanggal belum diisi)';
+  const t = time.trim() ? time : '(jam belum diisi)';
+  return `${d}, ${t}`;
+}
+
+const orBlank = (value: string, fallback: string): string => (value.trim() ? value : fallback);
+
+function orderDetails(
+  order: ApprovedOrder,
+  clean: (s: string) => string = (s) => s,
+): { packaging: string; addons: string[]; notes: string[] } {
   const ex = order.extraction;
   // Kemasan memakai angka hitung (order.packagingType), bukan extraction, supaya sama dengan HPP
   const option = PACKAGING_OPTIONS[order.packagingType];
-  const note = ex.packagingNote.value.trim();
+  const note = clean(ex.packagingNote.value.trim());
   return {
     packaging: note ? `${option.label} (${note})` : option.label,
-    addons: ex.addons.map((a) => a.name),
-    notes: ex.specialNotes.map((n) => n.text),
+    addons: ex.addons.map((a) => clean(a.name)),
+    notes: ex.specialNotes.map((n) => clean(n.text)),
   };
 }
 
@@ -100,8 +142,8 @@ export function buildFaktur(order: ApprovedOrder, opts: { dpPct?: number; bankAc
   return {
     orderId: order.orderId,
     issuedAt: order.createdAt,
-    customerName: ex.customerName.value,
-    menuName: ex.menuName.value,
+    customerName: orBlank(ex.customerName.value, 'Pelanggan'),
+    menuName: orBlank(ex.menuName.value, 'Pesanan katering'),
     // Jumlah dari angka hitung, sama dengan total tagihan
     quantity: order.quantity,
     pricePerBox: order.sellPricePerBox,
@@ -125,7 +167,7 @@ export function fakturToWhatsApp(f: FakturDoc): string {
     `${f.quantity} box x ${formatRupiah(f.pricePerBox)} = ${formatRupiah(f.total)}`,
     ...f.details,
     '',
-    `Kirim: ${formatDateId(f.deliveryDate)}, ${f.deliveryTime}`,
+    `Kirim: ${deliveryText(f.deliveryDate, f.deliveryTime)}`,
     '',
     `Total: ${formatRupiah(f.total)}`,
     `DP ${f.dpPct}%: *${formatRupiah(f.dp)}*`,
@@ -155,36 +197,41 @@ export interface SpkDoc {
 
 export function buildSpk(order: ApprovedOrder, recipe?: Recipe): SpkDoc {
   const ex = order.extraction;
-  const d = orderDetails(order);
-
-  // SPK tidak boleh memuat uang: catatan bebas yang menyebut harga atau DP diganti rujukan ke chat asli
-  const notes = d.notes.map((n) => (MONEY_IN_TEXT.test(n) ? '(catatan menyebut biaya, lihat chat asli)' : n));
+  // SPK tidak boleh memuat uang: SEMUA isian bebas (catatan, nama tambahan, catatan kemasan, nama menu)
+  // yang menyebut harga atau DP diganti rujukan ke chat asli
+  const d = orderDetails(order, kitchenSafe);
+  const notes = d.notes;
+  const menuName = kitchenSafe(orBlank(ex.menuName.value, 'Pesanan katering'));
   const qty = order.quantity;
 
   const highlights: string[] = [
-    `JAM ANTAR: ${ex.deliveryTime.value}, ${formatDateId(ex.deliveryDate.value)}`,
+    `JAM ANTAR: ${orBlank(ex.deliveryTime.value, '(jam belum diisi)')}, ${
+      ex.deliveryDate.value.trim() ? formatDateId(ex.deliveryDate.value) : '(tanggal belum diisi)'
+    }`,
     `JUMLAH FINAL: ${qty} box`,
     `KEMASAN: ${d.packaging}`,
   ];
   if (d.addons.length > 0) highlights.push(`TAMBAHAN: ${d.addons.join(', ')}`);
   for (const n of notes) highlights.push(`CATATAN: ${n}`);
   for (const r of ex.cancelledRevisions) {
+    // Revisi harga atau biaya tidak relevan untuk dapur dan tidak boleh bocor ke SPK
+    if (MONEY_FIELD.test(r.field) || MONEY_IN_TEXT.test(r.oldValue) || MONEY_IN_TEXT.test(r.newValue)) continue;
     highlights.push(`REVISI ${r.field.toUpperCase()}: ${r.oldValue} sudah BATAL, jadi ${r.newValue}`);
   }
 
   const checklist = [
     'Cek semua bahan sudah lengkap',
-    recipe ? `Masak ${recipe.name} untuk ${qty} porsi` : `Masak ${ex.menuName.value} untuk ${qty} porsi`,
+    recipe ? `Masak ${recipe.name} untuk ${qty} porsi` : `Masak ${menuName} untuk ${qty} porsi`,
     `Siapkan kemasan: ${d.packaging}`,
     ...(d.addons.length > 0 ? [`Siapkan tambahan: ${d.addons.join(', ')}`] : []),
     ...notes.map((n) => `Perhatikan: ${n}`),
     `Hitung ulang isi box: harus ${qty}`,
-    `Siap diantar ${ex.deliveryTime.value}`,
+    `Siap diantar ${orBlank(ex.deliveryTime.value, '(jam belum diisi)')}`,
   ];
 
   return {
     orderId: order.orderId,
-    menuName: ex.menuName.value,
+    menuName,
     quantity: qty,
     deliveryDate: ex.deliveryDate.value,
     deliveryTime: ex.deliveryTime.value,
@@ -224,15 +271,38 @@ export interface ShoppingGroup {
   cashSubtotal: number;
 }
 
+/** Identitas pesanan di kepala Daftar Belanja, supaya ketiga dokumen merujuk pesanan dan angka yang sama. */
+export interface ShoppingMeta {
+  orderId: string;
+  menuName: string;
+  quantity: number;
+  deliveryDate: string;
+  deliveryTime: string;
+}
+
 export interface ShoppingListDoc {
   groups: ShoppingGroup[];
   /** Modal Bahan (HPP). Tidak berubah oleh checkbox stok rumah. */
   totalHppBahan: number;
   /** Uang Belanja Pasar. Hanya item yang tidak ada di rumah. */
   totalMarketCashNeeded: number;
+  /** Ada bila dibuat dari satu pesanan (buildShoppingListForOrder). Rekap gabungan tidak memilikinya. */
+  meta?: ShoppingMeta;
 }
 
-export function buildShoppingList(items: ShoppingLineItem[]): ShoppingListDoc {
+/** Daftar Belanja satu pesanan, lengkap dengan nomor pesanan, jumlah, dan jadwal kirim. */
+export function buildShoppingListForOrder(order: ApprovedOrder): ShoppingListDoc {
+  const ex = order.extraction;
+  return buildShoppingList(order.shoppingItems, {
+    orderId: order.orderId,
+    menuName: orBlank(ex.menuName.value, 'Pesanan katering'),
+    quantity: order.quantity,
+    deliveryDate: ex.deliveryDate.value,
+    deliveryTime: ex.deliveryTime.value,
+  });
+}
+
+export function buildShoppingList(items: ShoppingLineItem[], meta?: ShoppingMeta): ShoppingListDoc {
   const groups: ShoppingGroup[] = [];
   for (const stall of STALL_ORDER) {
     const inStall = items.filter((it) => it.stall === stall);
@@ -249,11 +319,17 @@ export function buildShoppingList(items: ShoppingLineItem[]): ShoppingListDoc {
     groups,
     totalHppBahan: items.reduce((s, it) => s + it.subtotal, 0),
     totalMarketCashNeeded: items.reduce((s, it) => s + (it.alreadyInStock ? 0 : it.subtotal), 0),
+    ...(meta ? { meta } : {}),
   };
 }
 
 export function shoppingToWhatsApp(doc: ShoppingListDoc, title = 'DAFTAR BELANJA PASAR'): string {
-  const lines: string[] = [`*${title}*`];
+  const m = doc.meta;
+  const lines: string[] = [m ? `*${title} ${m.orderId}*` : `*${title}*`];
+  if (m) {
+    lines.push(`${m.menuName}: ${m.quantity} box`);
+    lines.push(`Kirim: ${deliveryText(m.deliveryDate, m.deliveryTime)}`);
+  }
   for (const g of doc.groups) {
     lines.push('', `*${g.label}*`);
     for (const it of g.items) {
@@ -265,4 +341,88 @@ export function shoppingToWhatsApp(doc: ShoppingListDoc, title = 'DAFTAR BELANJA
   lines.push('', `Uang belanja pasar: *${formatRupiah(doc.totalMarketCashNeeded)}*`);
   lines.push(`Modal bahan (HPP): ${formatRupiah(doc.totalHppBahan)}`);
   return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// Satu sumber, tiga dokumen, angka identik
+// ---------------------------------------------------------------------------
+
+export interface DocumentSet {
+  faktur: FakturDoc;
+  spk: SpkDoc;
+  shopping: ShoppingListDoc;
+  texts: { faktur: string; spk: string; shopping: string };
+  /** Daftar ketidaksesuaian antar dokumen. Kosong berarti ketiganya konsisten. */
+  problems: string[];
+}
+
+const SPK_MONEY_LEAK = /\brp\s*\.?\s*\d|\brupiah\b|\bhpp\b|\bmargin\b|\blaba\b|\bprofit\b|\bmodal\b|\bdp\b/i;
+const FAKTUR_COST_LEAK = /\bhpp\b|\bmargin\b|\blaba\b|\bprofit\b|\bmodal\b/i;
+
+/**
+ * Periksa bahwa Faktur, SPK, dan Daftar Belanja dari satu pesanan memuat angka dan identitas yang
+ * sama: nomor pesanan, jumlah, jadwal kirim, bahan beserta takarannya, dan total uang. Juga
+ * memastikan SPK tidak memuat uang dan Faktur tidak membocorkan HPP atau margin.
+ */
+export function checkDocumentConsistency(
+  order: ApprovedOrder,
+  docs: Pick<DocumentSet, 'faktur' | 'spk' | 'shopping' | 'texts'>,
+): string[] {
+  const { faktur, spk, shopping, texts } = docs;
+  const problems: string[] = [];
+
+  if (!isValidOrderId(order.orderId)) problems.push(`Nomor pesanan "${order.orderId}" tidak sesuai format NR-YYMMDD-NN.`);
+  const ids = [faktur.orderId, spk.orderId, shopping.meta?.orderId];
+  if (ids.some((id) => id !== order.orderId)) problems.push('Nomor pesanan berbeda antar dokumen.');
+  for (const [name, text] of Object.entries(texts)) {
+    if (!text.includes(order.orderId)) problems.push(`Teks ${name} tidak memuat nomor pesanan.`);
+  }
+
+  const qtys = [order.quantity, faktur.quantity, spk.quantity, shopping.meta?.quantity];
+  if (qtys.some((q) => q !== order.quantity)) problems.push('Jumlah box berbeda antar dokumen.');
+
+  const when = (date: string | undefined, time: string | undefined) => `${date}|${time}`;
+  const w = when(faktur.deliveryDate, faktur.deliveryTime);
+  if (when(spk.deliveryDate, spk.deliveryTime) !== w || when(shopping.meta?.deliveryDate, shopping.meta?.deliveryTime) !== w) {
+    problems.push('Tanggal atau jam kirim berbeda antar dokumen.');
+  }
+
+  if (faktur.quantity * faktur.pricePerBox !== faktur.total || faktur.total !== order.totalRevenue) {
+    problems.push('Faktur: jumlah x harga per box tidak sama dengan total tagihan.');
+  }
+  if (faktur.dp + faktur.remaining !== faktur.total) problems.push('Faktur: DP ditambah sisa tidak sama dengan total.');
+
+  const items = shopping.groups.flatMap((g) => g.items);
+  const sameIngredients =
+    spk.ingredients.length === order.shoppingItems.length &&
+    order.shoppingItems.every(
+      (it, i) => spk.ingredients[i].name === it.name && spk.ingredients[i].displayQty === it.displayQty,
+    ) &&
+    items.length === order.shoppingItems.length;
+  if (!sameIngredients) problems.push('Bahan atau takaran di SPK berbeda dari Daftar Belanja.');
+
+  if (shopping.totalHppBahan !== order.totalHppBahan || shopping.totalMarketCashNeeded !== order.totalMarketCashNeeded) {
+    problems.push('Total Daftar Belanja berbeda dari total pesanan.');
+  }
+
+  if (SPK_MONEY_LEAK.test(texts.spk)) problems.push('SPK memuat angka atau kata yang menyangkut uang.');
+  if (FAKTUR_COST_LEAK.test(texts.faktur)) problems.push('Faktur memuat HPP atau margin.');
+  return problems;
+}
+
+/** Bangun ketiga dokumen dari SATU ApprovedOrder, beserta teks WhatsApp dan hasil pemeriksaan konsistensi. */
+export function buildDocumentSet(
+  order: ApprovedOrder,
+  recipe?: Recipe,
+  opts: { dpPct?: number; bankAccount?: string } = {},
+): DocumentSet {
+  const faktur = buildFaktur(order, opts);
+  const spk = buildSpk(order, recipe);
+  const shopping = buildShoppingListForOrder(order);
+  const texts = {
+    faktur: fakturToWhatsApp(faktur),
+    spk: spkToWhatsApp(spk),
+    shopping: shoppingToWhatsApp(shopping),
+  };
+  return { faktur, spk, shopping, texts, problems: checkDocumentConsistency(order, { faktur, spk, shopping, texts }) };
 }
