@@ -113,6 +113,115 @@ export function isSupportedImageFile(input: Pick<Blob, 'type'> & { name?: string
   return false;
 }
 
+const HEIC_EXTENSION_REGEX = /\.(heic|heif)$/i;
+const HEIC_MIME_REGEX = /^image\/hei[cf](-sequence)?$/i;
+const HEIC_BRANDS: ReadonlySet<string> = new Set([
+  'heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1',
+]);
+
+export const HEIC_REJECTED_MESSAGE =
+  'Format HEIC dari iPhone belum didukung. Ubah ke JPG atau ambil screenshot, lalu unggah lagi.';
+
+function asciiAt(bytes: Uint8Array, offset: number, length: number): string {
+  let out = '';
+  for (let i = 0; i < length && offset + i < bytes.length; i++) {
+    out += String.fromCharCode(bytes[offset + i]);
+  }
+  return out;
+}
+
+/** Deteksi HEIC/HEIF dari nama, MIME, atau byte (kotak ftyp), supaya nama file palsu tetap tertangkap. */
+export function isHeicFile(
+  input: Pick<Blob, 'type'> & { name?: string },
+  head?: Uint8Array,
+): boolean {
+  if (HEIC_MIME_REGEX.test(input.type || '')) {
+    return true;
+  }
+  if (HEIC_EXTENSION_REGEX.test(input.name || '')) {
+    return true;
+  }
+  if (head && head.length >= 12 && asciiAt(head, 4, 4) === 'ftyp') {
+    return HEIC_BRANDS.has(asciiAt(head, 8, 4).toLowerCase());
+  }
+  return false;
+}
+
+/**
+ * Cek apakah gambar membawa metadata tertanam (EXIF/GPS, XMP, IPTC) yang harus dibuang.
+ * Dipakai untuk menolak jalur passthrough: file kecil tidak boleh diteruskan apa adanya
+ * kalau masih membawa lokasi GPS atau tag orientasi.
+ */
+export function hasEmbeddedMetadata(bytes: Uint8Array): boolean {
+  // JPEG: segmen APP1 (Exif/XMP) dan APP13 (IPTC) sebelum data gambar (SOS).
+  if (bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let offset = 2;
+    while (offset + 4 <= bytes.length) {
+      if (bytes[offset] !== 0xff) {
+        return false;
+      }
+      const marker = bytes[offset + 1];
+      if (marker === 0xff) {
+        offset += 1;
+        continue;
+      }
+      if (marker === 0xda || marker === 0xd9) {
+        return false;
+      }
+      const segmentLength = (bytes[offset + 2] << 8) | bytes[offset + 3];
+      if (marker === 0xe1 || marker === 0xed) {
+        const tag = asciiAt(bytes, offset + 4, 29);
+        if (tag.startsWith('Exif') || tag.startsWith('http://ns.adobe.com/xap') || marker === 0xed) {
+          return true;
+        }
+      }
+      if (segmentLength < 2) {
+        return false;
+      }
+      offset += 2 + segmentLength;
+    }
+    return false;
+  }
+
+  // PNG: chunk eXIf, atau iTXt berisi XMP.
+  if (bytes.length > 8 && asciiAt(bytes, 1, 3) === 'PNG') {
+    let offset = 8;
+    while (offset + 8 <= bytes.length) {
+      const length =
+        ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0;
+      const type = asciiAt(bytes, offset + 4, 4);
+      if (type === 'eXIf') {
+        return true;
+      }
+      if (type === 'iTXt' && asciiAt(bytes, offset + 8, 17) === 'XML:com.adobe.xmp') {
+        return true;
+      }
+      if (type === 'IDAT' || type === 'IEND') {
+        return false;
+      }
+      offset += 12 + length;
+    }
+    return false;
+  }
+
+  // WebP: chunk EXIF atau XMP di dalam kontainer RIFF.
+  if (bytes.length > 12 && asciiAt(bytes, 0, 4) === 'RIFF' && asciiAt(bytes, 8, 4) === 'WEBP') {
+    let offset = 12;
+    while (offset + 8 <= bytes.length) {
+      const type = asciiAt(bytes, offset, 4);
+      if (type === 'EXIF' || type === 'XMP ') {
+        return true;
+      }
+      const length =
+        (bytes[offset + 4] | (bytes[offset + 5] << 8) | (bytes[offset + 6] << 16) | (bytes[offset + 7] << 24)) >>> 0;
+      offset += 8 + length + (length % 2);
+    }
+    return false;
+  }
+
+  return false;
+}
+
 /** Ganti ekstensi nama file agar sesuai dengan MIME type hasil kompresi. */
 export function replaceFileExtension(filename: string, mimeType: OutputImageMimeType): string {
   const ext = mimeType === 'image/webp' ? 'webp' : mimeType === 'image/png' ? 'png' : 'jpg';
@@ -435,6 +544,10 @@ export async function compressImageToUnder200KB(
   if (!input || input.size === 0) {
     throw new Error('File gambar kosong atau tidak ditemukan.');
   }
+  const headBytes = new Uint8Array(await input.slice(0, 32).arrayBuffer());
+  if (isHeicFile({ type: input.type, name: originalName }, headBytes)) {
+    throw new Error(HEIC_REJECTED_MESSAGE);
+  }
   if (!isSupportedImageFile({ type: input.type, name: originalName })) {
     throw new Error('Format file belum didukung. Unggah gambar JPG, PNG, atau WebP.');
   }
@@ -452,12 +565,17 @@ export async function compressImageToUnder200KB(
     const originalHeight = decoded.height;
 
     const normalizedInputType = input.type.toLowerCase();
-    const canPassthrough =
+    const passthroughCandidate =
       !forceReencode &&
       input.size <= maxBytes &&
       originalWidth <= maxDimension &&
       originalHeight <= maxDimension &&
       PASSTHROUGH_MIME_TYPES.has(normalizedInputType);
+    // File kecil yang masih membawa EXIF/GPS/XMP tidak boleh diteruskan apa adanya:
+    // render ulang lewat canvas membuang metadata dan menerapkan orientasi foto.
+    const canPassthrough =
+      passthroughCandidate &&
+      !hasEmbeddedMetadata(new Uint8Array(await input.arrayBuffer()));
 
     if (canPassthrough) {
       return finalizeResult({
