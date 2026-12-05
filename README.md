@@ -46,6 +46,38 @@ npm run build      # production build Next.js
 - **Cache 2 Lapis:** Preset Demo Cache statis (`src/data/demoPresets.ts`, 0 kuota, `<200ms`) + SHA-256 Client Cache (`src/lib/ai/cache.ts`, `sessionStorage`, LRU maks. 5 entri).
 - **Anti-413 Vercel Hobby:** Kompresi gambar di browser <200 KB/foto, batas VN <=1,5 MB, batas total payload <=3,5 MB, validasi magic-byte di server.
 
+### Diagram AI vs Kode Deterministik
+
+```mermaid
+flowchart LR
+  IN["Input Pesanan\n(Chat WA, 1-3 Screenshot, 1 Nota, 1 VN)"] --> CACHE{"Preset / Cache\nSHA-256?"}
+  CACHE -- "Ya (<200ms, 0 kuota)" --> EXT["JSON Fakta Terstruktur\n+ Kutipan Sumber"]
+  CACHE -- "Tidak" --> AI["AI Gemini Cascade\n(HANYA membaca & ekstrak fakta\n+ sourceQuote + needsReview)"]
+  AI -- "Gagal / Timeout" --> MANUAL["Mode Isi Manual\n(tetap lanjut tanpa blokir)"]
+  AI --> EXT
+  MANUAL --> EXT
+  EXT --> ENGINE["Kode TypeScript Deterministik (src/lib/engine/)\n- unitConverter: konversi kg/ons/g/L/ml\n- hppCalculator: HPP 3 lapis, margin, saran Rp500, DP 50%\n- batchAggregator: gabung belanja per lapak"]
+  ENGINE --> GATE{"Gerbang Manusia\n(Pemilik Cek Item Kuning)"}
+  GATE -- "Setuju & Terbitkan" --> DOCS["3 Dokumen Sinkron\nFaktur DP | SPK Dapur (tanpa harga) | Daftar Belanja"]
+```
+
+### Batas Tegas AI vs Kode
+
+| Aspek | Peran AI (`src/lib/ai/*`) | Peran Kode Deterministik (`src/lib/engine/*`) |
+| :--- | :--- | :--- |
+| **Ekstraksi Chat / VN / Nota** | Membaca chat campur bahasa Jawa, revisi batal, catatan, dan angka nota mentah beserta `sourceQuote`. | Validasi skema ketat (`Zod`), validasi tanggal/jam kalender (`dateTimeParser.ts`), dan deteksi kutipan (*quote grounding*). |
+| **Harga Bahan & Add-on** | **Dilarang** menentukan harga pasar, HPP, atau biaya add-on. | Menggunakan 3 lapis: `ownerPrices` / Nota UMKM dikonfirmasi -> Snapshot Jogja (`marketPricesJogja.ts`) -> Estimasi kuning; add-on dari `addonCatalog.ts`. |
+| **Perhitungan & Konversi** | **Dilarang** menghitung total, DP, margin, atau konversi satuan. | Konversi `kg`/`ons`/`gram` & `liter`/`ml` (`unitConverter.ts`), hitung HPP 3 lapis, margin 1 desimal, dan saran harga kelipatan Rp500 (`hppCalculator.ts`). |
+| **Dokumen & Pengamanan** | Tidak boleh meloloskan angka ragu atau nota buram secara otomatis. | Mengunci penerbitan sampai item kuning dicentang pemilik (`canPublishDocuments`), menyaring kebocoran harga dari SPK Dapur (`docFormatter.ts`). |
+
+## Etika Data & Privasi UMKM
+
+- **Data Demo Tersamar:** Seluruh contoh chat (`Bu Rina`, `Pak Budi`), nomor rekening fiktif (`BCA 1234 5678 90 a.n. Dapur Contoh`), serta lampiran demo adalah data simulasi, bukan data pelanggan asli.
+- **Tanpa Login & Tanpa Database Cloud:** Tidak ada pembuatan akun, database server, maupun tracker analitik. Pesanan, resep kustom, dan harga pasar tersimpan lokal di browser pemilik (`localStorage` & `sessionStorage`).
+- **Minimasi Media & Metadata:** Foto dikompresi di browser lewat `<canvas>` (<200 KB) sehingga metadata EXIF terhapus sebelum dikirim ke API; file tidak disimpan permanen di server dan log terstruktur hanya mencatat metadata teknis (`evt`, `modelUsed`, `latencyMs`, `errorCode`) tanpa isi chat, nama pelanggan, atau API key.
+- **Transparansi Sumber Harga:** Data `hargapangan.jogjakota.go.id` dan PIHPS BI memakai snapshot bertanggal (2 Des 2026) tanpa *scraping* live; angka yang belum memiliki sumber resmi selalu ditandai kuning (`Lapis 3 · Estimasi`) agar pemilik tidak menganggapnya harga resmi.
+- **Kendali Penuh di Tangan Pemilik (*Human-in-the-Loop*):** AI hanya menyusun draf dengan kutipan sumber; pemilik usaha selalu memverifikasi dan menyetujui angka sebelum dokumen diterbitkan.
+
 ## Audit Guardrail Daftar Blokir (PRD Bagian 03)
 
 Audit kode dilakukan langsung terhadap `package.json`, struktur route `src/app/`, kode sumber `src/`, `.env.example`, dan `.gitignore`.
