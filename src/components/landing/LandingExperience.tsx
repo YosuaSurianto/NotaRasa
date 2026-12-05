@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SUMBU_STOPS, SumbuGauge } from "./SumbuGauge";
+import { SECTION_STOPS, SumbuGauge } from "./SumbuGauge";
 
 // Exact scroll ranges synchronized 1:1 to our 144-frame One-Shot Blender EEVEE flight
 const BEAT_WINDOWS = [
@@ -74,7 +74,6 @@ export function LandingExperience() {
   const runwayRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
-  const mobileReadoutRef = useRef<HTMLSpanElement>(null);
 
   const [activeStop, setActiveStop] = useState(0);
   const [videoReady, setVideoReady] = useState(false);
@@ -124,12 +123,9 @@ export function LandingExperience() {
         }
       }
 
-      // 2. Drive desktop 2px progress hairline + mobile bottom dock km readout
+      // 2. Drive desktop 2px progress hairline
       if (progressBarRef.current) {
         progressBarRef.current.style.transform = `scaleX(${p.toFixed(4)})`;
-      }
-      if (mobileReadoutRef.current) {
-        mobileReadoutRef.current.textContent = `${(p * 3.0).toFixed(1)} km`;
       }
 
       // 3. Drive 6 editorial compositions smoothly via GPU opacity + transform
@@ -233,7 +229,6 @@ export function LandingExperience() {
       <SumbuGauge
         activeStop={activeStop}
         progressBarRef={progressBarRef}
-        mobileReadoutRef={mobileReadoutRef}
         onSelectStop={handleJumpToProgress}
       />
 
@@ -298,7 +293,7 @@ export function LandingExperience() {
                   id="hero-title"
                   className={`font-display text-[clamp(2.45rem,10vw,6rem)] font-black leading-[0.94] tracking-[-0.035em] text-[#FFFDF9] ${SHADOW_DISPLAY}`}
                 >
-                  NotaRasa.
+                  NotaRasa
                 </h1>
 
                 <p
@@ -312,15 +307,14 @@ export function LandingExperience() {
                 <div className="mt-4 flex flex-wrap items-center gap-4 sm:mt-6 sm:gap-6 lg:mt-8">
                   <Link
                     href="/pesan"
-                    className="group inline-flex min-h-[44px] items-center gap-2.5 bg-[#FFFDF9] px-5 text-xs font-bold text-[#1C120E] whitespace-nowrap transition-colors duration-200 hover:bg-[#F5B84C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F5B84C] active:scale-[0.98] sm:min-h-[48px] sm:px-6 sm:text-sm"
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-[#F5B84C] px-6 text-xs font-bold text-[#18110E] whitespace-nowrap transition-colors duration-200 hover:bg-[#FFFDF9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F5B84C] active:scale-[0.98] sm:min-h-[48px] sm:px-7 sm:text-sm"
                   >
-                    <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-accent" />
-                    <span>Mulai catat pesanan</span>
+                    Mulai catat pesanan
                   </Link>
 
                   <button
                     type="button"
-                    onClick={() => handleJumpToProgress(SUMBU_STOPS[1].progress)}
+                    onClick={() => handleJumpToProgress(SECTION_STOPS[1].progress)}
                     className={`group inline-flex min-h-[44px] items-center text-xs font-semibold text-[#FFFDF9] whitespace-nowrap transition-colors hover:text-[#F5B84C] sm:text-sm cursor-pointer ${SHADOW_BODY}`}
                   >
                     <span className="border-b border-[#FFFDF9]/65 pb-0.5 transition-colors group-hover:border-[#F5B84C]">
@@ -366,7 +360,7 @@ export function LandingExperience() {
               <div className="max-w-[46rem]">
                 <h2
                   id="tentang-title"
-                  className={`max-w-[20ch] font-display text-[1.45rem] font-extrabold leading-[1.06] tracking-[-0.025em] text-[#FFFDF9] [@media(max-height:700px)]:text-[1.18rem] min-[375px]:text-[1.65rem] sm:text-3xl lg:text-[2.65rem] ${SHADOW_DISPLAY}`}
+                  className={`max-w-[20ch] font-display text-[1.45rem] font-extrabold leading-[1.06] tracking-[-0.025em] text-[#FFFDF9] [@media(max-width:1023px)_and_(max-height:700px)]:text-[1.18rem] min-[375px]:text-[1.65rem] sm:text-3xl lg:text-[2.65rem] ${SHADOW_DISPLAY}`}
                 >
                   Asisten administrasi katering rumahan, dari chat WhatsApp sampai ke pasar.
                 </h2>
@@ -412,17 +406,6 @@ export function LandingExperience() {
                     </p>
                   </li>
                 </ol>
-
-                <div className="mt-1 sm:mt-3 lg:mt-4">
-                  <Link
-                    href="/harga-pasar"
-                    className={`group inline-flex min-h-[44px] items-center text-xs font-semibold text-[#F5B84C] whitespace-nowrap transition-colors hover:text-[#FFFDF9] sm:text-sm ${SHADOW_BODY}`}
-                  >
-                    <span className="border-b border-[#F5B84C]/70 pb-0.5 transition-colors group-hover:border-[#FFFDF9]">
-                      Lihat acuan harga pasar Jogja
-                    </span>
-                  </Link>
-                </div>
               </div>
             </section>
 
@@ -489,7 +472,7 @@ export function LandingExperience() {
               style={{ opacity: 0, visibility: "hidden", pointerEvents: "none" }}
               className="absolute inset-x-4 bottom-[68px] top-14 flex flex-col justify-end sm:inset-x-8 sm:bottom-[76px] lg:inset-x-10 lg:bottom-16 lg:top-24 lg:justify-center"
             >
-              <div className="max-w-[27.5rem] border border-[#2B1E17]/15 bg-[#F5EFE6] px-4 py-3.5 text-[#1E1410] [@media(max-height:750px)]:px-3.5 [@media(max-height:750px)]:py-2.5 sm:px-6 sm:py-5 lg:px-7 lg:py-6">
+              <div className="max-w-[27.5rem] border border-[#2B1E17]/15 bg-[#F5EFE6] px-4 py-3.5 text-[#1E1410] [@media(max-width:1023px)_and_(max-height:750px)]:px-3.5 [@media(max-width:1023px)_and_(max-height:750px)]:py-2.5 sm:px-6 sm:py-5 lg:px-7 lg:py-6">
                 <div className="flex items-center justify-between gap-2 border-b border-dashed border-[#2B1E17]/28 pb-1.5 font-mono text-[10px] text-[#6B5447] sm:pb-2 sm:text-[11px]">
                   <span>Cara kerja mesin</span>
                   <span className="nr-tabular">3 lapis pengaman</span>
@@ -497,12 +480,12 @@ export function LandingExperience() {
 
                 <h2
                   id="cara-title"
-                  className="mt-2 font-display text-[1.15rem] font-extrabold leading-[1.08] tracking-[-0.02em] text-[#1E1410] [@media(max-height:750px)]:mt-1.5 [@media(max-height:750px)]:text-[1.05rem] min-[375px]:text-[1.3rem] sm:mt-3.5 sm:text-2xl lg:text-[1.75rem]"
+                  className="mt-2 font-display text-[1.15rem] font-extrabold leading-[1.08] tracking-[-0.02em] text-[#1E1410] [@media(max-width:1023px)_and_(max-height:750px)]:mt-1.5 [@media(max-width:1023px)_and_(max-height:750px)]:text-[1.05rem] min-[375px]:text-[1.3rem] sm:mt-3.5 sm:text-2xl lg:text-[1.75rem]"
                 >
                   AI membaca revisi. Kode yang menghitung uangnya.
                 </h2>
 
-                <dl className="mt-2 divide-y divide-dashed divide-[#2B1E17]/22 border-t border-dashed border-[#2B1E17]/28 [@media(max-height:750px)]:mt-1.5 sm:mt-4">
+                <dl className="mt-2 divide-y divide-dashed divide-[#2B1E17]/22 border-t border-dashed border-[#2B1E17]/28 [@media(max-width:1023px)_and_(max-height:750px)]:mt-1.5 sm:mt-4">
                   <div className="py-1.5 [@media(min-height:760px)]:py-2 sm:py-2.5">
                     <dt className="font-display text-xs font-bold text-[#9A3412] sm:text-sm">
                       Ekstraksi berkutipan
@@ -532,7 +515,7 @@ export function LandingExperience() {
                   </div>
                 </dl>
 
-                <p className="mt-1.5 border-t border-dashed border-[#2B1E17]/28 pt-2 font-mono text-[10px] text-[#6B5447] [@media(max-height:750px)]:hidden sm:text-[11px] lg:block">
+                <p className="mt-1.5 border-t border-dashed border-[#2B1E17]/28 pt-2 font-mono text-[10px] text-[#6B5447] [@media(max-width:1023px)_and_(max-height:750px)]:hidden sm:text-[11px] lg:block">
                   Dokumen tidak terbit sebelum pemilik menyetujui setiap angka.
                 </p>
               </div>
@@ -550,7 +533,7 @@ export function LandingExperience() {
               <div className="max-w-[30rem] lg:border lg:border-[#FFFDF9]/12 lg:bg-[#140E0B] lg:px-7 lg:py-6">
                 <h2
                   id="fitur-title"
-                  className={`font-display text-[1.45rem] font-extrabold leading-[1.06] tracking-[-0.025em] text-[#FFFDF9] [@media(max-height:700px)]:text-[1.15rem] min-[375px]:text-[1.6rem] sm:text-3xl lg:text-[2.1rem] lg:[text-shadow:none] ${SHADOW_DISPLAY}`}
+                  className={`font-display text-[1.45rem] font-extrabold leading-[1.06] tracking-[-0.025em] text-[#FFFDF9] [@media(max-width:1023px)_and_(max-height:700px)]:text-[1.15rem] min-[375px]:text-[1.6rem] sm:text-3xl lg:text-[2.1rem] lg:[text-shadow:none] ${SHADOW_DISPLAY}`}
                 >
                   Empat alat kerja dalam satu ruang.
                 </h2>
@@ -567,7 +550,7 @@ export function LandingExperience() {
                         <span className="font-display text-[13px] font-bold text-[#FFFDF9] transition-colors group-hover:text-[#F5B84C] sm:text-[15px] lg:text-base">
                           {item.title}
                         </span>
-                        <span className="mt-0.5 text-[11px] leading-snug text-[#E6DBD0] [@media(max-height:700px)]:line-clamp-1 sm:text-xs sm:leading-relaxed">
+                        <span className="mt-0.5 text-[11px] leading-snug text-[#E6DBD0] [@media(max-width:1023px)_and_(max-height:700px)]:line-clamp-1 sm:text-xs sm:leading-relaxed">
                           {item.summary}
                         </span>
                       </Link>
@@ -604,10 +587,9 @@ export function LandingExperience() {
                 <div className="mt-4 flex flex-wrap items-center gap-4 sm:mt-6 sm:gap-6 lg:mt-8">
                   <Link
                     href="/pesan"
-                    className="group inline-flex min-h-[44px] items-center gap-2.5 bg-[#FFFDF9] px-5 text-xs font-bold text-[#1C120E] whitespace-nowrap transition-colors duration-200 hover:bg-[#F5B84C] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F5B84C] active:scale-[0.98] sm:min-h-[48px] sm:px-6 sm:text-sm"
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-[#F5B84C] px-6 text-xs font-bold text-[#18110E] whitespace-nowrap transition-colors duration-200 hover:bg-[#FFFDF9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F5B84C] active:scale-[0.98] sm:min-h-[48px] sm:px-7 sm:text-sm"
                   >
-                    <span aria-hidden="true" className="h-2 w-2 shrink-0 bg-accent" />
-                    <span>Buka Ruang Kerja NotaRasa</span>
+                    Coba sekarang
                   </Link>
 
                   <button
@@ -616,7 +598,7 @@ export function LandingExperience() {
                     className={`group inline-flex min-h-[44px] items-center text-xs font-semibold text-[#E2D6C8] whitespace-nowrap transition-colors hover:text-[#FFFDF9] sm:text-sm cursor-pointer ${SHADOW_BODY}`}
                   >
                     <span className="border-b border-[#E2D6C8]/55 pb-0.5 transition-colors group-hover:border-[#FFFDF9]">
-                      Kembali ke Tugu
+                      Kembali ke atas
                     </span>
                   </button>
                 </div>
