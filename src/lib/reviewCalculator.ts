@@ -941,3 +941,132 @@ export function shoppingToWhatsApp(
   lines.push(`Modal bahan (HPP): ${formatRupiah(doc.totalHppBahan)}`);
   return lines.join('\n');
 }
+
+// ---------------------------------------------------------------------------
+// Rekap Belanja Gabungan Lintas Pesanan (SCRUM-29 /belanja)
+// ---------------------------------------------------------------------------
+
+export interface AggregatedShoppingLine extends StoredShoppingLineItem {
+  cashSubtotal: number;
+  orderIds: string[];
+}
+
+export interface AggregatedShopping {
+  deliveryDate: string;
+  orderIds: string[];
+  lines: AggregatedShoppingLine[];
+  groups: ShoppingGroup[];
+  totalHppBahan: number;
+  totalMarketCashNeeded: number;
+}
+
+export type BatchCheck =
+  | { ok: true; deliveryDate: string }
+  | { ok: false; reason: string };
+
+/** Bisa digabung bila ada 2+ pesanan dan semuanya bertanggal kirim sama. */
+export function canBatch(orders: readonly StoredApprovedOrder[]): BatchCheck {
+  if (orders.length < 2) {
+    return { ok: false, reason: 'Pilih minimal 2 pesanan untuk digabung.' };
+  }
+  const dates = new Set(orders.map((o) => o.extraction.deliveryDate.value.trim()));
+  if (dates.size > 1) {
+    return {
+      ok: false,
+      reason: 'Tanggal kirim pesanan harus sama agar bisa digabung ke satu daftar belanja.',
+    };
+  }
+  const onlyDate = [...dates][0] ?? '';
+  if (!onlyDate) {
+    return {
+      ok: false,
+      reason: 'Tanggal kirim pada pesanan terpilih belum diisi.',
+    };
+  }
+  return { ok: true, deliveryDate: onlyDate };
+}
+
+const LAYER_RANK: Readonly<Record<PriceLayer, number>> = {
+  PORTAL_RESMI: 0,
+  NOTA_UMKM: 1,
+  ESTIMASI: 2,
+};
+
+/**
+ * Gabungkan bahan dari 2+ pesanan pada tanggal kirim sama setelah normalisasi satuan dasar
+ * (mis. 500 g + 0,5 kg menjadi satu baris "1 kg", atau 5 kg + 4 kg menjadi "9 kg").
+ */
+export function aggregateShopping(
+  orders: readonly StoredApprovedOrder[],
+): AggregatedShopping {
+  const check = canBatch(orders);
+  if (!check.ok) {
+    throw new Error(check.reason);
+  }
+
+  const byKey = new Map<string, AggregatedShoppingLine>();
+  const stockAll = new Map<string, boolean>();
+  const labels = new Map<string, Set<string>>();
+  const priceUnits = new Map<string, UnitType>();
+
+  for (const order of orders) {
+    for (const it of order.shoppingItems) {
+      const key = `${it.ingredientId}|${it.baseUnit}`;
+      const cash = it.alreadyInStock ? 0 : it.subtotal;
+      const existing = byKey.get(key);
+      if (!existing) {
+        byKey.set(key, { ...it, cashSubtotal: cash, orderIds: [order.orderId] });
+        stockAll.set(key, it.alreadyInStock);
+        labels.set(key, new Set([it.sourceLabel]));
+        priceUnits.set(key, it.priceUnit);
+        continue;
+      }
+      existing.normalizedBaseQty += it.normalizedBaseQty;
+      existing.subtotal += it.subtotal;
+      existing.cashSubtotal += cash;
+      if (!existing.orderIds.includes(order.orderId)) {
+        existing.orderIds.push(order.orderId);
+      }
+      existing.needsConfirmation = existing.needsConfirmation || it.needsConfirmation;
+      if (LAYER_RANK[it.priceLayer] > LAYER_RANK[existing.priceLayer]) {
+        existing.priceLayer = it.priceLayer;
+      }
+      stockAll.set(key, (stockAll.get(key) ?? false) && it.alreadyInStock);
+      labels.get(key)?.add(it.sourceLabel);
+    }
+  }
+
+  const lines: AggregatedShoppingLine[] = [...byKey.entries()].map(([key, line]) => {
+    const priceUnit = priceUnits.get(key) ?? line.priceUnit;
+    const baseUnit: BaseUnit = line.baseUnit;
+    return {
+      ...line,
+      baseUnit,
+      priceUnit,
+      displayQty: formatBaseQty(line.normalizedBaseQty, baseUnit),
+      unitPrice:
+        line.normalizedBaseQty > 0
+          ? Math.round((line.subtotal * unitFactor(priceUnit)) / line.normalizedBaseQty)
+          : line.unitPrice,
+      sourceLabel: [...(labels.get(key) ?? [])].join(' + '),
+      alreadyInStock: stockAll.get(key) ?? false,
+    };
+  });
+
+  const doc = buildShoppingList(lines);
+
+  return {
+    deliveryDate: check.deliveryDate,
+    orderIds: orders.map((o) => o.orderId),
+    lines,
+    groups: doc.groups.map((g) => ({
+      ...g,
+      cashSubtotal: g.items.reduce(
+        (sum, it) => sum + ((it as AggregatedShoppingLine).cashSubtotal ?? 0),
+        0,
+      ),
+    })),
+    totalHppBahan: lines.reduce((sum, l) => sum + l.subtotal, 0),
+    totalMarketCashNeeded: lines.reduce((sum, l) => sum + l.cashSubtotal, 0),
+  };
+}

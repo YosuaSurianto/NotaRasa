@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
-import { ClipboardList, ChefHat, ShoppingBasket, Tag } from "lucide-react";
+import { DesktopNav, MobileBottomNav } from "@/components/AppNav";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -37,13 +37,6 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const NAV_ITEMS = [
-  { href: "/", label: "Pesanan", icon: ClipboardList },
-  { href: "/resep", label: "Resep", icon: ChefHat },
-  { href: "/belanja", label: "Belanja", icon: ShoppingBasket },
-  { href: "/harga-pasar", label: "Harga Pasar", icon: Tag },
-] as const;
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -65,18 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </p>
             </div>
 
-            <nav aria-label="Menu utama" className="hidden md:flex items-center gap-1">
-              {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-md px-3 text-sm font-medium text-ink-2 whitespace-nowrap transition-[background-color,color] duration-150 hover:bg-paper-3 hover:text-ink"
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{label}</span>
-                </Link>
-              ))}
-            </nav>
+            <DesktopNav />
           </div>
         </header>
 
@@ -84,24 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
 
-        <nav
-          aria-label="Navigasi bawah"
-          className="no-print fixed inset-x-0 bottom-0 z-[var(--z-nav)] border-t border-rule bg-paper-2/95 backdrop-blur-sm md:hidden pb-[env(safe-area-inset-bottom)]"
-        >
-          <ul className="mx-auto grid max-w-md grid-cols-4">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  className="flex min-h-[52px] flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-ink-2 whitespace-nowrap active:bg-paper-3"
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{label}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <MobileBottomNav />
       </body>
     </html>
   );
