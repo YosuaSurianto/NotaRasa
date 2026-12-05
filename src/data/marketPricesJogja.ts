@@ -1,60 +1,111 @@
-import type { MarketPrice } from '../types/notarasa';
+import type { MarketPrice, PriceLayer, UnitType } from '../types/notarasa';
 
 /**
- * Snapshot harga Lapis 1 (harga portal resmi).
+ * Snapshot harga pasar Jogja, tanggal data 2 Des 2026 (SCRUM-7).
+ * TIDAK ada scraping live: portal berbasis JavaScript tanpa API resmi dan syarat
+ * pemakaian datanya tidak ditemukan. Angka di sini disalin tangan sekali, lalu
+ * dibekukan dengan sumber, pasar, dan tanggal per bahan.
  *
- * Sumber: hargapangan.jogjakota.go.id (data 2 Des 2026, status Terverifikasi),
- * diambil 5 Des 2026. Portal tidak punya API resmi dan syarat pemakaian data tidak
- * ditemukan, jadi sengaja snapshot statis dan TIDAK scraping live.
+ * Sumber:
+ * - hargapangan.jogjakota.go.id (Pasar Beringharjo dan Pasar Prawirotaman),
+ *   status "Terverifikasi", tanggal data 2 Des 2026.
+ * - PIHPS BI (bi.go.id/hargapangan), rata-rata DI Yogyakarta, tanggal data 2 Des 2026.
  *
- * Harga di bawah adalah campuran pasar. Setiap baris menyimpan sourceLabel sendiri:
- * - Ayam, cabai, bawang putih: Pasar Beringharjo.
- * - Beras 14.000: Pasar Prawirotaman, Beras Cap C4 (medium). Di Beringharjo harga
- *   Cap C4 adalah 13.500, jadi 5 kg tidak akan menghasilkan 70.000.
+ * Aturan label:
+ * - Cabai merah besar Rp50.000 diberi label PIHPS rata-rata DIY, BUKAN Beringharjo.
+ *   Alasan kartu SCRUM-7: Beringharjo 26 Nov masih Rp36.000-37.000 (lonjakan sehari
+ *   di Beringharjo bukan tren). CATATAN: angka rata-rata DIY ini belum diverifikasi
+ *   independen lewat API PIHPS (endpoint grid menolak koneksi). Cek manual di
+ *   bi.go.id/hargapangan sebelum dipakai di slide.
+ * - Beras Rp14.000 adalah Beras Cap C4 (medium) Pasar Prawirotaman. Di Beringharjo
+ *   Cap C4 Rp13.500, jadi 5 kg tidak akan menghasilkan Rp70.000.
+ * - Bawang merah dan minyak untuk Nasi Ayam Bakar dipecah jadi 2 baris yang jumlahnya
+ *   tetap Rp39.000: bawang merah 0,5 kg x Rp30.000 (Prawirotaman) = Rp15.000 dan
+ *   minyak goreng kemasan 1,2 liter x Rp20.000 (Beringharjo) = Rp24.000. Jumlah 1,2 liter
+ *   dihitung mundur agar totalnya tepat Rp39.000, bukan takaran dari pemilik.
+ * - Box biasa Rp500, box premium Rp1.500, bumbu/gas Rp20.000, dan semua bahan di bawah
+ *   garis "estimasi" tidak punya sumber: layer ESTIMASI (kuning).
  *
- * Baris bertanda "paket" disusun tim dengan acuan harga Beringharjo, BUKAN angka
- * langsung dari portal. Layer tetap PORTAL_RESMI agar tombol terbit dokumen tidak
- * terkunci di kasus demo utama, dan label sumbernya menjelaskan hal itu.
- *
- * Baris ESTIMASI (Lapis 3) tidak ada di portal. Engine wajib menandainya kuning
- * (needsConfirmation = true).
+ * Satu baris per ingredientId. Harga per `unit` (kg, liter, pcs, atau paket).
  */
 
-const BERINGHARJO = 'Beringharjo (2 Des 2026)';
-const PRAWIROTAMAN = 'Prawirotaman (2 Des 2026)';
-const PAKET_BERINGHARJO = 'Paket bumbu, acuan Beringharjo (2 Des 2026)';
-const ESTIMASI_TIM = 'Estimasi tim (belum ada di portal)';
+const PORTAL = 'hargapangan.jogjakota.go.id';
+const SNAPSHOT_DATE = '2026-12-02';
+
+interface PriceSource {
+  source: string;
+  market: string;
+  sourceDate: string;
+  priceLayer: PriceLayer;
+  sourceLabel: string;
+}
+
+const BERINGHARJO: PriceSource = {
+  source: PORTAL,
+  market: 'Pasar Beringharjo',
+  sourceDate: SNAPSHOT_DATE,
+  priceLayer: 'PORTAL_RESMI',
+  sourceLabel: 'Beringharjo (2 Des 2026)',
+};
+const PRAWIROTAMAN: PriceSource = {
+  source: PORTAL,
+  market: 'Pasar Prawirotaman',
+  sourceDate: SNAPSHOT_DATE,
+  priceLayer: 'PORTAL_RESMI',
+  sourceLabel: 'Prawirotaman (2 Des 2026)',
+};
+const PIHPS_DIY: PriceSource = {
+  source: 'PIHPS BI (bi.go.id/hargapangan)',
+  market: 'Rata-rata DIY',
+  sourceDate: SNAPSHOT_DATE,
+  priceLayer: 'PORTAL_RESMI',
+  sourceLabel: 'PIHPS BI rata-rata DIY (2 Des 2026)',
+};
+const ESTIMASI_TIM: PriceSource = {
+  source: 'Estimasi tim',
+  market: 'Estimasi tim',
+  sourceDate: '',
+  priceLayer: 'ESTIMASI',
+  sourceLabel: 'Estimasi tim (belum ada sumber)',
+};
+
+function row(
+  ingredientId: string,
+  name: string,
+  unit: UnitType,
+  pricePerUnit: number,
+  src: PriceSource,
+): MarketPrice {
+  return { ingredientId, name, unit, pricePerUnit, ...src };
+}
 
 export const MARKET_PRICES_JOGJA: readonly MarketPrice[] = [
-  // --- Lapis 1: portal resmi ---
-  { ingredientId: 'ayam-karkas', name: 'Daging ayam ras karkas', unit: 'kg', pricePerUnit: 34000, priceLayer: 'PORTAL_RESMI', sourceLabel: BERINGHARJO },
-  { ingredientId: 'beras', name: 'Beras Cap C4 (medium)', unit: 'kg', pricePerUnit: 14000, priceLayer: 'PORTAL_RESMI', sourceLabel: PRAWIROTAMAN },
-  { ingredientId: 'cabai-merah-besar', name: 'Cabai merah besar', unit: 'kg', pricePerUnit: 50000, priceLayer: 'PORTAL_RESMI', sourceLabel: BERINGHARJO },
-  { ingredientId: 'cabai-rawit-merah', name: 'Cabai rawit merah', unit: 'kg', pricePerUnit: 65000, priceLayer: 'PORTAL_RESMI', sourceLabel: BERINGHARJO },
-  { ingredientId: 'bawang-putih', name: 'Bawang putih kating', unit: 'kg', pricePerUnit: 36000, priceLayer: 'PORTAL_RESMI', sourceLabel: BERINGHARJO },
-  { ingredientId: 'minyak-goreng', name: 'Minyakita', unit: 'liter', pricePerUnit: 15700, priceLayer: 'PORTAL_RESMI', sourceLabel: BERINGHARJO },
-  { ingredientId: 'telur-ayam', name: 'Telur ayam ras', unit: 'kg', pricePerUnit: 26000, priceLayer: 'PORTAL_RESMI', sourceLabel: BERINGHARJO },
-  { ingredientId: 'gula-pasir', name: 'Gula pasir', unit: 'kg', pricePerUnit: 17500, priceLayer: 'PORTAL_RESMI', sourceLabel: BERINGHARJO },
-  { ingredientId: 'tepung-terigu', name: 'Tepung terigu', unit: 'kg', pricePerUnit: 12000, priceLayer: 'PORTAL_RESMI', sourceLabel: BERINGHARJO },
-
-  // --- Paket bumbu (disusun tim, lihat catatan di atas) ---
-  { ingredientId: 'paket-bumbu-dasar', name: 'Paket bumbu (bawang merah, minyak)', unit: 'paket', pricePerUnit: 39000, priceLayer: 'PORTAL_RESMI', sourceLabel: PAKET_BERINGHARJO },
-  { ingredientId: 'paket-bumbu-gas', name: 'Paket bumbu dan gas', unit: 'paket', pricePerUnit: 20000, priceLayer: 'PORTAL_RESMI', sourceLabel: PAKET_BERINGHARJO },
-
-  // --- Kemasan (harga dari kasus PRD) ---
-  { ingredientId: 'box-biasa', name: 'Box mika biasa', unit: 'pcs', pricePerUnit: 500, priceLayer: 'PORTAL_RESMI', sourceLabel: 'Acuan PRD, kemasan biasa' },
-  { ingredientId: 'box-premium', name: 'Box kraft premium', unit: 'pcs', pricePerUnit: 1500, priceLayer: 'PORTAL_RESMI', sourceLabel: 'Acuan PRD, kemasan premium' },
+  // --- Lapis 1: portal resmi dan PIHPS ---
+  row('ayam-karkas', 'Daging ayam ras karkas', 'kg', 34000, BERINGHARJO),
+  row('beras', 'Beras Cap C4 (medium)', 'kg', 14000, PRAWIROTAMAN),
+  row('cabai-merah-besar', 'Cabai merah besar', 'kg', 50000, PIHPS_DIY),
+  row('cabai-rawit-merah', 'Cabai rawit merah', 'kg', 65000, BERINGHARJO),
+  row('bawang-putih', 'Bawang putih kating', 'kg', 36000, BERINGHARJO),
+  row('bawang-merah', 'Bawang merah', 'kg', 30000, PRAWIROTAMAN),
+  row('minyak-goreng-premium', 'Minyak goreng kemasan premium', 'liter', 20000, BERINGHARJO),
+  row('minyak-goreng', 'Minyakita', 'liter', 15700, BERINGHARJO),
+  row('telur-ayam', 'Telur ayam ras', 'kg', 26000, BERINGHARJO),
+  row('gula-pasir', 'Gula pasir', 'kg', 17500, BERINGHARJO),
+  row('tepung-terigu', 'Tepung terigu', 'kg', 12000, BERINGHARJO),
 
   // --- Lapis 3: estimasi (kuning, wajib dikonfirmasi pemilik) ---
-  { ingredientId: 'santan', name: 'Santan kelapa', unit: 'liter', pricePerUnit: 18000, priceLayer: 'ESTIMASI', sourceLabel: ESTIMASI_TIM },
-  { ingredientId: 'kunyit', name: 'Kunyit', unit: 'kg', pricePerUnit: 20000, priceLayer: 'ESTIMASI', sourceLabel: ESTIMASI_TIM },
-  { ingredientId: 'paket-bumbu-nasi-kuning', name: 'Paket bumbu nasi kuning', unit: 'paket', pricePerUnit: 25000, priceLayer: 'ESTIMASI', sourceLabel: ESTIMASI_TIM },
-  { ingredientId: 'kue-tradisional', name: 'Kue tradisional (lemper, risoles, dll)', unit: 'pcs', pricePerUnit: 2500, priceLayer: 'ESTIMASI', sourceLabel: ESTIMASI_TIM },
-  { ingredientId: 'air-mineral-gelas', name: 'Air mineral gelas', unit: 'pcs', pricePerUnit: 700, priceLayer: 'ESTIMASI', sourceLabel: ESTIMASI_TIM },
-  { ingredientId: 'margarin', name: 'Margarin', unit: 'kg', pricePerUnit: 40000, priceLayer: 'ESTIMASI', sourceLabel: ESTIMASI_TIM },
-  { ingredientId: 'coklat-batang', name: 'Coklat batang masak', unit: 'kg', pricePerUnit: 70000, priceLayer: 'ESTIMASI', sourceLabel: ESTIMASI_TIM },
-  { ingredientId: 'keju-cheddar', name: 'Keju cheddar', unit: 'kg', pricePerUnit: 120000, priceLayer: 'ESTIMASI', sourceLabel: ESTIMASI_TIM },
-  { ingredientId: 'box-hampers', name: 'Box hampers + pita', unit: 'pcs', pricePerUnit: 12000, priceLayer: 'ESTIMASI', sourceLabel: ESTIMASI_TIM },
+  row('box-biasa', 'Box mika biasa', 'pcs', 500, ESTIMASI_TIM),
+  row('box-premium', 'Box kraft premium', 'pcs', 1500, ESTIMASI_TIM),
+  row('paket-bumbu-gas', 'Paket bumbu dan gas', 'paket', 20000, ESTIMASI_TIM),
+  row('santan', 'Santan kelapa', 'liter', 18000, ESTIMASI_TIM),
+  row('kunyit', 'Kunyit', 'kg', 20000, ESTIMASI_TIM),
+  row('paket-bumbu-nasi-kuning', 'Paket bumbu nasi kuning', 'paket', 25000, ESTIMASI_TIM),
+  row('kue-tradisional', 'Kue tradisional (lemper, risoles, dll)', 'pcs', 2500, ESTIMASI_TIM),
+  row('air-mineral-gelas', 'Air mineral gelas', 'pcs', 700, ESTIMASI_TIM),
+  row('margarin', 'Margarin', 'kg', 40000, ESTIMASI_TIM),
+  row('coklat-batang', 'Coklat batang masak', 'kg', 70000, ESTIMASI_TIM),
+  row('keju-cheddar', 'Keju cheddar', 'kg', 120000, ESTIMASI_TIM),
+  row('box-hampers', 'Box hampers + pita', 'pcs', 12000, ESTIMASI_TIM),
 ];
 
 /** Pencarian cepat harga per ingredientId. */

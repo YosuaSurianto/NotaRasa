@@ -102,7 +102,8 @@ describe('Daftar Belanja per lapak', () => {
     const ayam = doc.groups.find((g) => g.stall === 'AYAM_DAGING');
     expect(ayam?.subtotal).toBe(204000);
     const sayur = doc.groups.find((g) => g.stall === 'SAYUR_CABAI');
-    expect(sayur?.subtotal).toBe(25000 + 16250 + 10800 + 25000);
+    // cabai merah + cabai rawit + bawang putih + bawang merah + lalapan
+    expect(sayur?.subtotal).toBe(25000 + 16250 + 10800 + 15000 + 25000);
   });
 
   it('Beras sudah di rumah: uang belanja 415.050, HPP tetap 485.050, ditandai di teks', () => {
@@ -114,6 +115,7 @@ describe('Daftar Belanja per lapak', () => {
     expect(text).toContain('(sudah ada di rumah)');
     expect(text).toContain('Uang belanja pasar: *Rp415.050*');
     expect(text).toContain('Modal bahan (HPP): Rp485.050');
-    expect(doc.groups.find((g) => g.stall === 'SEMBAKO')?.cashSubtotal).toBe(39000);
+    // Sembako = beras 70.000 (di rumah) + minyak 24.000
+    expect(doc.groups.find((g) => g.stall === 'SEMBAKO')?.cashSubtotal).toBe(24000);
   });
 });

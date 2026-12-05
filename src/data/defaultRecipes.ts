@@ -9,6 +9,11 @@ import type { Recipe } from '../types/notarasa';
  * 50 box. Resep 2 sampai 4 adalah DATA CONTOH: takaran belum divalidasi pemilik
  * katering, dan sebagian harga bahannya masih ESTIMASI (kuning).
  *
+ * Per box (diskalakan) vs tetap per pesanan (SCRUM-8):
+ * - Per box: semua bahan dan kemasan, kecuali yang bertanda fixedPerOrder.
+ * - Tetap per pesanan: paket-bumbu-gas di resep 1 (Rp20.000), dan add-on lalapan
+ *   (Rp25.000) di addonCatalog.ts.
+ *
  * Resep menyertakan box-biasa. Kemasan premium dan add-on dihitung engine dari
  * addonCatalog.ts, bukan ditulis di resep.
  */
@@ -25,8 +30,10 @@ export const DEFAULT_RECIPES: readonly Recipe[] = [
       { ingredientId: 'cabai-merah-besar', name: 'Cabai merah besar', quantityPerBase: 0.5, unit: 'kg', stall: 'SAYUR_CABAI' },
       { ingredientId: 'cabai-rawit-merah', name: 'Cabai rawit merah', quantityPerBase: 0.25, unit: 'kg', stall: 'SAYUR_CABAI' },
       { ingredientId: 'bawang-putih', name: 'Bawang putih', quantityPerBase: 0.3, unit: 'kg', stall: 'SAYUR_CABAI' },
-      { ingredientId: 'paket-bumbu-dasar', name: 'Paket bumbu (bawang merah, minyak)', quantityPerBase: 1, unit: 'paket', stall: 'SEMBAKO' },
-      { ingredientId: 'paket-bumbu-gas', name: 'Paket bumbu dan gas', quantityPerBase: 1, unit: 'paket', stall: 'LAINNYA' },
+      { ingredientId: 'bawang-merah', name: 'Bawang merah', quantityPerBase: 0.5, unit: 'kg', stall: 'SAYUR_CABAI' },
+      { ingredientId: 'minyak-goreng-premium', name: 'Minyak goreng kemasan', quantityPerBase: 1.2, unit: 'liter', stall: 'SEMBAKO' },
+      // Tetap per pesanan, bukan per box (SCRUM-8): Rp20.000 berapa pun jumlah box.
+      { ingredientId: 'paket-bumbu-gas', name: 'Paket bumbu dan gas', quantityPerBase: 1, unit: 'paket', stall: 'LAINNYA', fixedPerOrder: true },
       { ingredientId: 'box-biasa', name: 'Box mika biasa', quantityPerBase: 50, unit: 'pcs', stall: 'KEMASAN' },
     ],
   },

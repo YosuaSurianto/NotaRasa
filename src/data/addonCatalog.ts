@@ -13,10 +13,12 @@ export const ADDON_CATALOG: readonly AddonCatalogEntry[] = [
     name: 'Lalapan',
     stall: 'SAYUR_CABAI',
     keywords: ['lalap'],
-    costType: 'PER_BOX',
-    // 50 box x 500 = Rp25.000 (kasus demo utama PRD)
-    unitCost: 500,
-    sourceLabel: 'Acuan PRD, lalapan per box',
+    // Tetap Rp25.000 per pesanan, bukan per box (SCRUM-8)
+    costType: 'PER_ORDER',
+    unitCost: 25000,
+    // Tidak ada sumber harga resmi: ESTIMASI, kuning sampai dicentang pemilik
+    priceLayer: 'ESTIMASI',
+    sourceLabel: 'Estimasi tim (belum ada sumber)',
   },
 ];
 

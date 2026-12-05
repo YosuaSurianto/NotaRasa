@@ -73,7 +73,7 @@ describe('angka emas: kasus 50 box Nasi Ayam Bakar (QA #1)', () => {
     expect(calculateDownPayment(975000)).toEqual({ dp: 487500, remaining: 487500 });
   });
 
-  it('rincian baris: 9 item dengan harga per bahan yang benar', () => {
+  it('rincian baris: 10 item dengan harga, pasar, dan layer yang benar', () => {
     const c = calculateOrder(baseInput());
     const byId = Object.fromEntries(c.shoppingItems.map((i) => [i.ingredientId, i]));
     expect(byId['ayam-karkas'].subtotal).toBe(204000);
@@ -82,15 +82,33 @@ describe('angka emas: kasus 50 box Nasi Ayam Bakar (QA #1)', () => {
     expect(byId['beras'].sourceLabel).toContain('Prawirotaman');
     expect(byId['cabai-merah-besar'].subtotal).toBe(25000);
     expect(byId['cabai-merah-besar'].displayQty).toBe('500 g');
+    expect(byId['cabai-merah-besar'].sourceLabel).toContain('PIHPS');
+    expect(byId['cabai-merah-besar'].sourceLabel).not.toContain('Beringharjo');
     expect(byId['cabai-rawit-merah'].subtotal).toBe(16250);
     expect(byId['bawang-putih'].subtotal).toBe(10800);
-    expect(byId['paket-bumbu-dasar'].subtotal).toBe(39000);
+    // bawang merah + minyak dipecah 2 baris, jumlahnya tetap Rp39.000
+    expect(byId['bawang-merah'].subtotal).toBe(15000);
+    expect(byId['bawang-merah'].displayQty).toBe('500 g');
+    expect(byId['minyak-goreng-premium'].subtotal).toBe(24000);
+    expect(byId['minyak-goreng-premium'].displayQty).toBe('1,2 liter');
+    expect(byId['bawang-merah'].subtotal + byId['minyak-goreng-premium'].subtotal).toBe(39000);
     expect(byId['paket-bumbu-gas'].subtotal).toBe(20000);
     expect(byId['box-premium'].subtotal).toBe(75000);
     expect(byId['box-biasa']).toBeUndefined();
     expect(byId['addon-lalapan'].subtotal).toBe(25000);
     expect(byId['addon-lalapan'].stall).toBe('SAYUR_CABAI');
-    expect(c.shoppingItems).toHaveLength(9);
+    expect(c.shoppingItems).toHaveLength(10);
+  });
+
+  it('item kuning (ESTIMASI) di kasus utama: box premium, bumbu/gas, lalapan', () => {
+    const c = calculateOrder(baseInput());
+    expect([...c.unconfirmedItemIds].sort()).toEqual(['addon-lalapan', 'box-premium', 'paket-bumbu-gas']);
+    const confirmed = calculateOrder({
+      ...baseInput(),
+      confirmedKeys: ['item:addon-lalapan', 'item:box-premium', 'item:paket-bumbu-gas'],
+    });
+    expect(confirmed.unconfirmedItemIds).toEqual([]);
+    expect(confirmed.totalHppBahan).toBe(485050);
   });
 });
 
@@ -153,10 +171,10 @@ describe('prioritas 3 lapis harga', () => {
   it('bahan estimasi kuning, hilang setelah dicentang, HPP tidak berubah', () => {
     const input = inputFromExtraction(EX_SNACK, NASI_KUNING, { sellPricePerBox: 20000, quantity: 50 });
     const c = calculateOrder(input);
-    expect(c.unconfirmedItemIds.sort()).toEqual(['kunyit', 'paket-bumbu-nasi-kuning', 'santan']);
+    expect([...c.unconfirmedItemIds].sort()).toEqual(['box-biasa', 'kunyit', 'paket-bumbu-nasi-kuning', 'santan']);
     const c2 = calculateOrder({ ...input, confirmedKeys: ['item:santan'] });
     expect(c2.unconfirmedItemIds).not.toContain('santan');
-    expect(c2.unconfirmedItemIds).toHaveLength(2);
+    expect(c2.unconfirmedItemIds).toHaveLength(3);
     expect(c2.totalHppBahan).toBe(c.totalHppBahan);
   });
 
@@ -192,12 +210,17 @@ describe('add-on: harga dari katalog, bukan dari AI', () => {
 });
 
 describe('skala dan kemasan', () => {
-  it('75 box: paket bumbu 1,5 paket proporsional, tanpa pembulatan kasar', () => {
+  it('75 box: bahan per box diskalakan, bumbu/gas dan lalapan tetap per pesanan', () => {
     const c = calculateOrder({ ...baseInput(), quantity: 75 });
-    const paket = c.shoppingItems.find((i) => i.ingredientId === 'paket-bumbu-dasar');
-    expect(paket?.normalizedBaseQty).toBe(1.5);
-    expect(paket?.subtotal).toBe(58500);
-    expect(c.shoppingItems.find((i) => i.ingredientId === 'ayam-karkas')?.subtotal).toBe(306000);
+    const get = (id: string) => c.shoppingItems.find((i) => i.ingredientId === id);
+    expect(get('ayam-karkas')?.subtotal).toBe(306000);
+    expect(get('bawang-merah')?.subtotal).toBe(22500);
+    expect(get('minyak-goreng-premium')?.subtotal).toBe(36000);
+    expect(get('box-premium')?.subtotal).toBe(112500);
+    // tetap per pesanan, tidak ikut 75 box
+    expect(get('paket-bumbu-gas')?.normalizedBaseQty).toBe(1);
+    expect(get('paket-bumbu-gas')?.subtotal).toBe(20000);
+    expect(get('addon-lalapan')?.subtotal).toBe(25000);
   });
 
   it('kemasan BIASA memakai box-biasa, PREMIUM memakai box-premium', () => {
@@ -215,21 +238,35 @@ describe('skala dan kemasan', () => {
 });
 
 describe('gerbang manusia, Aturan #6 (QA #6)', () => {
-  it('terkunci selama field ragu belum dicentang', () => {
+  const MAIN_ITEM_KEYS = ['item:addon-lalapan', 'item:box-premium', 'item:paket-bumbu-gas'];
+
+  it('terkunci selama field ragu dan item kuning belum dicentang', () => {
     const calc = calculateOrder(baseInput());
     const flags = collectReviewFlags(EX_AYAM, calc);
-    expect(flags.map((f) => f.key)).toContain('field:deliveryDate');
+    expect(flags.map((f) => f.key).sort()).toEqual(['field:deliveryDate', ...MAIN_ITEM_KEYS].sort());
     expect(canPublishDocuments(EX_AYAM, calc, [])).toBe(false);
-    expect(canPublishDocuments(EX_AYAM, calc, ['field:deliveryDate'])).toBe(true);
+    // hanya field dicentang, item kuning belum
+    expect(canPublishDocuments(EX_AYAM, calc, ['field:deliveryDate'])).toBe(false);
+    // hanya item dicentang, field belum
+    expect(canPublishDocuments(EX_AYAM, calc, MAIN_ITEM_KEYS)).toBe(false);
+    expect(canPublishDocuments(EX_AYAM, calc, ['field:deliveryDate', ...MAIN_ITEM_KEYS])).toBe(true);
   });
 
-  it('bahan estimasi ikut mengunci, dan terbuka setelah dicentang', () => {
+  it('bahan estimasi resep lain ikut mengunci, dan terbuka setelah dicentang', () => {
     const input = inputFromExtraction(EX_AYAM, NASI_KUNING, { quantity: 50 });
     const calc = calculateOrder(input);
     const keys = ['field:deliveryDate'];
     expect(canPublishDocuments(EX_AYAM, calc, keys)).toBe(false);
-    const all = [...keys, 'item:santan', 'item:kunyit', 'item:paket-bumbu-nasi-kuning'];
+    const all = [
+      ...keys,
+      ...MAIN_ITEM_KEYS,
+      'item:santan',
+      'item:kunyit',
+      'item:paket-bumbu-nasi-kuning',
+      'item:box-biasa',
+    ];
     const calc2 = calculateOrder({ ...input, confirmedKeys: all });
+    expect(calc2.unconfirmedItemIds).toEqual([]);
     expect(canPublishDocuments(EX_AYAM, calc2, all)).toBe(true);
   });
 
@@ -245,6 +282,9 @@ describe('gerbang manusia, Aturan #6 (QA #6)', () => {
     const keys = flags.map((f) => f.key);
     expect(keys).toContain('recipe');
     expect(keys).toContain('ocr:0');
-    expect(unresolvedFlags(flags, ['recipe', 'ocr:0', 'field:deliveryDate'])).toHaveLength(0);
+    expect(unresolvedFlags(flags, ['recipe', 'ocr:0', 'field:deliveryDate'])).toHaveLength(3);
+    expect(
+      unresolvedFlags(flags, ['recipe', 'ocr:0', 'field:deliveryDate', ...MAIN_ITEM_KEYS]),
+    ).toHaveLength(0);
   });
 });

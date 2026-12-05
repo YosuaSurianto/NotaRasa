@@ -134,6 +134,12 @@ export interface RecipeIngredient {
   quantityPerBase: number;
   unit: UnitType;
   stall: MarketStall;
+  /**
+   * true: jumlah TETAP per pesanan (contoh bumbu/gas Rp20.000), tidak ikut jumlah box.
+   * Default (tidak diisi atau false): diskalakan per porsi.
+   * Tambahan Dev 1 di luar PRD, dari kartu SCRUM-8.
+   */
+  fixedPerOrder?: boolean;
 }
 
 export interface Recipe {
@@ -202,6 +208,12 @@ export interface MarketPrice {
   unit: UnitType;
   pricePerUnit: number;
   priceLayer: PriceLayer;
+  /** Sumber data, contoh "hargapangan.jogjakota.go.id" atau "PIHPS BI". "Estimasi tim" bila tidak ada sumber. */
+  source: string;
+  /** Pasar atau cakupan, contoh "Pasar Beringharjo" atau "Rata-rata DIY". */
+  market: string;
+  /** Tanggal data YYYY-MM-DD. Kosong untuk estimasi tanpa tanggal. */
+  sourceDate: string;
   /** Contoh: "Beringharjo (2 Des 2026)". Wajib per bahan karena pasar bisa campuran. */
   sourceLabel: string;
 }
@@ -216,6 +228,8 @@ export interface AddonCatalogEntry {
   keywords: string[];
   costType: 'PER_BOX' | 'PER_ORDER';
   unitCost: number;
+  /** ESTIMASI bila tidak ada sumber resmi: item jadi kuning sampai dicentang pemilik. */
+  priceLayer: PriceLayer;
   sourceLabel: string;
 }
 

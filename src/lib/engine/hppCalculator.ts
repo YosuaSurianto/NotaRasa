@@ -16,7 +16,14 @@ import type {
   ShoppingLineItem,
   UnitType,
 } from '../../types/notarasa';
-import { baseUnitOf, costForBaseQty, formatBaseQty, isSameFamily, scaleToOrder } from './unitConverter';
+import {
+  baseUnitOf,
+  costForBaseQty,
+  formatBaseQty,
+  isSameFamily,
+  scaleToOrder,
+  toBaseQty,
+} from './unitConverter';
 
 /**
  * Mesin hitung HPP. 100% deterministik: tidak memanggil AI dan tidak ada
@@ -145,7 +152,10 @@ export function calculateOrder(input: OrderInput): OrderCalculation {
     const id = isPackaging ? option.ingredientId : ing.ingredientId;
     const name = isPackaging ? option.label : ing.name;
 
-    const baseQty = scaleToOrder(ing.quantityPerBase, ing.unit, recipe.basePortions, quantity);
+    // Bahan tetap per pesanan (contoh bumbu/gas) tidak ikut jumlah box
+    const baseQty = ing.fixedPerOrder
+      ? toBaseQty(ing.quantityPerBase, ing.unit)
+      : scaleToOrder(ing.quantityPerBase, ing.unit, recipe.basePortions, quantity);
     const price = resolvePrice(id, ing.unit, input);
     const subtotal = costForBaseQty(baseQty, price.pricePerUnit, price.priceUnit);
     const baseUnit = baseUnitOf(ing.unit);
@@ -185,7 +195,7 @@ export function calculateOrder(input: OrderInput): OrderCalculation {
     let stall: MarketStall;
     if (entry) {
       unitCost = entry.unitCost;
-      layer = 'PORTAL_RESMI';
+      layer = entry.priceLayer;
       label = entry.sourceLabel;
       stall = entry.stall;
     } else {
