@@ -669,8 +669,8 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
           })}
         </ol>
 
-        {/* Langkah 1: Input Multimodal + Preset (tidak disembunyikan setelah maju) */}
-        {step === 1 && (
+        {/* Langkah 1: Input Multimodal + Preset (tetap terpasang agar lampiran tidak hilang saat kembali) */}
+        <div className={step === 1 ? "no-print" : "hidden no-print"} aria-hidden={step !== 1}>
           <StepInput
             key={resetSignal}
             rawChat={rawChat}
@@ -680,7 +680,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
             onExtractionComplete={handleExtractionComplete}
             onResetDemo={resetDemo}
           />
-        )}
+        </div>
 
         {/* Langkah 2: Review Revisi, Modal Bahan 3 Lapis & Gerbang Manusia */}
         {step === 2 && extraction && beforeAfter && (
