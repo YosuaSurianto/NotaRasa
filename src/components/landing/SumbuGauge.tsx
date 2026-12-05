@@ -26,7 +26,7 @@ interface SumbuGaugeProps {
 /**
  * Yogyakarta Sumbu Filosofi distance rail navigation.
  * Clean separated tracks so the live km badge NEVER collides with landmark labels.
- * Zero glassmorphism, zero backdrop-filter.
+ * Mobile dock safely truncates on 320px screens while keeping >=44px touch targets.
  */
 export function SumbuGauge({
   activeStop,
@@ -43,21 +43,23 @@ export function SumbuGauge({
       <button
         type="button"
         onClick={() => onSelectStop(0)}
-        className="fixed left-4 top-4 z-40 inline-flex min-h-[44px] items-center gap-2.5 text-[#FFFDF9] whitespace-nowrap transition-opacity hover:opacity-85 sm:left-8 sm:top-6 cursor-pointer"
+        className="fixed left-3 top-2.5 z-40 inline-flex min-h-[44px] items-center gap-2 text-[#FFFDF9] whitespace-nowrap transition-opacity hover:opacity-85 lg:left-8 lg:top-6 cursor-pointer"
       >
         <Image
           src="/logo-icon.png"
           alt=""
-          width={30}
-          height={30}
+          width={28}
+          height={28}
           preload
-          className="h-7 w-7 shrink-0 border border-[#F5EFE6]/30 object-cover"
+          className="h-6 w-6 shrink-0 border border-[#F5EFE6]/35 object-cover lg:h-7 lg:w-7"
         />
-        <span className="font-display text-lg font-bold tracking-tight">NotaRasa</span>
+        <span className="font-display text-base font-bold tracking-tight [text-shadow:0_1px_10px_rgba(14,9,7,0.95)] lg:text-lg">
+          NotaRasa
+        </span>
       </button>
 
-      {/* Top-right direct app entry on desktop */}
-      <div className="fixed right-4 top-4 z-40 hidden md:block sm:right-8 sm:top-6">
+      {/* Top-right direct app entry on desktop (>= 1024px) */}
+      <div className="fixed right-8 top-6 z-40 hidden lg:block">
         <Link
           href="/pesan"
           className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#F5B84C]/40 bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors hover:bg-[var(--color-accent-hover)] active:scale-[0.98]"
@@ -73,7 +75,6 @@ export function SumbuGauge({
         className="fixed bottom-12 right-7 top-24 z-30 hidden w-56 select-none lg:flex lg:flex-col lg:justify-between"
       >
         <div className="relative h-full w-full">
-          {/* Vertical SVG ruler ticks along the far right edge */}
           <svg
             className="absolute bottom-0 right-0 top-0 h-full w-3"
             viewBox="0 0 12 100"
@@ -108,7 +109,6 @@ export function SumbuGauge({
             ))}
           </svg>
 
-          {/* Landmark labels cleanly offset to right-[5.5rem] so live km readout NEVER overlaps them */}
           <ol className="relative h-full w-full">
             {SUMBU_STOPS.map((stop, idx) => {
               const isCurrent = activeStop === idx;
@@ -136,7 +136,6 @@ export function SumbuGauge({
             })}
           </ol>
 
-          {/* Dedicated narrow track at right-0 for the live terracotta km readout */}
           <div
             ref={markerRef}
             aria-hidden="true"
@@ -154,15 +153,15 @@ export function SumbuGauge({
         </div>
       </nav>
 
-      {/* Mobile Bottom Dock (< 1024px) - Solid flat matte surface, zero blur */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#F5EFE6]/16 bg-[#17110E] px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:hidden">
-        <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
+      {/* Mobile & Portrait Tablet Bottom Dock (< 1024px) */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#F5EFE6]/16 bg-[#17110E] px-2.5 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] lg:hidden">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setSheetOpen((v) => !v)}
             aria-expanded={sheetOpen}
             aria-controls="sumbu-mobile-sheet"
-            className="inline-flex min-h-[44px] items-center gap-2.5 px-2 text-left text-xs text-[#F5EFE6] whitespace-nowrap active:opacity-80"
+            className="inline-flex min-h-[44px] min-w-0 flex-1 items-center gap-2 px-1.5 text-left text-xs text-[#F5EFE6] active:opacity-80"
           >
             {sheetOpen ? (
               <X className="h-4 w-4 shrink-0 text-[#F5B84C]" aria-hidden="true" />
@@ -171,19 +170,19 @@ export function SumbuGauge({
             )}
             <span
               ref={mobileReadoutRef}
-              className="nr-tabular font-mono text-[11px] font-semibold text-[#F5B84C]"
+              className="nr-tabular shrink-0 font-mono text-[11px] font-semibold text-[#F5B84C]"
             >
               0.0 km
             </span>
-            <span className="text-[#F5EFE6]/35">/</span>
-            <span className="font-medium text-[#FFFDF9]">
+            <span className="shrink-0 text-[#F5EFE6]/35">/</span>
+            <span className="truncate font-medium text-[#FFFDF9]">
               {SUMBU_STOPS[activeStop].label}
             </span>
           </button>
 
           <Link
             href="/pesan"
-            className="inline-flex min-h-[44px] items-center gap-1.5 bg-accent px-3.5 text-xs font-semibold text-accent-ink whitespace-nowrap active:scale-[0.98]"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 bg-accent px-3 text-xs font-semibold text-accent-ink whitespace-nowrap active:scale-[0.98]"
           >
             <span>Buka Aplikasi</span>
             <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -195,7 +194,7 @@ export function SumbuGauge({
       {sheetOpen && (
         <div
           id="sumbu-mobile-sheet"
-          className="fixed inset-x-0 bottom-[60px] z-40 border-t border-[#F5EFE6]/20 bg-[#17110E] px-4 py-4 lg:hidden"
+          className="fixed inset-x-0 bottom-[56px] z-40 border-t border-[#F5EFE6]/20 bg-[#17110E] px-4 py-3.5 lg:hidden"
         >
           <p className="font-mono text-[11px] uppercase tracking-widest text-[#C8B7A6]">
             Sumbu Filosofi Yogyakarta
