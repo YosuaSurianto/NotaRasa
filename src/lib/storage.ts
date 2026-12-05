@@ -138,6 +138,8 @@ export interface StoredApprovedOrder {
   orderId: string;
   createdAt: string;
   extraction: StoredAIExtraction;
+  quantity?: number;
+  packagingType?: PackagingType;
   sellPricePerBox: number;
   overheadOptional: number;
   totalRevenue: number;

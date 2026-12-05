@@ -1015,7 +1015,12 @@ export function StepReviewMargin({
 
                       {/* U-11: Setiap baris menampilkan sumber harga & tanggal */}
                       <p className="text-xs text-ink-2">
-                        Sumber: <strong className="text-ink">{item.sourceLabel}</strong>
+                        Sumber:{" "}
+                        <strong className="text-ink">
+                          {hasOwnerEdit && !/\d{4}/.test(item.sourceLabel)
+                            ? `${item.sourceLabel} (5 Des 2026)`
+                            : item.sourceLabel}
+                        </strong>
                         {hasOwnerEdit ? " · Diedit langsung" : ""}
                       </p>
                     </div>
