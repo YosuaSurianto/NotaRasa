@@ -31,11 +31,14 @@ import {
   clearAllNotaRasaStorage,
   clearDraft,
   generateNextOrderId,
+  getServerStorageSnapshot,
+  getStorageSnapshot,
   loadDraft,
   loadMarketPrices,
   loadOrders,
   loadRecipes,
   saveDraft,
+  subscribeStorage,
   toggleOrderItemStock,
   upsertOrder,
   type PackagingType,
@@ -53,16 +56,6 @@ const STEPS: ReadonlyArray<{ id: Step; label: string }> = [
   { id: 2, label: "2. Periksa" },
   { id: 3, label: "3. Dokumen" },
 ];
-
-const emptySubscribe = () => () => {};
-
-function useIsClient(): boolean {
-  return useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
-}
 
 function sourceBadgeLabel(meta: ExtractMeta | null): string {
   if (!meta) return "Belum diproses";
@@ -167,11 +160,28 @@ function loadInitialWorkspaceState(isClient: boolean): InitialWorkspaceState {
 }
 
 export function WorkspaceShell() {
-  const isClient = useIsClient();
-  return <WorkspaceWorkbench key={isClient ? "client" : "ssr"} isClient={isClient} />;
+  const storageRevision = useSyncExternalStore(
+    subscribeStorage,
+    getStorageSnapshot,
+    getServerStorageSnapshot,
+  );
+  const isClient = storageRevision >= 0;
+  return (
+    <WorkspaceWorkbench
+      key={isClient ? "client" : "ssr"}
+      isClient={isClient}
+      storageRevision={storageRevision}
+    />
+  );
 }
 
-function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
+function WorkspaceWorkbench({
+  isClient,
+  storageRevision,
+}: {
+  isClient: boolean;
+  storageRevision: number;
+}) {
   const [initial] = useState<InitialWorkspaceState>(() =>
     loadInitialWorkspaceState(isClient),
   );
@@ -210,14 +220,30 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
 
   const recipes = useMemo(
     () => (isClient ? loadRecipes(DEFAULT_RECIPES) : [...DEFAULT_RECIPES]),
-    [isClient],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision memuat ulang resep saat diubah di /resep
+    [isClient, storageRevision],
   );
   const marketPriceMap = useMemo(() => {
     const list: StoredMarketPrice[] = isClient
       ? loadMarketPrices(MARKET_PRICES_JOGJA)
       : [...MARKET_PRICES_JOGJA];
     return new Map<string, StoredMarketPrice>(list.map((p) => [p.ingredientId, p]));
-  }, [isClient]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision memuat ulang harga saat diubah di /harga-pasar
+  }, [isClient, storageRevision]);
+
+  const activePublishedOrder = useMemo(() => {
+    if (!publishedOrder) {
+      return null;
+    }
+    if (!isClient) {
+      return publishedOrder;
+    }
+    return loadOrders().find((o) => o.orderId === publishedOrder.orderId) ?? null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision menyinkronkan pesanan jika dihapus atau diubah dari /belanja
+  }, [isClient, publishedOrder, storageRevision]);
+
+  const effectiveStep: Step =
+    step === 3 && !activePublishedOrder ? (extraction ? 2 : 1) : step;
 
   // Simpan draf otomatis ke localStorage agar refresh browser tetap memulihkan state tanpa duplikasi.
   useEffect(() => {
@@ -225,17 +251,17 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
       return;
     }
     const hasMeaningfulState =
-      step !== 1 ||
+      effectiveStep !== 1 ||
       rawChat.trim().length > 0 ||
       extraction !== null ||
-      publishedOrder !== null;
+      activePublishedOrder !== null;
     if (!hasMeaningfulState) {
       clearDraft();
       return;
     }
 
     saveDraft({
-      step,
+      step: effectiveStep,
       rawChat,
       activePresetId,
       extraction,
@@ -248,7 +274,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
         Object.entries(ownerPrices).map(([k, v]) => [k, v.pricePerUnit]),
       ),
       draftOrderId,
-      publishedOrderId: publishedOrder?.orderId ?? null,
+      publishedOrderId: activePublishedOrder?.orderId ?? null,
       overheadEnabled,
       ownerPrices,
       ownerAddonCosts,
@@ -259,7 +285,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
     });
   }, [
     isClient,
-    step,
+    effectiveStep,
     rawChat,
     activePresetId,
     extraction,
@@ -272,7 +298,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
     ownerPrices,
     ownerAddonCosts,
     draftOrderId,
-    publishedOrder,
+    activePublishedOrder,
     hasEditedNumbers,
     postEditConfirmed,
     fallbackNotice,
@@ -364,10 +390,10 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
   function handleExtractionComplete(payload: StepInputSubmitPayload) {
     const matched = findMatchingRecipe(recipes, payload.extraction.matchedRecipeId);
     const isSamePublishedOrder =
-      publishedOrder !== null && publishedChatSnapshot === payload.rawChat.trim();
+      activePublishedOrder !== null && publishedChatSnapshot === payload.rawChat.trim();
     const nextOrderId = isSamePublishedOrder
-      ? publishedOrder.orderId
-      : publishedOrder
+      ? activePublishedOrder.orderId
+      : activePublishedOrder
         ? generateNextOrderId()
         : (draftOrderId ?? generateNextOrderId());
     setRawChat(payload.rawChat);
@@ -462,7 +488,15 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
       prev
         ? {
             ...prev,
-            packagingType: { ...prev.packagingType, value: packagingType },
+            packagingType: {
+              ...prev.packagingType,
+              value: packagingType,
+              needsReview: false,
+            },
+            packagingNote: {
+              ...prev.packagingNote,
+              needsReview: false,
+            },
           }
         : prev,
     );
@@ -533,20 +567,20 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
           : [...prev, ingredientId]
         : prev.filter((id) => id !== ingredientId),
     );
-    if (publishedOrder) {
-      const { orders } = toggleOrderItemStock(publishedOrder.orderId, ingredientId, inStock);
-      const updated = orders.find((o) => o.orderId === publishedOrder.orderId);
+    if (activePublishedOrder) {
+      const { orders } = toggleOrderItemStock(activePublishedOrder.orderId, ingredientId, inStock);
+      const updated = orders.find((o) => o.orderId === activePublishedOrder.orderId);
       if (updated) {
         setPublishedOrder(updated);
       } else {
-        const shoppingItems = publishedOrder.shoppingItems.map((item) =>
+        const shoppingItems = activePublishedOrder.shoppingItems.map((item) =>
           item.ingredientId === ingredientId ? { ...item, alreadyInStock: inStock } : item,
         );
         const totalMarketCashNeeded = shoppingItems.reduce(
           (sum, item) => sum + (item.alreadyInStock ? 0 : item.subtotal),
           0,
         );
-        setPublishedOrder({ ...publishedOrder, shoppingItems, totalMarketCashNeeded });
+        setPublishedOrder({ ...activePublishedOrder, shoppingItems, totalMarketCashNeeded });
       }
     }
   }
@@ -559,6 +593,19 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
           : [...prev, key]
         : prev.filter((item) => item !== key),
     );
+    if (checked && (key === "field:packagingType" || key === "field:packagingNote")) {
+      setExtraction((prev) =>
+        prev
+          ? {
+              ...prev,
+              packagingNote: {
+                ...prev.packagingNote,
+                needsReview: false,
+              },
+            }
+          : prev,
+      );
+    }
   }
 
   function handlePublish() {
@@ -571,7 +618,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
 
     publishInFlightRef.current = true;
     try {
-      const orderId = publishedOrder?.orderId ?? draftOrderId ?? generateNextOrderId();
+      const orderId = activePublishedOrder?.orderId ?? draftOrderId ?? generateNextOrderId();
       const normalizedExtraction: StoredAIExtraction = {
         ...extraction,
         deliveryDate: {
@@ -586,7 +633,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
 
       const order = buildApprovedOrder({
         orderId,
-        createdAt: publishedOrder?.createdAt ?? new Date().toISOString(),
+        createdAt: activePublishedOrder?.createdAt ?? new Date().toISOString(),
         extraction: normalizedExtraction,
         calc: beforeAfter.after,
       });
@@ -606,12 +653,12 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
   const cancelledRevisionCount = extraction?.cancelledRevisions.length ?? 0;
 
   const stepHeader =
-    step === 1
+    effectiveStep === 1
       ? {
           title: "Catat pesanan dari chat WA",
           subtitle: "Tempel chat atau unggah foto nota untuk hitung modal bahan otomatis.",
         }
-      : step === 2
+      : effectiveStep === 2
         ? {
             title: "Periksa rincian & modal bahan",
             subtitle: "Ubah angka langsung; modal bahan dan margin terhitung instan.",
@@ -640,7 +687,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
     <div
       className={[
         "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start",
-        step === 2 && extraction ? "pb-20 lg:pb-0" : "",
+        effectiveStep === 2 && extraction ? "pb-20 lg:pb-0" : "",
       ].join(" ")}
     >
       {/* Kolom Kiri: Alur Kerja Utama */}
@@ -653,7 +700,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
             <p
               className={[
                 "mt-0.5 text-sm text-ink-2 max-w-[60ch]",
-                step !== 1 ? "hidden sm:block" : "",
+                effectiveStep !== 1 ? "hidden sm:block" : "",
               ].join(" ")}
             >
               {stepHeader.subtitle}
@@ -676,17 +723,17 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
           className="no-print grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2"
         >
           {STEPS.map((item) => {
-            const active = step === item.id;
+            const active = effectiveStep === item.id;
             const locked =
               (item.id === 2 && extraction === null) ||
-              (item.id === 3 && !canPublish && publishedOrder === null);
+              (item.id === 3 && !canPublish && activePublishedOrder === null);
             return (
               <li key={item.id}>
                 <button
                   type="button"
                   disabled={locked}
                   onClick={() => {
-                    if (item.id === 3 && publishedOrder === null && canPublish) {
+                    if (item.id === 3 && activePublishedOrder === null && canPublish) {
                       handlePublish();
                       return;
                     }
@@ -710,8 +757,8 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
 
         {/* Langkah 1: Input Multimodal + Preset (tetap terpasang agar lampiran tidak hilang saat kembali) */}
         <div
-          className={step === 1 ? "no-print animate-step-enter" : "hidden no-print"}
-          aria-hidden={step !== 1}
+          className={effectiveStep === 1 ? "no-print animate-step-enter" : "hidden no-print"}
+          aria-hidden={effectiveStep !== 1}
         >
           <StepInput
             key={resetSignal}
@@ -725,7 +772,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
         </div>
 
         {/* Langkah 2: Review Revisi, Modal Bahan 3 Lapis & Gerbang Manusia */}
-        {step === 2 && extraction && beforeAfter && (
+        {effectiveStep === 2 && extraction && beforeAfter && (
           <div key="step-2" className="no-print animate-step-enter">
             <StepReviewMargin
               extraction={extraction}
@@ -768,10 +815,10 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
         )}
 
         {/* Langkah 3: 3 Dokumen Sinkron (Faktur DP, SPK Dapur, Daftar Belanja) */}
-        {step === 3 && publishedOrder && (
+        {effectiveStep === 3 && activePublishedOrder && (
           <div key="step-3" className="animate-step-enter">
             <StepDocuments
-              order={publishedOrder}
+              order={activePublishedOrder}
               recipe={selectedRecipe}
               onToggleInStock={handleToggleInStock}
               onBackToReview={() => setStep(2)}
@@ -798,7 +845,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base sm:text-lg font-bold text-ink">Ringkasan angka pesanan</h2>
             <span className="font-mono text-xs font-semibold text-ink-2">
-              {publishedOrder?.orderId ?? draftOrderId ?? "Draf"}
+              {activePublishedOrder?.orderId ?? draftOrderId ?? "Draf"}
             </span>
           </div>
           <dl className="divide-y divide-rule border-y border-rule text-sm">
@@ -865,7 +912,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
       )}
 
       {/* Mobile Sticky Mini Summary Bar khusus Langkah 2 (menempel di atas MobileBottomNav) */}
-      {step === 2 && extraction && beforeAfter && (
+      {effectiveStep === 2 && extraction && beforeAfter && (
         <div
           role="region"
           aria-label="Ringkasan cepat modal dan margin"

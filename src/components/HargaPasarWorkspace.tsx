@@ -10,34 +10,30 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import { NumericInput } from "@/components/NumericInput";
 import {
   ADDON_CATALOG,
   DEFAULT_RECIPES,
   MARKET_PRICES_JOGJA,
   calculateOrder,
+  formatDateId,
   formatDecimal,
   formatPercent,
   formatRupiah,
+  todayWibIso,
 } from "@/lib/reviewCalculator";
 import {
+  getServerStorageSnapshot,
+  getStorageSnapshot,
   hasCustomMarketPrices,
   loadMarketPrices,
   loadRecipes,
   resetMarketPrices,
+  subscribeStorage,
   updateMarketPrice,
   type PriceLayer,
   type StoredMarketPrice,
 } from "@/lib/storage";
-
-const emptySubscribe = () => () => {};
-
-function useIsClient(): boolean {
-  return useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
-}
 
 type LayerFilter = "ALL" | PriceLayer;
 
@@ -64,20 +60,42 @@ const SURGE_STEPS = [
 ] as const;
 
 export function HargaPasarWorkspace() {
-  const isClient = useIsClient();
-  return <HargaPasarInner key={isClient ? "client" : "ssr"} isClient={isClient} />;
+  const storageRevision = useSyncExternalStore(
+    subscribeStorage,
+    getStorageSnapshot,
+    getServerStorageSnapshot,
+  );
+  const isClient = storageRevision >= 0;
+  return (
+    <HargaPasarInner
+      key={isClient ? "client" : "ssr"}
+      isClient={isClient}
+      storageRevision={storageRevision}
+    />
+  );
 }
 
-function HargaPasarInner({ isClient }: { isClient: boolean }) {
-  const [prices, setPrices] = useState<StoredMarketPrice[]>(() =>
-    isClient ? loadMarketPrices(MARKET_PRICES_JOGJA) : [...MARKET_PRICES_JOGJA],
+function HargaPasarInner({
+  isClient,
+  storageRevision,
+}: {
+  isClient: boolean;
+  storageRevision: number;
+}) {
+  const prices = useMemo(
+    () => (isClient ? loadMarketPrices(MARKET_PRICES_JOGJA) : [...MARKET_PRICES_JOGJA]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision memuat ulang harga pasar saat berubah
+    [isClient, storageRevision],
   );
-  const [isCustomized, setIsCustomized] = useState<boolean>(() =>
-    isClient ? hasCustomMarketPrices() : false,
+  const isCustomized = useMemo(
+    () => (isClient ? hasCustomMarketPrices() : false),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision memuat ulang status kustomisasi harga pasar
+    [isClient, storageRevision],
   );
   const recipes = useMemo(
     () => (isClient ? loadRecipes(DEFAULT_RECIPES) : [...DEFAULT_RECIPES]),
-    [isClient],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision memuat ulang resep jika ditambah/diedit di /resep
+    [isClient, storageRevision],
   );
 
   // Filter daftar harga utama
@@ -88,11 +106,13 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
   // Panel Simulasi Lonjakan Harga (opsional, tertutup default agar tidak memenuhi layar)
   const [isSimOpen, setIsSimOpen] = useState<boolean>(false);
   const [simRecipeId, setSimRecipeId] = useState<string>(
-    recipes[0]?.id ?? DEFAULT_RECIPES[0].id,
+    () => recipes[0]?.id ?? DEFAULT_RECIPES[0].id,
   );
-  const [simQty, setSimQty] = useState<number>(50);
+  const [simQty, setSimQty] = useState<number>(
+    () => recipes[0]?.basePortions ?? DEFAULT_RECIPES[0].basePortions,
+  );
   const [simSellPrice, setSimSellPrice] = useState<number>(
-    recipes[0]?.defaultSellPrice ?? 18000,
+    () => recipes[0]?.defaultSellPrice ?? 18000,
   );
   const [simUsePremiumAndAddon, setSimUsePremiumAndAddon] = useState<boolean>(true);
   const [chickenMult, setChickenMult] = useState<number>(1);
@@ -179,27 +199,23 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
 
   function handleInlinePriceChange(ingredientId: string, nextVal: number) {
     setNotice(null);
-    const { prices: updated, result } = updateMarketPrice(
+    const shortDate = formatDateId(todayWibIso(new Date())).replace(/^[^,]+,\s*/, "");
+    const { result } = updateMarketPrice(
       ingredientId,
       {
         pricePerUnit: nextVal,
         priceLayer: "NOTA_UMKM",
-        sourceLabel: "Diedit pemilik (5 Des 2026)",
+        sourceLabel: `Diedit pemilik (${shortDate})`,
       },
       MARKET_PRICES_JOGJA,
     );
     if (!result.ok) {
       setNotice(result.message);
-      return;
     }
-    setPrices(updated);
-    setIsCustomized(true);
   }
 
   function handleResetPrices() {
     resetMarketPrices();
-    setPrices([...MARKET_PRICES_JOGJA]);
-    setIsCustomized(false);
     setNotice("Snapshot harga pasar Jogja (2 Des 2026) dipulihkan.");
   }
 
@@ -207,18 +223,15 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
     setSimRecipeId(nextId);
     const found = recipes.find((r) => r.id === nextId);
     if (found) {
-      setSimPortionsAndPrice(found.basePortions, found.defaultSellPrice);
+      setSimQty(found.basePortions);
+      setSimSellPrice(found.defaultSellPrice);
     }
-  }
-
-  function setSimPortionsAndPrice(portions: number, sellPrice: number) {
-    setSimQty(portions);
-    setSimSellPrice(sellPrice);
   }
 
   const baseChickenPrice = priceMap.get("ayam-karkas")?.pricePerUnit ?? 34000;
   const baseCabaiBesarPrice = priceMap.get("cabai-merah-besar")?.pricePerUnit ?? 50000;
   const baseCabaiRawitPrice = priceMap.get("cabai-rawit-merah")?.pricePerUnit ?? 65000;
+  const hasActiveSurge = chickenMult !== 1 || chiliMult !== 1;
 
   return (
     <div className="space-y-6">
@@ -290,7 +303,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
             <div className="border-t border-amber-200 bg-card p-4 space-y-4">
               {/* Pilih Resep & Porsi */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="sm:col-span-2">
+                <div className="min-w-0 sm:col-span-2">
                   <label htmlFor="sim-recipe" className="mb-1 block text-xs font-semibold text-ink">
                     Resep yang disimulasikan
                   </label>
@@ -298,7 +311,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                     id="sim-recipe"
                     value={simRecipe.id}
                     onChange={(e) => handleSelectSimRecipe(e.target.value)}
-                    className="nr-input text-base"
+                    className="nr-input w-full min-w-0 text-base"
                   >
                     {recipes.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -309,36 +322,31 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="sim-qty" className="mb-1 block text-xs font-semibold text-ink">
                       Jumlah box
                     </label>
-                    <input
+                    <NumericInput
                       id="sim-qty"
-                      type="number"
                       min={1}
+                      max={10000}
+                      step={1}
                       value={simQty}
-                      onChange={(e) => {
-                        const v = Number.parseInt(e.target.value, 10);
-                        setSimQty(Number.isFinite(v) && v > 0 ? v : 1);
-                      }}
+                      onCommit={setSimQty}
                       className="nr-input nr-tabular tabular-nums text-base"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label htmlFor="sim-sell" className="mb-1 block text-xs font-semibold text-ink">
                       Harga jual/box
                     </label>
-                    <input
+                    <NumericInput
                       id="sim-sell"
-                      type="number"
                       min={0}
+                      max={10000000}
                       step={500}
                       value={simSellPrice}
-                      onChange={(e) => {
-                        const v = Number.parseInt(e.target.value, 10);
-                        setSimSellPrice(Number.isFinite(v) && v >= 0 ? v : 0);
-                      }}
+                      onCommit={setSimSellPrice}
                       className="nr-input nr-tabular tabular-nums text-base"
                     />
                   </div>
@@ -360,7 +368,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
               {/* Kontrol Lonjakan Ayam & Cabai (+10% / +25%) */}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div className="rounded-xl border border-rule bg-paper-2/60 p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-ink">Daging Ayam Karkas</span>
                     <span className="nr-tabular tabular-nums text-ink-2 whitespace-nowrap">
                       {formatRupiah(Math.round(baseChickenPrice * chickenMult))}/kg
@@ -391,9 +399,14 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                 <div className="rounded-xl border border-rule bg-paper-2/60 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                     <span className="font-bold text-ink">Cabai Merah &amp; Rawit</span>
-                    <span className="nr-tabular tabular-nums text-ink-2 whitespace-nowrap">
-                      {formatRupiah(Math.round(baseCabaiBesarPrice * chiliMult))}/kg ·{" "}
-                      {formatRupiah(Math.round(baseCabaiRawitPrice * chiliMult))}/kg
+                    <span className="nr-tabular tabular-nums text-ink-2">
+                      <span className="whitespace-nowrap">
+                        {formatRupiah(Math.round(baseCabaiBesarPrice * chiliMult))}/kg
+                      </span>
+                      {" · "}
+                      <span className="whitespace-nowrap">
+                        {formatRupiah(Math.round(baseCabaiRawitPrice * chiliMult))}/kg
+                      </span>
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -427,7 +440,8 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                     {formatRupiah(simComparison.baseCalc.totalHppBahan)}
                   </p>
                   <span className="nr-tabular tabular-nums text-xs text-ink-2">
-                    Margin {formatPercent(simComparison.baseCalc.grossMarginPct)}
+                    {formatRupiah(simComparison.baseCalc.hppPerBox)}/box · Margin{" "}
+                    {formatPercent(simComparison.baseCalc.grossMarginPct)}
                   </span>
                 </div>
 
@@ -436,12 +450,21 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                   <p className="nr-tabular tabular-nums text-lg font-bold text-ink">
                     {formatRupiah(simComparison.simCalc.totalHppBahan)}
                   </p>
-                  <span className="nr-tabular tabular-nums text-xs font-semibold text-[var(--color-danger-ink)]">
+                  <span
+                    className={[
+                      "nr-tabular tabular-nums text-xs font-semibold",
+                      simComparison.deltaHpp > 0
+                        ? "text-[var(--color-danger-ink)]"
+                        : "text-ink-2",
+                    ].join(" ")}
+                  >
                     {simComparison.deltaHpp > 0
-                      ? `+${formatRupiah(simComparison.deltaHpp)}`
+                      ? `+${formatRupiah(simComparison.deltaHpp)} (${formatRupiah(simComparison.simCalc.hppPerBox)}/box)`
                       : simComparison.deltaHpp < 0
-                        ? formatRupiah(simComparison.deltaHpp)
-                        : "Tanpa lonjakan"}
+                        ? `${formatRupiah(simComparison.deltaHpp)} (${formatRupiah(simComparison.simCalc.hppPerBox)}/box)`
+                        : hasActiveSurge
+                          ? "Rp0 (resep ini tanpa ayam/cabai)"
+                          : "Tanpa lonjakan"}
                   </span>
                 </div>
 
@@ -581,19 +604,13 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                     Harga {item.name} per {item.unit}
                   </label>
                   <span className="text-xs font-medium text-ink-2">Rp</span>
-                  <input
+                  <NumericInput
                     id={`market-${item.ingredientId}`}
-                    type="number"
                     min={0}
+                    max={100000000}
                     step={100}
                     value={item.pricePerUnit}
-                    onChange={(e) => {
-                      const parsed = Number.parseInt(e.target.value, 10);
-                      handleInlinePriceChange(
-                        item.ingredientId,
-                        Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
-                      );
-                    }}
+                    onCommit={(nextPrice) => handleInlinePriceChange(item.ingredientId, nextPrice)}
                     style={{ width: "7.5rem" }}
                     className="nr-input nr-tabular tabular-nums text-base font-semibold"
                   />

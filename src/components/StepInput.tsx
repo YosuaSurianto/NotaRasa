@@ -43,7 +43,7 @@ import { extractDateTimeHintsFromChat } from "@/lib/dateTimeParser";
 export const MAX_SCREENSHOT_COUNT = 3;
 export const MAX_VOICE_NOTE_BYTES = Math.round(1.5 * 1024 * 1024); // 1,5 MiB (selaras dengan server)
 export const MAX_TOTAL_PAYLOAD_BYTES = Math.round(3.5 * 1024 * 1024); // 3,5 MiB (3.670.016 B)
-const API_EXTRACT_TIMEOUT_MS = 25_000;
+const API_EXTRACT_TIMEOUT_MS = 55_000;
 
 const SUPPORTED_AUDIO_EXTENSIONS = /\.(ogg|mp3|wav|m4a|aac|opus|webm)$/i;
 
@@ -198,6 +198,28 @@ function isValidExtractSuccess(
   const obj = raw as { ok?: unknown; data?: unknown };
   return obj.ok === true && typeof obj.data === "object" && obj.data !== null;
 }
+
+function isValidExtractFailure(
+  raw: unknown,
+): raw is {
+  ok: false;
+  fallback?: string;
+  reason?: string;
+  meta?: ExtractMeta & { errorCode?: string };
+} {
+  if (typeof raw !== "object" || raw === null) {
+    return false;
+  }
+  const obj = raw as { ok?: unknown };
+  return obj.ok === false;
+}
+
+const BLOCKING_INPUT_ERROR_CODES = new Set([
+  "INVALID_INPUT",
+  "PAYLOAD_TOO_LARGE",
+  "UNSUPPORTED_MEDIA",
+  "FORBIDDEN_ORIGIN",
+]);
 
 function ImageAttachmentRow({
   badge,
@@ -608,6 +630,19 @@ export function StepInput({
         return;
       }
 
+      if (
+        receiptPhoto !== null &&
+        rawChat.trim().length === 0 &&
+        screenshots.length === 0 &&
+        voiceNote === null
+      ) {
+        setErrorMessage(
+          "Foto nota sudah terlampir, tetapi perlu dilengkapi chat WA, screenshot chat, atau voice note pesanan (atau pilih Contoh 1/2 di atas) agar AI bisa membaca menu dan jumlah box.",
+        );
+        textareaRef.current?.focus();
+        return;
+      }
+
       if (sizeSummary.isOverLimit) {
         setErrorMessage(
           `Total ukuran lampiran (${formatFileSize(sizeSummary.totalBytes)}) melebihi batas 3,5 MB. Hapus sebagian lampiran sebelum melanjutkan.`,
@@ -694,7 +729,7 @@ export function StepInput({
           formData.append("voiceNote", voiceNote.file, voiceNote.name);
         }
         const activeRecipes = loadRecipes(DEFAULT_RECIPES)
-          .filter((r) => /^[a-z0-9-]+$/.test(r.id))
+          .filter((r) => /^[A-Za-z0-9_-]{1,80}$/.test(r.id))
           .slice(0, 30)
           .map((r) => ({ id: r.id, name: r.name }));
         if (activeRecipes.length > 0) {
@@ -735,7 +770,23 @@ export function StepInput({
           return;
         }
 
+        if (isValidExtractFailure(parsedBody)) {
+          const errorCode = parsedBody.meta?.errorCode;
+          const isClientInputError =
+            (errorCode !== undefined && BLOCKING_INPUT_ERROR_CODES.has(errorCode)) ||
+            (response.status >= 400 && response.status < 500 && response.status !== 429);
+          if (isClientInputError) {
+            setErrorMessage(
+              parsedBody.reason ||
+                "Input atau lampiran tidak valid. Periksa kembali chat atau file Anda.",
+            );
+            return;
+          }
+        }
+
         const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
+        const serverMeta = isValidExtractFailure(parsedBody) ? parsedBody.meta : undefined;
+        const serverReason = isValidExtractFailure(parsedBody) ? parsedBody.reason : undefined;
         onExtractionComplete({
           rawChat,
           activePresetId,
@@ -743,13 +794,14 @@ export function StepInput({
           receiptPhoto,
           voiceNote,
           extraction: buildManualFallbackExtraction(rawChat),
-          meta: {
+          meta: serverMeta ?? {
             modelUsed: null,
             source: "MANUAL_FALLBACK",
             latencyMs,
             attempts: [],
           },
           fallbackNotice:
+            serverReason ||
             "Pembaca otomatis sedang sibuk atau belum terhubung. Silakan isi & cek rincian pesanan secara manual, perhitungan modal bahan tetap berjalan otomatis.",
         });
       } catch {

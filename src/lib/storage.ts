@@ -284,6 +284,65 @@ export function isStorageAvailable(customStorage?: StorageLike | null): boolean 
   }
 }
 
+const SYNCED_STORAGE_KEYS = new Set<string>([
+  STORAGE_KEYS.orders,
+  STORAGE_KEYS.recipes,
+  STORAGE_KEYS.marketPrices,
+]);
+
+let storageRevision = 0;
+const storageListeners = new Set<() => void>();
+
+function isDefaultLocalStorage(storage: StorageLike): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  try {
+    return storage === window.localStorage;
+  } catch {
+    return false;
+  }
+}
+
+function notifyStorageListeners(): void {
+  storageRevision += 1;
+  for (const listener of storageListeners) {
+    listener();
+  }
+}
+
+/**
+ * Langganan perubahan `localStorage` NotaRasa (lintas tab maupun navigasi Next.js `<Activity>`).
+ * Dipakai oleh `useSyncExternalStore` di komponen klien.
+ */
+export function subscribeStorage(listener: () => void): () => void {
+  storageListeners.add(listener);
+  if (typeof window === 'undefined') {
+    return () => {
+      storageListeners.delete(listener);
+    };
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key.startsWith(STORAGE_PREFIX)) {
+      storageRevision += 1;
+      listener();
+    }
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    storageListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+export function getStorageSnapshot(): number {
+  return storageRevision;
+}
+
+export function getServerStorageSnapshot(): number {
+  return -1;
+}
+
 /** Baca dan parse nilai JSON dari storage dengan validator agar data korup tidak memecah UI. */
 export function readStorageJson<T>(
   key: string,
@@ -336,6 +395,9 @@ export function writeStorageJson(
 
   try {
     storage.setItem(key, serialized);
+    if (!customStorage && SYNCED_STORAGE_KEYS.has(key) && isDefaultLocalStorage(storage)) {
+      notifyStorageListeners();
+    }
     return { ok: true };
   } catch (error) {
     if (isQuotaError(error)) {
@@ -372,6 +434,9 @@ export function removeStorageKey(key: string, customStorage?: StorageLike | null
   }
   try {
     storage.removeItem(key);
+    if (!customStorage && SYNCED_STORAGE_KEYS.has(key) && isDefaultLocalStorage(storage)) {
+      notifyStorageListeners();
+    }
   } catch {
     // Abaikan jika browser memblokir akses storage.
   }
@@ -425,12 +490,19 @@ function removePrefixedKeys(storage: StorageLike | null): void {
       keysToDelete.push(k);
     }
   }
+  let removedSynced = false;
   for (const k of keysToDelete) {
     try {
       storage.removeItem(k);
+      if (SYNCED_STORAGE_KEYS.has(k)) {
+        removedSynced = true;
+      }
     } catch {
       // Abaikan jika storage memblokir penghapusan.
     }
+  }
+  if (removedSynced && isDefaultLocalStorage(storage)) {
+    notifyStorageListeners();
   }
 }
 
