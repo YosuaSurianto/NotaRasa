@@ -1,7 +1,7 @@
 // src/components/WorkspaceShell.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RotateCcw } from "lucide-react";
 import {
   StepInput,
@@ -10,6 +10,7 @@ import {
 } from "@/components/StepInput";
 import { StepReviewMargin } from "@/components/StepReviewMargin";
 import { StepDocuments } from "@/components/StepDocuments";
+import { validateDeliveryDate, validateDeliveryTime } from "@/lib/dateTimeParser";
 import {
   DEFAULT_RECIPES,
   DEFAULT_TARGET_MARGIN_PCT,
@@ -26,9 +27,13 @@ import {
   type OwnerPrice,
 } from "@/lib/reviewCalculator";
 import {
+  clearDraft,
   generateNextOrderId,
+  loadDraft,
   loadMarketPrices,
+  loadOrders,
   loadRecipes,
+  saveDraft,
   toggleOrderItemStock,
   upsertOrder,
   type PackagingType,
@@ -46,6 +51,16 @@ const STEPS: ReadonlyArray<{ id: Step; label: string }> = [
   { id: 2, label: "2. Periksa" },
   { id: 3, label: "3. Dokumen" },
 ];
+
+const emptySubscribe = () => () => {};
+
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
 
 function sourceBadgeLabel(meta: ExtractMeta | null): string {
   if (!meta) return "Belum diproses";
@@ -66,33 +81,200 @@ function findMatchingRecipe(
   return recipes[0] ?? DEFAULT_RECIPES[0];
 }
 
+interface InitialWorkspaceState {
+  step: Step;
+  rawChat: string;
+  activePresetId: string | null;
+  extraction: StoredAIExtraction | null;
+  fallbackNotice: string | null;
+  sellPricePerBox: number;
+  targetMarginPct: number;
+  overheadEnabled: boolean;
+  overheadOptional: number;
+  ownerPrices: Record<string, OwnerPrice>;
+  ownerAddonCosts: Record<string, number>;
+  confirmedKeys: string[];
+  inStockIds: string[];
+  hasEditedNumbers: boolean;
+  postEditConfirmed: boolean;
+  draftOrderId: string | null;
+  publishedOrder: StoredApprovedOrder | null;
+}
+
+function loadInitialWorkspaceState(isClient: boolean): InitialWorkspaceState {
+  const empty: InitialWorkspaceState = {
+    step: 1,
+    rawChat: "",
+    activePresetId: null,
+    extraction: null,
+    fallbackNotice: null,
+    sellPricePerBox: 18000,
+    targetMarginPct: DEFAULT_TARGET_MARGIN_PCT,
+    overheadEnabled: false,
+    overheadOptional: 0,
+    ownerPrices: {},
+    ownerAddonCosts: {},
+    confirmedKeys: [],
+    inStockIds: [],
+    hasEditedNumbers: false,
+    postEditConfirmed: false,
+    draftOrderId: null,
+    publishedOrder: null,
+  };
+
+  if (!isClient) {
+    return empty;
+  }
+
+  const draft = loadDraft();
+  if (!draft) {
+    return empty;
+  }
+
+  const orders = loadOrders();
+  const matchedPublished = draft.publishedOrderId
+    ? (orders.find((o) => o.orderId === draft.publishedOrderId) ?? null)
+    : null;
+
+  const restoredStep: Step =
+    draft.step === 3 && matchedPublished
+      ? 3
+      : draft.step >= 2 && draft.extraction
+        ? 2
+        : 1;
+
+  return {
+    step: restoredStep,
+    rawChat: draft.rawChat,
+    activePresetId: draft.activePresetId,
+    extraction: draft.extraction,
+    fallbackNotice: draft.fallbackNotice ?? null,
+    sellPricePerBox: draft.sellPricePerBox ?? 18000,
+    targetMarginPct: draft.targetMarginPct || DEFAULT_TARGET_MARGIN_PCT,
+    overheadEnabled: draft.overheadEnabled ?? draft.overheadOptional > 0,
+    overheadOptional: draft.overheadOptional ?? 0,
+    ownerPrices: draft.ownerPrices ?? {},
+    ownerAddonCosts: draft.ownerAddonCosts ?? {},
+    confirmedKeys: draft.confirmedKeys,
+    inStockIds: draft.inStockIngredientIds,
+    hasEditedNumbers: draft.hasEditedNumbers ?? false,
+    postEditConfirmed: draft.postEditConfirmed ?? false,
+    draftOrderId: draft.draftOrderId ?? matchedPublished?.orderId ?? null,
+    publishedOrder: matchedPublished,
+  };
+}
+
 export function WorkspaceShell() {
-  const [step, setStep] = useState<Step>(1);
-  const [rawChat, setRawChat] = useState<string>("");
-  const [activePresetId, setActivePresetId] = useState<string | null>(null);
-  const [extraction, setExtraction] = useState<StoredAIExtraction | null>(null);
+  const isClient = useIsClient();
+  return <WorkspaceWorkbench key={isClient ? "client" : "ssr"} isClient={isClient} />;
+}
+
+function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
+  const [initial] = useState<InitialWorkspaceState>(() =>
+    loadInitialWorkspaceState(isClient),
+  );
+
+  const [step, setStep] = useState<Step>(initial.step);
+  const [rawChat, setRawChat] = useState<string>(initial.rawChat);
+  const [activePresetId, setActivePresetId] = useState<string | null>(initial.activePresetId);
+  const [extraction, setExtraction] = useState<StoredAIExtraction | null>(initial.extraction);
   const [extractMeta, setExtractMeta] = useState<ExtractMeta | null>(null);
-  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(initial.fallbackNotice);
   const [resetSignal, setResetSignal] = useState<number>(0);
 
-  // State Langkah 2 (SCRUM-24): dihitung ulang 0 ms via useMemo tanpa AI.
-  const [sellPricePerBox, setSellPricePerBox] = useState<number>(18000);
-  const [targetMarginPct, setTargetMarginPct] = useState<number>(DEFAULT_TARGET_MARGIN_PCT);
-  const [overheadEnabled, setOverheadEnabled] = useState<boolean>(false);
-  const [overheadOptional, setOverheadOptional] = useState<number>(0);
-  const [ownerPrices, setOwnerPrices] = useState<Record<string, OwnerPrice>>({});
-  const [ownerAddonCosts, setOwnerAddonCosts] = useState<Record<string, number>>({});
-  const [confirmedKeys, setConfirmedKeys] = useState<string[]>([]);
-  const [inStockIds, setInStockIds] = useState<string[]>([]);
-  const [hasEditedNumbers, setHasEditedNumbers] = useState<boolean>(false);
-  const [postEditConfirmed, setPostEditConfirmed] = useState<boolean>(false);
-  const [publishedOrder, setPublishedOrder] = useState<StoredApprovedOrder | null>(null);
+  const [sellPricePerBox, setSellPricePerBox] = useState<number>(initial.sellPricePerBox);
+  const [targetMarginPct, setTargetMarginPct] = useState<number>(initial.targetMarginPct);
+  const [overheadEnabled, setOverheadEnabled] = useState<boolean>(initial.overheadEnabled);
+  const [overheadOptional, setOverheadOptional] = useState<number>(initial.overheadOptional);
+  const [ownerPrices, setOwnerPrices] = useState<Record<string, OwnerPrice>>(
+    initial.ownerPrices,
+  );
+  const [ownerAddonCosts, setOwnerAddonCosts] = useState<Record<string, number>>(
+    initial.ownerAddonCosts,
+  );
+  const [confirmedKeys, setConfirmedKeys] = useState<string[]>(initial.confirmedKeys);
+  const [inStockIds, setInStockIds] = useState<string[]>(initial.inStockIds);
+  const [hasEditedNumbers, setHasEditedNumbers] = useState<boolean>(initial.hasEditedNumbers);
+  const [postEditConfirmed, setPostEditConfirmed] = useState<boolean>(initial.postEditConfirmed);
+  const [draftOrderId, setDraftOrderId] = useState<string | null>(initial.draftOrderId);
+  const [publishedOrder, setPublishedOrder] = useState<StoredApprovedOrder | null>(
+    initial.publishedOrder,
+  );
+  const [publishedChatSnapshot, setPublishedChatSnapshot] = useState<string | null>(
+    initial.publishedOrder ? initial.rawChat.trim() : null,
+  );
 
-  const recipes = useMemo(() => loadRecipes(DEFAULT_RECIPES), []);
+  const publishInFlightRef = useRef<boolean>(false);
+
+  const recipes = useMemo(
+    () => (isClient ? loadRecipes(DEFAULT_RECIPES) : [...DEFAULT_RECIPES]),
+    [isClient],
+  );
   const marketPriceMap = useMemo(() => {
-    const list: StoredMarketPrice[] = loadMarketPrices(MARKET_PRICES_JOGJA);
+    const list: StoredMarketPrice[] = isClient
+      ? loadMarketPrices(MARKET_PRICES_JOGJA)
+      : [...MARKET_PRICES_JOGJA];
     return new Map<string, StoredMarketPrice>(list.map((p) => [p.ingredientId, p]));
-  }, []);
+  }, [isClient]);
+
+  // Simpan draf otomatis ke localStorage agar refresh browser tetap memulihkan state tanpa duplikasi.
+  useEffect(() => {
+    if (!isClient) {
+      return;
+    }
+    const hasMeaningfulState =
+      step !== 1 ||
+      rawChat.trim().length > 0 ||
+      extraction !== null ||
+      publishedOrder !== null;
+    if (!hasMeaningfulState) {
+      clearDraft();
+      return;
+    }
+
+    saveDraft({
+      step,
+      rawChat,
+      activePresetId,
+      extraction,
+      sellPricePerBox,
+      overheadOptional: overheadEnabled ? overheadOptional : 0,
+      targetMarginPct,
+      inStockIngredientIds: inStockIds,
+      confirmedKeys,
+      priceOverrides: Object.fromEntries(
+        Object.entries(ownerPrices).map(([k, v]) => [k, v.pricePerUnit]),
+      ),
+      draftOrderId,
+      publishedOrderId: publishedOrder?.orderId ?? null,
+      overheadEnabled,
+      ownerPrices,
+      ownerAddonCosts,
+      hasEditedNumbers,
+      postEditConfirmed,
+      fallbackNotice,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [
+    isClient,
+    step,
+    rawChat,
+    activePresetId,
+    extraction,
+    sellPricePerBox,
+    overheadEnabled,
+    overheadOptional,
+    targetMarginPct,
+    inStockIds,
+    confirmedKeys,
+    ownerPrices,
+    ownerAddonCosts,
+    draftOrderId,
+    publishedOrder,
+    hasEditedNumbers,
+    postEditConfirmed,
+    fallbackNotice,
+  ]);
 
   const selectedRecipe = useMemo(
     () => findMatchingRecipe(recipes, extraction?.matchedRecipeId ?? null),
@@ -151,10 +333,22 @@ export function WorkspaceShell() {
     [reviewFlags, confirmedKeys],
   );
 
+  const dateValidation = useMemo(
+    () => validateDeliveryDate(extraction?.deliveryDate.value ?? ""),
+    [extraction?.deliveryDate.value],
+  );
+
+  const timeValidation = useMemo(
+    () => validateDeliveryTime(extraction?.deliveryTime.value ?? ""),
+    [extraction?.deliveryTime.value],
+  );
+
   const requiresPostEditCheck = hasEditedNumbers && reviewFlags.length === 0;
   const canPublish =
     extraction !== null &&
     beforeAfter !== null &&
+    dateValidation.ok &&
+    timeValidation.ok &&
     unresolvedReviewFlags.length === 0 &&
     (!requiresPostEditCheck || postEditConfirmed);
 
@@ -167,6 +361,13 @@ export function WorkspaceShell() {
 
   function handleExtractionComplete(payload: StepInputSubmitPayload) {
     const matched = findMatchingRecipe(recipes, payload.extraction.matchedRecipeId);
+    const isSamePublishedOrder =
+      publishedOrder !== null && publishedChatSnapshot === payload.rawChat.trim();
+    const nextOrderId = isSamePublishedOrder
+      ? publishedOrder.orderId
+      : publishedOrder
+        ? generateNextOrderId()
+        : (draftOrderId ?? generateNextOrderId());
     setRawChat(payload.rawChat);
     setActivePresetId(payload.activePresetId);
     setExtraction(payload.extraction);
@@ -182,11 +383,13 @@ export function WorkspaceShell() {
     setInStockIds([]);
     setHasEditedNumbers(false);
     setPostEditConfirmed(false);
+    setDraftOrderId(nextOrderId);
     setPublishedOrder(null);
     setStep(2);
   }
 
   function resetDemo() {
+    clearDraft();
     setRawChat("");
     setActivePresetId(null);
     setExtraction(null);
@@ -201,7 +404,9 @@ export function WorkspaceShell() {
     setTargetMarginPct(DEFAULT_TARGET_MARGIN_PCT);
     setHasEditedNumbers(false);
     setPostEditConfirmed(false);
+    setDraftOrderId(null);
     setPublishedOrder(null);
+    setPublishedChatSnapshot(null);
     setResetSignal((prev) => prev + 1);
     setStep(1);
   }
@@ -324,19 +529,44 @@ export function WorkspaceShell() {
   }
 
   function handlePublish() {
-    if (!extraction || !beforeAfter || !canPublish) {
+    if (publishInFlightRef.current) {
       return;
     }
-    const orderId = publishedOrder?.orderId ?? generateNextOrderId();
-    const order = buildApprovedOrder({
-      orderId,
-      createdAt: new Date().toISOString(),
-      extraction,
-      calc: beforeAfter.after,
-    });
-    upsertOrder(order);
-    setPublishedOrder(order);
-    setStep(3);
+    if (!extraction || !beforeAfter || !canPublish || !dateValidation.ok || !timeValidation.ok) {
+      return;
+    }
+
+    publishInFlightRef.current = true;
+    try {
+      const orderId = publishedOrder?.orderId ?? draftOrderId ?? generateNextOrderId();
+      const normalizedExtraction: StoredAIExtraction = {
+        ...extraction,
+        deliveryDate: {
+          ...extraction.deliveryDate,
+          value: dateValidation.iso,
+        },
+        deliveryTime: {
+          ...extraction.deliveryTime,
+          value: timeValidation.formatted,
+        },
+      };
+
+      const order = buildApprovedOrder({
+        orderId,
+        createdAt: publishedOrder?.createdAt ?? new Date().toISOString(),
+        extraction: normalizedExtraction,
+        calc: beforeAfter.after,
+      });
+
+      upsertOrder(order);
+      setExtraction(normalizedExtraction);
+      setDraftOrderId(orderId);
+      setPublishedOrder(order);
+      setPublishedChatSnapshot(rawChat.trim());
+      setStep(3);
+    } finally {
+      publishInFlightRef.current = false;
+    }
   }
 
   const activeCalc = beforeAfter?.after ?? null;
@@ -366,7 +596,7 @@ export function WorkspaceShell() {
           </button>
         </div>
 
-        {/* Stepper 3 Langkah (berurutan nyata, satu baris per tab) */}
+        {/* Stepper 3 Langkah: Langkah 1 selalu bisa diakses kembali */}
         <ol
           aria-label="Tahapan pengerjaan"
           className="no-print grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2 border-b border-rule pb-3"
@@ -375,13 +605,19 @@ export function WorkspaceShell() {
             const active = step === item.id;
             const locked =
               (item.id === 2 && extraction === null) ||
-              (item.id === 3 && !canPublish);
+              (item.id === 3 && !canPublish && publishedOrder === null);
             return (
               <li key={item.id}>
                 <button
                   type="button"
                   disabled={locked}
-                  onClick={() => setStep(item.id)}
+                  onClick={() => {
+                    if (item.id === 3 && publishedOrder === null && canPublish) {
+                      handlePublish();
+                      return;
+                    }
+                    setStep(item.id);
+                  }}
                   aria-current={active ? "step" : undefined}
                   className={[
                     "flex min-h-[44px] w-full items-center justify-center rounded-md border px-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors duration-150",
@@ -398,7 +634,7 @@ export function WorkspaceShell() {
           })}
         </ol>
 
-        {/* Langkah 1: Input Multimodal + Preset (SCRUM-23) */}
+        {/* Langkah 1: Input Multimodal + Preset (tidak disembunyikan setelah maju) */}
         {step === 1 && (
           <StepInput
             key={resetSignal}
@@ -411,7 +647,7 @@ export function WorkspaceShell() {
           />
         )}
 
-        {/* Langkah 2: Review Revisi, Modal Bahan 3 Lapis & Gerbang Manusia (SCRUM-24) */}
+        {/* Langkah 2: Review Revisi, Modal Bahan 3 Lapis & Gerbang Manusia */}
         {step === 2 && extraction && beforeAfter && (
           <StepReviewMargin
             extraction={extraction}
@@ -427,6 +663,8 @@ export function WorkspaceShell() {
             confirmedKeys={confirmedKeys}
             inStockIds={inStockIds}
             unresolvedReviewFlags={unresolvedReviewFlags}
+            dateValidation={dateValidation}
+            timeValidation={timeValidation}
             canPublish={canPublish}
             requiresPostEditCheck={requiresPostEditCheck}
             postEditConfirmed={postEditConfirmed}
@@ -450,12 +688,13 @@ export function WorkspaceShell() {
           />
         )}
 
-        {/* Langkah 3: 3 Dokumen Sinkron — Faktur DP, SPK Dapur, Daftar Belanja (SCRUM-25) */}
+        {/* Langkah 3: 3 Dokumen Sinkron — Faktur DP, SPK Dapur, Daftar Belanja */}
         {step === 3 && publishedOrder && (
           <StepDocuments
             order={publishedOrder}
             recipe={selectedRecipe}
             onToggleInStock={handleToggleInStock}
+            onBackToReview={() => setStep(2)}
             onStartNewOrder={resetDemo}
           />
         )}
@@ -471,7 +710,7 @@ export function WorkspaceShell() {
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-ink-2">Nomor nota</dt>
             <dd className="font-mono font-medium text-ink">
-              {publishedOrder?.orderId ?? "Draf (belum terbit)"}
+              {publishedOrder?.orderId ?? draftOrderId ?? "Draf (belum terbit)"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">

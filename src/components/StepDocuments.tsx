@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeft,
   ChefHat,
   FilePlus2,
   FileText,
@@ -29,6 +30,7 @@ export interface StepDocumentsProps {
   order: StoredApprovedOrder;
   recipe?: StoredRecipe;
   onToggleInStock: (ingredientId: string, alreadyInStock: boolean) => void;
+  onBackToReview: () => void;
   onStartNewOrder: () => void;
 }
 
@@ -47,6 +49,7 @@ export function StepDocuments({
   order,
   recipe,
   onToggleInStock,
+  onBackToReview,
   onStartNewOrder,
 }: StepDocumentsProps) {
   const [activeTab, setActiveTab] = useState<DocumentTab>("faktur");
@@ -90,14 +93,24 @@ export function StepDocuments({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onStartNewOrder}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md border border-rule-2 bg-paper px-3 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-3"
-        >
-          <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Catat Pesanan Baru</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onBackToReview}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-rule-2 bg-paper px-3 text-xs font-medium text-ink whitespace-nowrap hover:bg-paper-3"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Kembali ke periksa</span>
+          </button>
+          <button
+            type="button"
+            onClick={onStartNewOrder}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-rule-2 bg-paper px-3 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-3"
+          >
+            <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Catat Pesanan Baru</span>
+          </button>
+        </div>
       </div>
 
       {/* Navigasi 3 Tab Dokumen Sinkron */}

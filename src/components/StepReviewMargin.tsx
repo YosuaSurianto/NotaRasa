@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowLeft,
   Check,
@@ -11,6 +12,10 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import {
+  type DateValidationResult,
+  type TimeValidationResult,
+} from "@/lib/dateTimeParser";
 import {
   PACKAGING_OPTIONS,
   formatDecimal,
@@ -43,6 +48,8 @@ export interface StepReviewMarginProps {
   confirmedKeys: string[];
   inStockIds: string[];
   unresolvedReviewFlags: ReviewFlag[];
+  dateValidation: DateValidationResult;
+  timeValidation: TimeValidationResult;
   canPublish: boolean;
   requiresPostEditCheck: boolean;
   postEditConfirmed: boolean;
@@ -198,6 +205,8 @@ export function StepReviewMargin({
   confirmedKeys,
   inStockIds,
   unresolvedReviewFlags,
+  dateValidation,
+  timeValidation,
   canPublish,
   requiresPostEditCheck,
   postEditConfirmed,
@@ -488,6 +497,7 @@ export function StepReviewMargin({
             <input
               id="review-delivery-date"
               type="text"
+              aria-invalid={!dateValidation.ok}
               value={extraction.deliveryDate.value}
               onChange={(e) =>
                 onUpdateExtraction((prev) => ({
@@ -495,9 +505,30 @@ export function StepReviewMargin({
                   deliveryDate: { ...prev.deliveryDate, value: e.target.value },
                 }))
               }
-              placeholder="YYYY-MM-DD"
+              onBlur={() => {
+                if (dateValidation.ok && extraction.deliveryDate.value !== dateValidation.iso) {
+                  onUpdateExtraction((prev) => ({
+                    ...prev,
+                    deliveryDate: { ...prev.deliveryDate, value: dateValidation.iso },
+                  }));
+                }
+              }}
+              placeholder="Contoh: 2026-12-06, besok, Sabtu, atau tgl 6"
               className="nr-input text-base"
             />
+            {dateValidation.ok ? (
+              <p className="mt-1 text-xs font-medium text-[var(--color-ok-ink)]">
+                Terbaca: {dateValidation.formatted} ({dateValidation.iso})
+              </p>
+            ) : (
+              <p
+                role="alert"
+                className="mt-1 flex items-start gap-1.5 text-xs font-medium text-[var(--color-danger-ink)]"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{dateValidation.message}</span>
+              </p>
+            )}
             <FieldQuoteAndReview
               fieldKey="deliveryDate"
               field={extraction.deliveryDate}
@@ -514,6 +545,7 @@ export function StepReviewMargin({
             <input
               id="review-delivery-time"
               type="text"
+              aria-invalid={!timeValidation.ok}
               value={extraction.deliveryTime.value}
               onChange={(e) =>
                 onUpdateExtraction((prev) => ({
@@ -521,9 +553,30 @@ export function StepReviewMargin({
                   deliveryTime: { ...prev.deliveryTime, value: e.target.value },
                 }))
               }
-              placeholder="Contoh: 10.00 WIB"
+              onBlur={() => {
+                if (timeValidation.ok && extraction.deliveryTime.value !== timeValidation.formatted) {
+                  onUpdateExtraction((prev) => ({
+                    ...prev,
+                    deliveryTime: { ...prev.deliveryTime, value: timeValidation.formatted },
+                  }));
+                }
+              }}
+              placeholder="Contoh: 09.00 WIB atau jam 9 isuk"
               className="nr-input text-base"
             />
+            {timeValidation.ok ? (
+              <p className="mt-1 text-xs font-medium text-[var(--color-ok-ink)]">
+                Terbaca: {timeValidation.formatted}
+              </p>
+            ) : (
+              <p
+                role="alert"
+                className="mt-1 flex items-start gap-1.5 text-xs font-medium text-[var(--color-danger-ink)]"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{timeValidation.message}</span>
+              </p>
+            )}
             <FieldQuoteAndReview
               fieldKey="deliveryTime"
               field={extraction.deliveryTime}
@@ -971,6 +1024,20 @@ export function StepReviewMargin({
       {/* GERBANG KONFIRMASI MANUSIA & TOMBOL TERBITKAN 3 DOKUMEN               */}
       {/* ===================================================================== */}
       <section aria-label="Gerbang konfirmasi pemilik" className="space-y-3 border-t border-rule pt-4">
+        {(!dateValidation.ok || !timeValidation.ok) && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-md border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm text-[var(--color-danger-ink)]"
+          >
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-semibold">Jadwal kirim belum valid — dokumen belum dapat terbit</p>
+              {!dateValidation.ok && <p className="text-xs text-ink">{dateValidation.message}</p>}
+              {!timeValidation.ok && <p className="text-xs text-ink">{timeValidation.message}</p>}
+            </div>
+          </div>
+        )}
+
         {unresolvedReviewFlags.length > 0 ? (
           <div
             role="status"

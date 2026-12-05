@@ -136,6 +136,11 @@ export interface StoredMarketPrice {
   sourceLabel: string;
 }
 
+export interface StoredOwnerPrice {
+  pricePerUnit: number;
+  unit: UnitType;
+}
+
 export interface WorkspaceDraft {
   step: 1 | 2 | 3;
   rawChat: string;
@@ -148,6 +153,14 @@ export interface WorkspaceDraft {
   confirmedKeys: string[];
   /** Override harga satuan per ingredientId saat pemilik mengedit nota/harga langsung di langkah review. */
   priceOverrides: Record<string, number>;
+  draftOrderId?: string | null;
+  publishedOrderId?: string | null;
+  overheadEnabled?: boolean;
+  ownerPrices?: Record<string, StoredOwnerPrice>;
+  ownerAddonCosts?: Record<string, number>;
+  hasEditedNumbers?: boolean;
+  postEditConfirmed?: boolean;
+  fallbackNotice?: string | null;
   updatedAt: string;
 }
 
@@ -606,7 +619,7 @@ export function resetMarketPrices(customStorage?: StorageLike | null): void {
 // Draft Alur Kerja Aktif & Reset Demo Workspace
 // ---------------------------------------------------------------------------
 
-export function createEmptyDraft(targetMarginPct = 30): WorkspaceDraft {
+export function createEmptyDraft(targetMarginPct = 50): WorkspaceDraft {
   return {
     step: 1,
     rawChat: '',
@@ -618,6 +631,14 @@ export function createEmptyDraft(targetMarginPct = 30): WorkspaceDraft {
     inStockIngredientIds: [],
     confirmedKeys: [],
     priceOverrides: {},
+    draftOrderId: null,
+    publishedOrderId: null,
+    overheadEnabled: false,
+    ownerPrices: {},
+    ownerAddonCosts: {},
+    hasEditedNumbers: false,
+    postEditConfirmed: false,
+    fallbackNotice: null,
     updatedAt: new Date().toISOString(),
   };
 }

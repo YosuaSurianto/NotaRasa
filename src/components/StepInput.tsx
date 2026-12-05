@@ -24,6 +24,7 @@ import {
   writeStorageJson,
   type StoredAIExtraction,
 } from "@/lib/storage";
+import { extractDateTimeHintsFromChat } from "@/lib/dateTimeParser";
 
 export const MAX_SCREENSHOT_COUNT = 3;
 export const MAX_TOTAL_PAYLOAD_BYTES = Math.round(3.5 * 1024 * 1024); // 3,5 MiB (3.670.016 B)
@@ -329,6 +330,7 @@ function writeClientExtractionCache(cacheKey: string, extraction: StoredAIExtrac
 /** Susun draf manual aman saat AI gagal/timeout agar pemilik bisa mengisi langsung di Langkah 2. */
 export function buildManualFallbackExtraction(rawChat: string): StoredAIExtraction {
   const firstSnippet = rawChat.trim().split(/\r?\n/)[0]?.slice(0, 80) ?? "";
+  const hints = extractDateTimeHintsFromChat(rawChat);
   return {
     customerName: {
       value: "",
@@ -350,16 +352,20 @@ export function buildManualFallbackExtraction(rawChat: string): StoredAIExtracti
       reviewReason: "Pastikan jumlah box pesanan sesuai chat/nota.",
     },
     deliveryDate: {
-      value: "",
-      sourceQuote: "",
+      value: hints.deliveryDate,
+      sourceQuote: hints.deliveryDate ? "Terbaca dari chat" : "",
       needsReview: true,
-      reviewReason: "Isi tanggal kirim pesanan.",
+      reviewReason: hints.deliveryDate
+        ? "Periksa ulang tanggal kirim hasil pembacaan otomatis."
+        : "Isi tanggal kirim pesanan (mis. besok, Sabtu, atau tgl 6).",
     },
     deliveryTime: {
-      value: "",
-      sourceQuote: "",
+      value: hints.deliveryTime,
+      sourceQuote: hints.deliveryTime ? "Terbaca dari chat" : "",
       needsReview: true,
-      reviewReason: "Isi jam kirim pesanan.",
+      reviewReason: hints.deliveryTime
+        ? "Periksa ulang jam kirim hasil pembacaan otomatis."
+        : "Isi jam kirim pesanan (mis. jam 9 isuk atau 09.00 WIB).",
     },
     packagingType: {
       value: "BIASA",
@@ -467,6 +473,7 @@ export function StepInput({
   const [progressStageIndex, setProgressStageIndex] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const submitInFlightRef = useRef<boolean>(false);
   const voicePreviewUrlRef = useRef<string | null>(null);
 
   // Bersihkan object URL audio saat berganti file atau unmount.
@@ -687,185 +694,191 @@ export function StepInput({
   }
 
   async function handleSubmit() {
+    if (submitInFlightRef.current) {
+      return;
+    }
+    submitInFlightRef.current = true;
     setErrorMessage(null);
 
-    const hasAnyInput =
-      rawChat.trim().length > 0 ||
-      screenshots.length > 0 ||
-      receiptPhoto !== null ||
-      voiceNote !== null;
-
-    if (!hasAnyInput) {
-      setErrorMessage(
-        "Tempel chat WA, unggah screenshot/foto nota, atau lampirkan VN terlebih dahulu.",
-      );
-      textareaRef.current?.focus();
-      return;
-    }
-
-    if (sizeSummary.isOverLimit) {
-      setErrorMessage(
-        `Total ukuran lampiran (${formatFileSize(sizeSummary.totalBytes)}) melebihi batas 3,5 MB. Hapus sebagian lampiran sebelum melanjutkan.`,
-      );
-      return;
-    }
-
-    const startTime = performance.now();
-    const hasAttachments =
-      screenshots.length > 0 || receiptPhoto !== null || voiceNote !== null;
-
-    // 1. Cek Preset Cache statis (< 200ms, 0 kuota API) bila teks contoh belum diubah juri.
-    const matchedPreset = !hasAttachments
-      ? INPUT_DEMO_PRESETS.find((p) => p.chatText.trim() === rawChat.trim())
-      : undefined;
-
-    if (matchedPreset) {
-      const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
-      onActivePresetIdChange(matchedPreset.id);
-      onExtractionComplete({
-        rawChat,
-        activePresetId: matchedPreset.id,
-        screenshots,
-        receiptPhoto,
-        voiceNote,
-        extraction: matchedPreset.extraction,
-        meta: {
-          modelUsed: null,
-          source: "PRESET_CACHE",
-          latencyMs,
-          attempts: [],
-        },
-        fallbackNotice: null,
-      });
-      return;
-    }
-
-    // 2. Cek Client Cache lokal berdasarkan hash konten input (< 200ms).
-    const cacheKey = await computeInputCacheKey({
-      rawChat,
-      screenshots,
-      receiptPhoto,
-      voiceNote,
-    });
-    const cachedExtraction = readClientExtractionCache(cacheKey);
-    if (cachedExtraction) {
-      const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
-      onExtractionComplete({
-        rawChat,
-        activePresetId,
-        screenshots,
-        receiptPhoto,
-        voiceNote,
-        extraction: cachedExtraction,
-        meta: {
-          modelUsed: null,
-          source: "CLIENT_CACHE",
-          latencyMs,
-          attempts: [],
-        },
-        fallbackNotice: null,
-      });
-      return;
-    }
-
-    // 3. Jalankan ekstraksi API dengan progress 3 tahap dan fallback manual aman bila gagal/timeout.
-    setIsSubmitting(true);
-    setProgressStageIndex(0);
-
-    const stageTimer1 = window.setTimeout(() => setProgressStageIndex(1), 700);
-    const stageTimer2 = window.setTimeout(() => setProgressStageIndex(2), 1600);
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), API_EXTRACT_TIMEOUT_MS);
-
     try {
-      const formData = new FormData();
-      formData.append("chatText", rawChat);
-      for (const ss of screenshots) {
-        formData.append("screenshots", ss.file, ss.name);
-      }
-      if (receiptPhoto) {
-        formData.append("receiptPhoto", receiptPhoto.file, receiptPhoto.name);
-      }
-      if (voiceNote) {
-        formData.append("voiceNote", voiceNote.file, voiceNote.name);
+      const hasAnyInput =
+        rawChat.trim().length > 0 ||
+        screenshots.length > 0 ||
+        receiptPhoto !== null ||
+        voiceNote !== null;
+
+      if (!hasAnyInput) {
+        setErrorMessage(
+          "Tempel chat WA, unggah screenshot/foto nota, atau lampirkan VN terlebih dahulu.",
+        );
+        textareaRef.current?.focus();
+        return;
       }
 
-      const response = await fetch("/api/extract", {
-        method: "POST",
-        body: formData,
-        signal: controller.signal,
-      });
-
-      let parsedBody: unknown = null;
-      try {
-        parsedBody = await response.json();
-      } catch {
-        parsedBody = null;
+      if (sizeSummary.isOverLimit) {
+        setErrorMessage(
+          `Total ukuran lampiran (${formatFileSize(sizeSummary.totalBytes)}) melebihi batas 3,5 MB. Hapus sebagian lampiran sebelum melanjutkan.`,
+        );
+        return;
       }
 
-      if (response.ok && isValidExtractSuccess(parsedBody)) {
+      const startTime = performance.now();
+      const hasAttachments =
+        screenshots.length > 0 || receiptPhoto !== null || voiceNote !== null;
+
+      // 1. Cek Preset Cache statis (< 200ms, 0 kuota API) bila teks contoh belum diubah juri.
+      const matchedPreset = !hasAttachments
+        ? INPUT_DEMO_PRESETS.find((p) => p.chatText.trim() === rawChat.trim())
+        : undefined;
+
+      if (matchedPreset) {
         const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
-        writeClientExtractionCache(cacheKey, parsedBody.data);
+        onActivePresetIdChange(matchedPreset.id);
         onExtractionComplete({
           rawChat,
-          activePresetId,
+          activePresetId: matchedPreset.id,
           screenshots,
           receiptPhoto,
           voiceNote,
-          extraction: parsedBody.data,
-          meta: parsedBody.meta ?? {
-            modelUsed: "gemini",
-            source: "AI",
+          extraction: matchedPreset.extraction,
+          meta: {
+            modelUsed: null,
+            source: "PRESET_CACHE",
             latencyMs,
-            attempts: [{ model: "gemini", outcome: "OK" }],
+            attempts: [],
           },
           fallbackNotice: null,
         });
         return;
       }
 
-      // API mengembalikan { ok: false, fallback: 'MANUAL' } atau status non-2xx:
-      // buka Langkah 2 mode isi manual tanpa menampilkan error teknis mentah.
-      const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
-      onExtractionComplete({
+      // 2. Cek Client Cache lokal berdasarkan hash konten input (< 200ms).
+      const cacheKey = await computeInputCacheKey({
         rawChat,
-        activePresetId,
         screenshots,
         receiptPhoto,
         voiceNote,
-        extraction: buildManualFallbackExtraction(rawChat),
-        meta: {
-          modelUsed: null,
-          source: "MANUAL_FALLBACK",
-          latencyMs,
-          attempts: [],
-        },
-        fallbackNotice:
-          "Pembaca otomatis sedang sibuk atau belum terhubung. Silakan isi & cek rincian pesanan secara manual — perhitungan modal bahan tetap berjalan otomatis.",
       });
-    } catch {
-      const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
-      onExtractionComplete({
-        rawChat,
-        activePresetId,
-        screenshots,
-        receiptPhoto,
-        voiceNote,
-        extraction: buildManualFallbackExtraction(rawChat),
-        meta: {
-          modelUsed: null,
-          source: "MANUAL_FALLBACK",
-          latencyMs,
-          attempts: [],
-        },
-        fallbackNotice:
-          "Koneksi ke pembaca otomatis terputus atau melewati batas waktu. Pesanan dibuka dalam mode isi manual tanpa kehilangan data Anda.",
-      });
+      const cachedExtraction = readClientExtractionCache(cacheKey);
+      if (cachedExtraction) {
+        const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
+        onExtractionComplete({
+          rawChat,
+          activePresetId,
+          screenshots,
+          receiptPhoto,
+          voiceNote,
+          extraction: cachedExtraction,
+          meta: {
+            modelUsed: null,
+            source: "CLIENT_CACHE",
+            latencyMs,
+            attempts: [],
+          },
+          fallbackNotice: null,
+        });
+        return;
+      }
+
+      // 3. Jalankan ekstraksi API dengan progress 3 tahap dan fallback manual aman bila gagal/timeout.
+      setIsSubmitting(true);
+      setProgressStageIndex(0);
+
+      const stageTimer1 = window.setTimeout(() => setProgressStageIndex(1), 700);
+      const stageTimer2 = window.setTimeout(() => setProgressStageIndex(2), 1600);
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), API_EXTRACT_TIMEOUT_MS);
+
+      try {
+        const formData = new FormData();
+        formData.append("chatText", rawChat);
+        for (const ss of screenshots) {
+          formData.append("screenshots", ss.file, ss.name);
+        }
+        if (receiptPhoto) {
+          formData.append("receiptPhoto", receiptPhoto.file, receiptPhoto.name);
+        }
+        if (voiceNote) {
+          formData.append("voiceNote", voiceNote.file, voiceNote.name);
+        }
+
+        const response = await fetch("/api/extract", {
+          method: "POST",
+          body: formData,
+          signal: controller.signal,
+        });
+
+        let parsedBody: unknown = null;
+        try {
+          parsedBody = await response.json();
+        } catch {
+          parsedBody = null;
+        }
+
+        if (response.ok && isValidExtractSuccess(parsedBody)) {
+          const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
+          writeClientExtractionCache(cacheKey, parsedBody.data);
+          onExtractionComplete({
+            rawChat,
+            activePresetId,
+            screenshots,
+            receiptPhoto,
+            voiceNote,
+            extraction: parsedBody.data,
+            meta: parsedBody.meta ?? {
+              modelUsed: "gemini",
+              source: "AI",
+              latencyMs,
+              attempts: [{ model: "gemini", outcome: "OK" }],
+            },
+            fallbackNotice: null,
+          });
+          return;
+        }
+
+        const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
+        onExtractionComplete({
+          rawChat,
+          activePresetId,
+          screenshots,
+          receiptPhoto,
+          voiceNote,
+          extraction: buildManualFallbackExtraction(rawChat),
+          meta: {
+            modelUsed: null,
+            source: "MANUAL_FALLBACK",
+            latencyMs,
+            attempts: [],
+          },
+          fallbackNotice:
+            "Pembaca otomatis sedang sibuk atau belum terhubung. Silakan isi & cek rincian pesanan secara manual — perhitungan modal bahan tetap berjalan otomatis.",
+        });
+      } catch {
+        const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
+        onExtractionComplete({
+          rawChat,
+          activePresetId,
+          screenshots,
+          receiptPhoto,
+          voiceNote,
+          extraction: buildManualFallbackExtraction(rawChat),
+          meta: {
+            modelUsed: null,
+            source: "MANUAL_FALLBACK",
+            latencyMs,
+            attempts: [],
+          },
+          fallbackNotice:
+            "Koneksi ke pembaca otomatis terputus atau melewati batas waktu. Pesanan dibuka dalam mode isi manual tanpa kehilangan data Anda.",
+        });
+      } finally {
+        window.clearTimeout(stageTimer1);
+        window.clearTimeout(stageTimer2);
+        window.clearTimeout(timeoutId);
+        setIsSubmitting(false);
+      }
     } finally {
-      window.clearTimeout(stageTimer1);
-      window.clearTimeout(stageTimer2);
-      window.clearTimeout(timeoutId);
-      setIsSubmitting(false);
+      submitInFlightRef.current = false;
     }
   }
 
