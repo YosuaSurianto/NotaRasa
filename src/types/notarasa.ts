@@ -341,3 +341,62 @@ export type ExtractErrorCode =
 export type ExtractResponse =
   | { ok: true; data: AIExtractionResult; meta: ExtractMeta }
   | { ok: false; fallback: 'MANUAL'; reason: string; meta: ExtractMeta };
+
+// ---------------------------------------------------------------------------
+// /api/parse-recipe (AI Recipe Onboarding)
+// ---------------------------------------------------------------------------
+
+/** Satu bahan hasil bacaan AI (skema yang dikirim ke Gemini). AI tidak mengisi id, harga, atau uang. */
+export const RecipeDraftIngredientSchema = z.object({
+  name: z.string().describe('Nama bahan sesuai tulisan pemilik, tanpa takaran. Contoh "Ayam karkas".'),
+  quantity: z
+    .number()
+    .nullable()
+    .describe('Takaran untuk basePortions dalam satuan unit. null bila tidak disebut (contoh "secukupnya").'),
+  unit: UnitTypeSchema,
+  stall: MarketStallSchema,
+  fixedPerOrder: z
+    .boolean()
+    .describe('true hanya bila jelas disebut tetap per pesanan berapa pun jumlah porsi (contoh gas). Selain itu false.'),
+  sourceQuote: z.string().describe('Kutipan PERSIS dari teks resep dengan ejaan asli. Dari foto: tulisan yang terbaca.'),
+  needsReview: z.boolean().describe('true bila takaran atau satuan ambigu atau tulisan sulit dibaca.'),
+  reviewReason: z.string().optional().describe('Alasan singkat jika needsReview true.'),
+});
+
+export const RecipeDraftSchema = z.object({
+  name: z.string().describe('Nama resep atau menu. Contoh "Nasi Ayam Bakar Sambal Bawang".'),
+  basePortions: z
+    .number()
+    .nullable()
+    .describe('Jumlah porsi atau box yang dimaksud oleh takaran semua bahan. null bila tidak disebut.'),
+  basePortionsQuote: z.string().describe('Kutipan persis yang menyebut jumlah porsi, atau "" bila tidak disebut.'),
+  defaultSellPrice: z.number().nullable().describe('Harga jual per porsi dalam rupiah bila disebut, selain itu null.'),
+  sellPriceQuote: z.string().describe('Kutipan persis yang menyebut harga jual, atau "" bila tidak disebut.'),
+  ingredients: z.array(RecipeDraftIngredientSchema),
+});
+export type RecipeDraft = z.infer<typeof RecipeDraftSchema>;
+
+/** Catatan per bahan untuk UI: bahan mana yang perlu dicek dan apakah harganya sudah ada di tabel pasar. */
+export interface ParsedRecipeIngredientNote {
+  ingredientId: string;
+  needsReview: boolean;
+  reviewReason?: string;
+  sourceQuote: string;
+  /** PASAR: harga ada di tabel pasar Jogja. MANUAL: pemilik harus mengisi harga sebelum resep bisa dihitung. */
+  priceSource: 'PASAR' | 'MANUAL';
+}
+
+export interface ParseRecipeData {
+  /** Siap disimpan lewat upsertRecipe dan dipakai di /resep dan engine. */
+  recipe: Recipe;
+  notes: ParsedRecipeIngredientNote[];
+  /** Bahan yang terbaca tetapi TIDAK dimasukkan ke resep, supaya tidak diam-diam mengubah HPP. */
+  skipped: Array<{ name: string; reason: string; sourceQuote: string }>;
+  warnings: string[];
+  /** true bila ada peringatan, bahan dilewati, atau bahan yang perlu dicek: tampilkan sebelum menyimpan. */
+  needsReview: boolean;
+}
+
+export type ParseRecipeResponse =
+  | { ok: true; data: ParseRecipeData; meta: ExtractMeta }
+  | { ok: false; fallback: 'MANUAL'; reason: string; meta: ExtractMeta };
