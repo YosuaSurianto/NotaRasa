@@ -665,6 +665,14 @@ export function canPublishDocuments(
   return unresolvedFlags(collectReviewFlags(extraction, calc), confirmedKeys).length === 0;
 }
 
+export function calculateDownPayment(
+  totalRevenue: number,
+  dpPct = DEFAULT_DP_PCT,
+): { dp: number; remaining: number } {
+  const dp = Math.round((totalRevenue * dpPct) / 100);
+  return { dp, remaining: totalRevenue - dp };
+}
+
 export function buildApprovedOrder(params: {
   orderId: string;
   createdAt: string;
@@ -686,4 +694,250 @@ export function buildApprovedOrder(params: {
     shoppingItems: calc.shoppingItems,
     status: 'MENUNGGU_DP',
   };
+}
+
+// ---------------------------------------------------------------------------
+// Pembuat 3 Dokumen Sinkron dari SATU ApprovedOrder (SCRUM-25)
+// ---------------------------------------------------------------------------
+
+export const BANK_ACCOUNT_FICTIVE =
+  'BCA 1234 5678 90 a.n. Dapur Contoh (rekening fiktif untuk demo)';
+
+export const STALL_ORDER: readonly MarketStall[] = [
+  'AYAM_DAGING',
+  'SAYUR_CABAI',
+  'SEMBAKO',
+  'KEMASAN',
+  'LAINNYA',
+];
+
+export const STALL_LABEL: Readonly<Record<MarketStall, string>> = {
+  AYAM_DAGING: 'Ayam & Daging',
+  SAYUR_CABAI: 'Sayur & Cabai',
+  SEMBAKO: 'Sembako',
+  KEMASAN: 'Kemasan',
+  LAINNYA: 'Lainnya',
+};
+
+const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const BULAN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+/** "2026-12-12" menjadi "Sabtu, 12 Des 2026". Input tidak valid dikembalikan apa adanya. */
+export function formatDateId(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return iso;
+  const [, y, mo, d] = m;
+  const dt = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
+  return `${HARI_ID[dt.getUTCDay()]}, ${Number(d)} ${BULAN_ID[Number(mo) - 1]} ${y}`;
+}
+
+export function waLink(text: string, phone?: string): string {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+function orderDetails(order: StoredApprovedOrder): {
+  packaging: string;
+  addons: string[];
+  notes: string[];
+} {
+  const ex = order.extraction;
+  const option = PACKAGING_OPTIONS[ex.packagingType.value];
+  const note = ex.packagingNote.value.trim();
+  return {
+    packaging: note ? `${option.label} (${note})` : option.label,
+    addons: ex.addons.map((a) => a.name),
+    notes: ex.specialNotes,
+  };
+}
+
+export interface FakturDoc {
+  orderId: string;
+  issuedAt: string;
+  customerName: string;
+  menuName: string;
+  quantity: number;
+  pricePerBox: number;
+  total: number;
+  dpPct: number;
+  dp: number;
+  remaining: number;
+  deliveryDate: string;
+  deliveryTime: string;
+  details: string[];
+  bankAccount: string;
+}
+
+export function buildFaktur(
+  order: StoredApprovedOrder,
+  opts: { dpPct?: number; bankAccount?: string } = {},
+): FakturDoc {
+  const ex = order.extraction;
+  const dpPct = opts.dpPct ?? DEFAULT_DP_PCT;
+  const { dp, remaining } = calculateDownPayment(order.totalRevenue, dpPct);
+  const d = orderDetails(order);
+  const details = [`Kemasan: ${d.packaging}`];
+  if (d.addons.length > 0) details.push(`Tambahan: ${d.addons.join(', ')}`);
+  for (const n of d.notes) details.push(`Catatan: ${n}`);
+  return {
+    orderId: order.orderId,
+    issuedAt: order.createdAt,
+    customerName: ex.customerName.value,
+    menuName: ex.menuName.value,
+    quantity: ex.quantity.value,
+    pricePerBox: order.sellPricePerBox,
+    total: order.totalRevenue,
+    dpPct,
+    dp,
+    remaining,
+    deliveryDate: ex.deliveryDate.value,
+    deliveryTime: ex.deliveryTime.value,
+    details,
+    bankAccount: opts.bankAccount ?? BANK_ACCOUNT_FICTIVE,
+  };
+}
+
+export function fakturToWhatsApp(f: FakturDoc): string {
+  return [
+    `*FAKTUR DP ${f.orderId}*`,
+    `Kepada: ${f.customerName || 'Pelanggan'}`,
+    '',
+    `${f.menuName}`,
+    `${f.quantity} box x ${formatRupiah(f.pricePerBox)} = ${formatRupiah(f.total)}`,
+    ...f.details,
+    '',
+    `Kirim: ${formatDateId(f.deliveryDate)}, ${f.deliveryTime}`,
+    '',
+    `Total: ${formatRupiah(f.total)}`,
+    `DP ${f.dpPct}%: *${formatRupiah(f.dp)}*`,
+    `Sisa bayar: ${formatRupiah(f.remaining)}`,
+    '',
+    `Transfer ke: ${f.bankAccount}`,
+    'Terima kasih sudah memesan.',
+  ].join('\n');
+}
+
+export interface SpkDoc {
+  orderId: string;
+  menuName: string;
+  quantity: number;
+  deliveryDate: string;
+  deliveryTime: string;
+  /** Kotak merah REVISI PENTING & JAM ANTAR. */
+  highlights: string[];
+  /** Bahan dan jumlah, tanpa harga. */
+  ingredients: Array<{ name: string; displayQty: string }>;
+  checklist: string[];
+}
+
+export function buildSpk(order: StoredApprovedOrder, recipe?: StoredRecipe): SpkDoc {
+  const ex = order.extraction;
+  const d = orderDetails(order);
+
+  const highlights: string[] = [
+    `JAM ANTAR: ${ex.deliveryTime.value || 'Belum diisi'}, ${formatDateId(ex.deliveryDate.value) || 'Belum diisi'}`,
+    `JUMLAH FINAL: ${ex.quantity.value} box`,
+    `KEMASAN: ${d.packaging}`,
+  ];
+  if (d.addons.length > 0) highlights.push(`TAMBAHAN: ${d.addons.join(', ')}`);
+  for (const n of d.notes) highlights.push(`CATATAN: ${n}`);
+  for (const r of ex.cancelledRevisions) {
+    highlights.push(
+      `REVISI ${r.field.toUpperCase()}: ${r.oldValue} sudah BATAL, jadi ${r.newValue}`,
+    );
+  }
+
+  const checklist = [
+    'Cek semua bahan sudah lengkap',
+    recipe
+      ? `Masak ${recipe.name} untuk ${ex.quantity.value} porsi`
+      : `Masak ${ex.menuName.value} untuk ${ex.quantity.value} porsi`,
+    `Siapkan kemasan: ${d.packaging}`,
+    ...(d.addons.length > 0 ? [`Siapkan tambahan: ${d.addons.join(', ')}`] : []),
+    ...d.notes.map((n) => `Perhatikan: ${n}`),
+    `Hitung ulang isi box: harus ${ex.quantity.value}`,
+    `Siap diantar ${ex.deliveryTime.value || 'sesuai jadwal'}`,
+  ];
+
+  return {
+    orderId: order.orderId,
+    menuName: ex.menuName.value,
+    quantity: ex.quantity.value,
+    deliveryDate: ex.deliveryDate.value,
+    deliveryTime: ex.deliveryTime.value,
+    highlights,
+    ingredients: order.shoppingItems.map((it) => ({
+      name: it.name,
+      displayQty: it.displayQty,
+    })),
+    checklist,
+  };
+}
+
+export function spkToWhatsApp(s: SpkDoc): string {
+  return [
+    `*SPK DAPUR ${s.orderId}*`,
+    `${s.menuName}: ${s.quantity} box`,
+    '',
+    '*REVISI PENTING & JAM ANTAR*',
+    ...s.highlights.map((h) => `! ${h}`),
+    '',
+    '*Bahan*',
+    ...s.ingredients.map((i) => `- ${i.name}: ${i.displayQty}`),
+    '',
+    '*Checklist masak*',
+    ...s.checklist.map((c) => `[ ] ${c}`),
+  ].join('\n');
+}
+
+export interface ShoppingGroup {
+  stall: MarketStall;
+  label: string;
+  items: StoredShoppingLineItem[];
+  subtotal: number;
+  cashSubtotal: number;
+}
+
+export interface ShoppingListDoc {
+  groups: ShoppingGroup[];
+  totalHppBahan: number;
+  totalMarketCashNeeded: number;
+}
+
+export function buildShoppingList(items: readonly StoredShoppingLineItem[]): ShoppingListDoc {
+  const groups: ShoppingGroup[] = [];
+  for (const stall of STALL_ORDER) {
+    const inStall = items.filter((it) => it.stall === stall);
+    if (inStall.length === 0) continue;
+    groups.push({
+      stall,
+      label: STALL_LABEL[stall],
+      items: inStall,
+      subtotal: inStall.reduce((s, it) => s + it.subtotal, 0),
+      cashSubtotal: inStall.reduce((s, it) => s + (it.alreadyInStock ? 0 : it.subtotal), 0),
+    });
+  }
+  return {
+    groups,
+    totalHppBahan: items.reduce((s, it) => s + it.subtotal, 0),
+    totalMarketCashNeeded: items.reduce((s, it) => s + (it.alreadyInStock ? 0 : it.subtotal), 0),
+  };
+}
+
+export function shoppingToWhatsApp(
+  doc: ShoppingListDoc,
+  title = 'DAFTAR BELANJA PASAR',
+): string {
+  const lines: string[] = [`*${title}*`];
+  for (const g of doc.groups) {
+    lines.push('', `*${g.label}*`);
+    for (const it of g.items) {
+      const stock = it.alreadyInStock ? ' (sudah ada di rumah)' : '';
+      const flag = it.needsConfirmation ? ' [perlu dicek]' : '';
+      lines.push(`[ ] ${it.name} ${it.displayQty}: ${formatRupiah(it.subtotal)}${stock}${flag}`);
+    }
+  }
+  lines.push('', `Uang belanja pasar: *${formatRupiah(doc.totalMarketCashNeeded)}*`);
+  lines.push(`Modal bahan (HPP): ${formatRupiah(doc.totalHppBahan)}`);
+  return lines.join('\n');
 }

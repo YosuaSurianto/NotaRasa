@@ -2,13 +2,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RotateCcw, FileText } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import {
   StepInput,
   type ExtractMeta,
   type StepInputSubmitPayload,
 } from "@/components/StepInput";
 import { StepReviewMargin } from "@/components/StepReviewMargin";
+import { StepDocuments } from "@/components/StepDocuments";
 import {
   DEFAULT_RECIPES,
   DEFAULT_TARGET_MARGIN_PCT,
@@ -28,6 +29,7 @@ import {
   generateNextOrderId,
   loadMarketPrices,
   loadRecipes,
+  toggleOrderItemStock,
   upsertOrder,
   type PackagingType,
   type StoredAIExtraction,
@@ -293,6 +295,22 @@ export function WorkspaceShell() {
           : [...prev, ingredientId]
         : prev.filter((id) => id !== ingredientId),
     );
+    if (publishedOrder) {
+      const { orders } = toggleOrderItemStock(publishedOrder.orderId, ingredientId, inStock);
+      const updated = orders.find((o) => o.orderId === publishedOrder.orderId);
+      if (updated) {
+        setPublishedOrder(updated);
+      } else {
+        const shoppingItems = publishedOrder.shoppingItems.map((item) =>
+          item.ingredientId === ingredientId ? { ...item, alreadyInStock: inStock } : item,
+        );
+        const totalMarketCashNeeded = shoppingItems.reduce(
+          (sum, item) => sum + (item.alreadyInStock ? 0 : item.subtotal),
+          0,
+        );
+        setPublishedOrder({ ...publishedOrder, shoppingItems, totalMarketCashNeeded });
+      }
+    }
   }
 
   function handleToggleConfirmedKey(key: string, checked: boolean) {
@@ -432,28 +450,14 @@ export function WorkspaceShell() {
           />
         )}
 
-        {/* Langkah 3: Slot StepDocuments.tsx (SCRUM-25) & DocumentExportCard.tsx (SCRUM-26) */}
-        {step === 3 && (
-          <div className="space-y-3 border-t border-rule pt-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-ok-ink)]">
-              <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                3 dokumen siap{publishedOrder ? ` (${publishedOrder.orderId})` : ""}: Faktur DP,
-                SPK Dapur, dan Daftar Belanja
-              </span>
-            </div>
-            <p className="text-sm text-ink-2">
-              Slot komponen StepDocuments.tsx (SCRUM-25) &amp;
-              DocumentExportCard.tsx (SCRUM-26).
-            </p>
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              className="min-h-[44px] rounded-md border border-rule-2 bg-paper px-4 text-sm font-medium text-ink hover:bg-paper-2"
-            >
-              Kembali periksa angka
-            </button>
-          </div>
+        {/* Langkah 3: 3 Dokumen Sinkron — Faktur DP, SPK Dapur, Daftar Belanja (SCRUM-25) */}
+        {step === 3 && publishedOrder && (
+          <StepDocuments
+            order={publishedOrder}
+            recipe={selectedRecipe}
+            onToggleInStock={handleToggleInStock}
+            onStartNewOrder={resetDemo}
+          />
         )}
       </section>
 
@@ -467,7 +471,7 @@ export function WorkspaceShell() {
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-ink-2">Nomor nota</dt>
             <dd className="font-mono font-medium text-ink">
-              {publishedOrder?.orderId ?? "NR-261205-01"}
+              {publishedOrder?.orderId ?? "Draf (belum terbit)"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
