@@ -1,8 +1,14 @@
 // src/components/WorkspaceShell.tsx
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { RotateCcw, Check, AlertTriangle, FileText } from "lucide-react";
+import {
+  StepInput,
+  type ExtractMeta,
+  type StepInputSubmitPayload,
+} from "@/components/StepInput";
+import type { StoredAIExtraction } from "@/lib/storage";
 
 type Step = 1 | 2 | 3;
 
@@ -12,41 +18,76 @@ const STEPS: ReadonlyArray<{ id: Step; label: string }> = [
   { id: 3, label: "3. Dokumen" },
 ];
 
+function countNeedsReviewFields(extraction: StoredAIExtraction | null): number {
+  if (!extraction) {
+    return 0;
+  }
+  const fields = [
+    extraction.customerName,
+    extraction.menuName,
+    extraction.quantity,
+    extraction.deliveryDate,
+    extraction.deliveryTime,
+    extraction.packagingType,
+    extraction.agreedUnitPrice,
+  ];
+  let count = fields.filter((f) => f.needsReview).length;
+  if (extraction.matchedRecipeId === null) {
+    count += 1;
+  }
+  count += extraction.ocrReceiptItems.filter(
+    (item) => item.confidence === "LOW" || item.isBlurry,
+  ).length;
+  return count;
+}
+
+function sourceBadgeLabel(meta: ExtractMeta | null): string {
+  if (!meta) return "Belum diproses";
+  if (meta.source === "PRESET_CACHE") return `Contoh cepat (${meta.latencyMs} ms)`;
+  if (meta.source === "CLIENT_CACHE") return `Cache lokal (${meta.latencyMs} ms)`;
+  if (meta.source === "MANUAL_FALLBACK") return "Mode isi manual";
+  return `Pembaca otomatis (${meta.latencyMs} ms)`;
+}
+
 export function WorkspaceShell() {
   const [step, setStep] = useState<Step>(1);
-  const [pendingCheckCount, setPendingCheckCount] = useState<number>(1);
   const [rawChat, setRawChat] = useState<string>("");
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [extraction, setExtraction] = useState<StoredAIExtraction | null>(null);
+  const [extractMeta, setExtractMeta] = useState<ExtractMeta | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
+  const [ownerConfirmed, setOwnerConfirmed] = useState<boolean>(false);
+  const [resetSignal, setResetSignal] = useState<number>(0);
 
-  const canPublish = pendingCheckCount === 0;
+  const reviewCount = useMemo(() => countNeedsReviewFields(extraction), [extraction]);
+  const cancelledRevisionCount = extraction?.cancelledRevisions.length ?? 0;
+  const canPublish = extraction !== null && ownerConfirmed;
 
-  function loadExample(preset: "ayam-bakar" | "tumpeng") {
-    if (preset === "ayam-bakar") {
-      setRawChat(
-        "Mbak sidane pesan 50 box Ayam Bakar Sambal Bawang buat tanggal 6 Des jam 10.00 WIB. Kemasan ganti dus sing apik wae, tambah lalapan, ojo pedes ya.",
-      );
-      setPendingCheckCount(1);
-    } else {
-      setRawChat(
-        "Bu pesan Tumpeng Mini 30 paket buat besok jam 08.30 isuk, tulisan ucapan menyusul.",
-      );
-      setPendingCheckCount(1);
-    }
-    setStep(1);
+  function handleExtractionComplete(payload: StepInputSubmitPayload) {
+    setRawChat(payload.rawChat);
+    setActivePresetId(payload.activePresetId);
+    setExtraction(payload.extraction);
+    setExtractMeta(payload.meta);
+    setFallbackNotice(payload.fallbackNotice);
+    setOwnerConfirmed(false);
+    setStep(2);
   }
 
   function resetDemo() {
     setRawChat("");
-    setPendingCheckCount(1);
+    setActivePresetId(null);
+    setExtraction(null);
+    setExtractMeta(null);
+    setFallbackNotice(null);
+    setOwnerConfirmed(false);
+    setResetSignal((prev) => prev + 1);
     setStep(1);
   }
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start">
       {/* Kolom Kiri: Alur Kerja Utama */}
-      <section
-        aria-label="Alur pencatatan pesanan"
-        className="min-w-0 space-y-6"
-      >
+      <section aria-label="Alur pencatatan pesanan" className="min-w-0 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-ink">
@@ -74,7 +115,9 @@ export function WorkspaceShell() {
         >
           {STEPS.map((item) => {
             const active = step === item.id;
-            const locked = item.id === 3 && !canPublish;
+            const locked =
+              (item.id === 2 && extraction === null) ||
+              (item.id === 3 && !canPublish);
             return (
               <li key={item.id}>
                 <button
@@ -97,86 +140,199 @@ export function WorkspaceShell() {
           })}
         </ol>
 
-        {/* Bar Preset Demo (Tanpa Login) */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => loadExample("ayam-bakar")}
-            className="min-h-[44px] rounded-md border border-rule-2 bg-paper-2 px-3 text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-3 active:translate-y-px"
-          >
-            Contoh 1: 50 Box Ayam Bakar
-          </button>
-          <button
-            type="button"
-            onClick={() => loadExample("tumpeng")}
-            className="min-h-[44px] rounded-md border border-rule-2 bg-paper-2 px-3 text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-3 active:translate-y-px"
-          >
-            Contoh 2: 30 Tumpeng Mini
-          </button>
-        </div>
-
-        {/* Slot Komponen Langkah 1 / 2 / 3 */}
+        {/* Langkah 1: Input Multimodal + Preset (SCRUM-23) */}
         {step === 1 && (
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="wa-chat-input"
-                className="mb-1.5 block text-sm font-medium text-ink"
-              >
-                Tempel teks chat atau revisi WA
-              </label>
-              <textarea
-                id="wa-chat-input"
-                rows={5}
-                value={rawChat}
-                onChange={(e) => setRawChat(e.target.value)}
-                placeholder="Contoh: Mbak jadinya 50 box ayam bakar, dus sing apik, kirim jam 10.00 WIB"
-                className="nr-input resize-y min-h-[7.5rem]"
-              />
-              <p className="nr-helper mt-1 text-ink-2">
-                Revisi terbaru di bagian bawah obrolan akan dipakai sebagai
-                rincian aktif.
-              </p>
-            </div>
-
-            {/* Tempat slot upload screenshot WA, VN, dan foto nota (SCRUM-23) */}
-            <div className="border-t border-rule pt-4 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-sm text-ink-2">
-                Siap menyambungkan upload gambar (&lt;200 KB) &amp; audio VN
-              </span>
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="min-h-[48px] rounded-md bg-accent px-5 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)] active:translate-y-px"
-              >
-                Periksa pesanan
-              </button>
-            </div>
-          </div>
+          <StepInput
+            key={resetSignal}
+            rawChat={rawChat}
+            onRawChatChange={setRawChat}
+            activePresetId={activePresetId}
+            onActivePresetIdChange={setActivePresetId}
+            onExtractionComplete={handleExtractionComplete}
+            onResetDemo={resetDemo}
+          />
         )}
 
-        {step === 2 && (
+        {/* Langkah 2: Slot StepReviewMargin.tsx (SCRUM-24) */}
+        {step === 2 && extraction && (
           <div className="space-y-4 border-t border-rule pt-4">
+            {fallbackNotice && (
+              <div
+                role="status"
+                className="flex items-start gap-3 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] p-3 text-sm text-[var(--color-warn-ink)]"
+              >
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">Mode isi manual aktif</p>
+                  <p>{fallbackNotice}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-md border border-rule bg-paper-2 p-3.5 text-sm">
+              <div>
+                <label className="block text-xs font-medium text-ink-2 mb-1">
+                  Nama pemesan
+                </label>
+                <input
+                  type="text"
+                  value={extraction.customerName.value}
+                  onChange={(e) =>
+                    setExtraction((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            customerName: {
+                              ...prev.customerName,
+                              value: e.target.value,
+                              needsReview: false,
+                            },
+                          }
+                        : prev,
+                    )
+                  }
+                  placeholder="Contoh: Bu Rina"
+                  className="nr-input text-base"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-ink-2 mb-1">
+                  Menu pesanan
+                </label>
+                <input
+                  type="text"
+                  value={extraction.menuName.value}
+                  onChange={(e) =>
+                    setExtraction((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            menuName: {
+                              ...prev.menuName,
+                              value: e.target.value,
+                              needsReview: false,
+                            },
+                          }
+                        : prev,
+                    )
+                  }
+                  placeholder="Contoh: Nasi Ayam Bakar Sambal Bawang"
+                  className="nr-input text-base"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-ink-2 mb-1">
+                  Jumlah (box)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={extraction.quantity.value}
+                  onChange={(e) => {
+                    const nextQty = Number.parseInt(e.target.value, 10);
+                    setExtraction((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            quantity: {
+                              ...prev.quantity,
+                              value: Number.isFinite(nextQty) && nextQty > 0 ? nextQty : 1,
+                              needsReview: false,
+                            },
+                          }
+                        : prev,
+                    );
+                  }}
+                  className="nr-input nr-tabular text-base"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-ink-2 mb-1">
+                  Tanggal kirim
+                </label>
+                <input
+                  type="text"
+                  value={extraction.deliveryDate.value}
+                  onChange={(e) =>
+                    setExtraction((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            deliveryDate: {
+                              ...prev.deliveryDate,
+                              value: e.target.value,
+                              needsReview: false,
+                            },
+                          }
+                        : prev,
+                    )
+                  }
+                  placeholder="Contoh: 2026-12-12"
+                  className="nr-input text-base"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-ink-2 mb-1">
+                  Jam kirim
+                </label>
+                <input
+                  type="text"
+                  value={extraction.deliveryTime.value}
+                  onChange={(e) =>
+                    setExtraction((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            deliveryTime: {
+                              ...prev.deliveryTime,
+                              value: e.target.value,
+                              needsReview: false,
+                            },
+                          }
+                        : prev,
+                    )
+                  }
+                  placeholder="Contoh: 10.00 WIB"
+                  className="nr-input text-base"
+                />
+              </div>
+            </div>
+
+            {cancelledRevisionCount > 0 && (
+              <div className="rounded-md border border-rule bg-paper p-3 text-sm space-y-1.5">
+                <p className="font-semibold text-ink">
+                  Revisi Batal ({cancelledRevisionCount})
+                </p>
+                <ul className="space-y-1 text-ink-2">
+                  {extraction.cancelledRevisions.map((rev, i) => (
+                    <li key={`${rev.field}-${i}`}>
+                      {rev.field}: <span className="line-through">{rev.oldValue}</span> →{" "}
+                      <span className="font-medium text-ink">{rev.newValue}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="flex items-start gap-3 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] p-3 text-[var(--color-warn-ink)]">
-              <AlertTriangle
-                className="mt-0.5 h-5 w-5 shrink-0"
-                aria-hidden="true"
-              />
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               <div className="space-y-2 text-sm">
                 <p className="font-semibold">
-                  Konfirmasi pemilik sebelum dokumen terbit
+                  Konfirmasi pemilik sebelum dokumen terbit ({reviewCount} Perlu Dicek)
                 </p>
                 <p>
-                  Pastikan semua item bertanda perlu dicek sudah dikonfirmasi
-                  sebelum 3 dokumen diterbitkan.
+                  Pastikan rincian pesanan dan harga Modal Bahan sudah sesuai sebelum 3
+                  dokumen diterbitkan (slot lengkap di StepReviewMargin.tsx, SCRUM-24).
                 </p>
                 <label className="inline-flex min-h-[44px] items-center gap-2 font-medium cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={canPublish}
-                    onChange={(e) =>
-                      setPendingCheckCount(e.target.checked ? 0 : 1)
-                    }
+                    checked={ownerConfirmed}
+                    onChange={(e) => setOwnerConfirmed(e.target.checked)}
                     className="h-5 w-5 accent-[var(--color-accent)]"
                   />
                   <span>Saya sudah cek rincian &amp; harga bahan</span>
@@ -205,6 +361,7 @@ export function WorkspaceShell() {
           </div>
         )}
 
+        {/* Langkah 3: Slot StepDocuments.tsx (SCRUM-25) & DocumentExportCard.tsx (SCRUM-26) */}
         {step === 3 && (
           <div className="space-y-3 border-t border-rule pt-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-ok-ink)]">
@@ -233,14 +390,32 @@ export function WorkspaceShell() {
             <dd className="font-mono font-medium text-ink">NR-261205-01</dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-ink-2">Modal bahan (HPP)</dt>
+            <dt className="text-ink-2">Modal Bahan</dt>
             <dd className="nr-tabular font-semibold text-ink">
-              Menunggu pemeriksaan
+              {extraction ? "Siap dihitung di SCRUM-24" : "Menunggu input"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-ink-2">Uang belanja pasar</dt>
+            <dt className="text-ink-2">Uang Belanja Pasar</dt>
             <dd className="nr-tabular font-semibold text-ink">—</dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-3">
+            <dt className="text-ink-2">Perlu Dicek</dt>
+            <dd className="nr-tabular font-medium text-ink">
+              {extraction ? `${reviewCount} item` : "—"}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-3">
+            <dt className="text-ink-2">Revisi Batal</dt>
+            <dd className="nr-tabular font-medium text-ink">
+              {extraction ? `${cancelledRevisionCount} revisi` : "—"}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-3">
+            <dt className="text-ink-2">Sumber baca</dt>
+            <dd className="nr-tabular text-xs font-medium text-ink-2">
+              {sourceBadgeLabel(extractMeta)}
+            </dd>
           </div>
         </dl>
         <p className="text-sm text-ink-2">
