@@ -5,6 +5,7 @@ import * as route from '../../app/api/extract/route';
 import { DEMO_PRESETS } from '../../data/demoPresets';
 import { ExtractSchema, type ExtractResponse } from '../../types/notarasa';
 import { EXTRACT_LIMITS, handleExtract } from './extractService';
+import { createRateLimiter } from './rateLimit';
 import { createGeminiProvider, MODEL_DEFAULTS, type AIProvider, type GenAiClient } from './provider';
 
 const SECRET = 'TEST_SECRET_KEY_VALUE_1234567890';
@@ -321,6 +322,74 @@ describe('validasi input (anti 413 dan media palsu)', () => {
     expect(seen.budgetMs).toBeGreaterThan(0);
     expect(seen.budgetMs).toBeLessThanOrEqual(EXTRACT_LIMITS.totalBudgetMs);
     expect(seen.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('hitungan part tidak bisa dilewati dengan huruf kecil pada nama header', async () => {
+    const boundary = 'XBOUNDARYX';
+    let body = '';
+    for (let i = 0; i < EXTRACT_LIMITS.maxParts + 6; i++) {
+      body += `--${boundary}
+content-disposition: form-data; name="f${i}"
+
+a
+`;
+    }
+    body += `--${boundary}--
+`;
+    const req = post(body, { 'content-type': `multipart/form-data; boundary=${boundary}` });
+    const res = await handleExtract(req, { provider: neverCalled, now: NOW, log: () => {} });
+    expect(res.status).toBe(400);
+  });
+
+  it('permintaan browser dari origin lain ditolak 403, origin sama dan tanpa Origin diizinkan', async () => {
+    const make = (origin?: string) =>
+      new Request('http://app.example/api/extract', {
+        method: 'POST',
+        body: formOf({ chat: 'pesan 5 box' }),
+        headers: origin ? { origin, host: 'app.example' } : { host: 'app.example' },
+      });
+    const deps = { provider: okProvider(), now: NOW, log: () => {} };
+    const evil = await handleExtract(make('https://evil.example'), deps);
+    expect(evil.status).toBe(403);
+    expect(((await evil.json()) as ExtractResponse).ok).toBe(false);
+    expect((await handleExtract(make('not a url'), deps)).status).toBe(403);
+    expect((await handleExtract(make('http://app.example'), deps)).status).toBe(200);
+    expect((await handleExtract(make(), deps)).status).toBe(200);
+  });
+
+  it('rate limit: setelah jatah habis balasannya 429 JSON dengan Retry-After, provider tidak dipanggil', async () => {
+    const limiter = createRateLimiter({ windowMs: 60_000, perIp: 2, global: 100 });
+    const mk = () =>
+      new Request('http://localhost/api/extract', {
+        method: 'POST',
+        body: formOf({ chat: 'pesan 5 box' }),
+        headers: { 'x-real-ip': '7.7.7.7' },
+      });
+    const deps = { provider: okProvider(), now: NOW, log: () => {}, limiter };
+    expect((await handleExtract(mk(), deps)).status).toBe(200);
+    expect((await handleExtract(mk(), deps)).status).toBe(200);
+    const res = await handleExtract(mk(), { ...deps, provider: neverCalled });
+    const body = (await res.json()) as ExtractResponse;
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(body.ok === false && body.meta.errorCode).toBe('RATE_LIMITED');
+    expect(body.ok === false && body.fallback).toBe('MANUAL');
+    // IP lain tidak terpengaruh
+    const other = new Request('http://localhost/api/extract', { method: 'POST', body: formOf({ chat: 'pesan 5 box' }), headers: { 'x-real-ip': '8.8.8.8' } });
+    expect((await handleExtract(other, deps)).status).toBe(200);
+  });
+
+  it('permintaan lintas-situs ditolak sebelum memakan jatah rate limit', async () => {
+    const limiter = createRateLimiter({ windowMs: 60_000, perIp: 1, global: 100 });
+    const evil = () =>
+      new Request('http://app.example/api/extract', {
+        method: 'POST',
+        body: formOf({ chat: 'x' }),
+        headers: { origin: 'https://evil.example', host: 'app.example', 'x-real-ip': '5.5.5.5' },
+      });
+    const deps = { provider: neverCalled, now: NOW, log: () => {}, limiter };
+    expect((await handleExtract(evil(), deps)).status).toBe(403);
+    expect((await handleExtract(evil(), deps)).status).toBe(403); // bukan 429: jatah tidak terpakai
   });
 
   it('isi file yang menentukan: teks berlabel image/png ditolak 415, audio di field gambar ditolak', async () => {

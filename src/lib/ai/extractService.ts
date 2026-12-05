@@ -3,6 +3,7 @@ import { DEFAULT_RECIPES } from '../../data/defaultRecipes';
 import type { ExtractErrorCode, ExtractMeta, ExtractResponse } from '../../types/notarasa';
 import { todayWibIso } from '../engine/validation';
 import { sniffMedia, toBase64, type MediaKind } from './media';
+import { clientIp, type RateLimiter } from './rateLimit';
 import { buildExtractRequest, type MediaInput, type RecipeRef } from './prompts';
 import { createProvider, getAiMode, toMetaAttempts, type AIProvider } from './provider';
 
@@ -63,6 +64,8 @@ export interface ExtractDeps {
   log?: (line: string) => void;
   /** Untuk test: timpa batas waktu baca upload. */
   readTimeoutMs?: number;
+  /** Pembatas laju per IP dan global. Tanpa ini tidak ada pembatasan (dipakai test). */
+  limiter?: RateLimiter;
 }
 
 const USER_MESSAGES: Record<ExtractErrorCode, string> = {
@@ -70,6 +73,8 @@ const USER_MESSAGES: Record<ExtractErrorCode, string> = {
   AUTH: 'Layanan AI menolak akses. Isi pesanan secara manual di Langkah 2.',
   ALL_MODELS_FAILED: 'AI sedang sibuk atau tidak merespons. Isi pesanan secara manual di Langkah 2.',
   PROVIDER_NOT_CONFIGURED: 'Penyedia AI belum dikonfigurasi. Isi pesanan secara manual di Langkah 2.',
+  FORBIDDEN_ORIGIN: 'Permintaan dari situs lain tidak diizinkan.',
+  RATE_LIMITED: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi, atau isi pesanan secara manual di Langkah 2.',
   INVALID_INPUT: 'Input tidak valid.',
   PAYLOAD_TOO_LARGE: 'File terlalu besar. Kompres foto dan pastikan total di bawah 3,5 MB, voice note di bawah 1,5 MB.',
   UNSUPPORTED_MEDIA: 'Format file tidak didukung. Gunakan JPG, PNG, WebP, HEIC untuk gambar dan OGG, MP3, WAV, M4A untuk audio.',
@@ -81,6 +86,8 @@ const STATUS: Record<ExtractErrorCode, number> = {
   AUTH: 200,
   ALL_MODELS_FAILED: 200,
   PROVIDER_NOT_CONFIGURED: 200,
+  FORBIDDEN_ORIGIN: 403,
+  RATE_LIMITED: 429,
   INVALID_INPUT: 400,
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA: 415,
@@ -117,18 +124,47 @@ function filesOf(form: FormData, name: string): File[] {
   return form.getAll(name).filter(isFile).filter((f) => f.size > 0);
 }
 
-/** Hitung part multipart dari penanda Content-Disposition, berhenti begitu melewati batas (sebelum parsing penuh). */
-function countParts(bytes: Uint8Array): number {
+/**
+ * Tolak permintaan browser dari situs lain (CSRF dan pemakaian kuota oleh halaman pihak ketiga).
+ * Header Origin dikirim browser pada POST lintas-situs dan tidak bisa dipalsukan oleh skrip halaman.
+ * Tanpa Origin (curl, server ke server) diizinkan: ini bukan autentikasi, hanya penutup celah browser.
+ */
+function isSameOrigin(request: Request): boolean {
+  const origin = request.headers.get('origin');
+  if (!origin) return true;
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? new URL(request.url).host;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+/** Ambil boundary dari header Content-Type multipart, atau null bila tidak ada. */
+function boundaryOf(contentType: string | null): string | null {
+  const m = contentType?.match(/boundary=(?:"([^"]+)"|([^;s]+))/i);
+  return m ? (m[1] ?? m[2]) : null;
+}
+
+/**
+ * Hitung part multipart dari pembatas "--boundary" (tidak peka huruf besar-kecil seperti header),
+ * berhenti begitu melewati batas, sebelum parsing penuh. Pembatas penutup ikut terhitung, jadi
+ * jumlah part = kemunculan - 1.
+ */
+function countParts(bytes: Uint8Array, contentType: string | null): number {
+  const boundary = boundaryOf(contentType);
+  if (!boundary) return 0; // tanpa boundary formData() akan gagal sendiri dan jadi INVALID_INPUT
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const needle = `--${boundary}`;
   let count = 0;
   let from = 0;
-  while (count <= EXTRACT_LIMITS.maxParts) {
-    const i = buf.indexOf('Content-Disposition', from, 'latin1');
+  while (count <= EXTRACT_LIMITS.maxParts + 1) {
+    const i = buf.indexOf(needle, from, 'latin1');
     if (i < 0) break;
     count += 1;
-    from = i + 19;
+    from = i + needle.length;
   }
-  return count;
+  return Math.max(0, count - 1);
 }
 
 /**
@@ -210,6 +246,15 @@ export async function handleExtract(request: Request, deps: ExtractDeps = {}): P
   return outcome.response;
 
   async function run(): Promise<{ response: Response; code?: ExtractErrorCode }> {
+    if (!isSameOrigin(request)) return failure('FORBIDDEN_ORIGIN', elapsed());
+
+    const decision = deps.limiter?.check(clientIp(request.headers));
+    if (decision && !decision.allowed) {
+      const limited = failure('RATE_LIMITED', elapsed());
+      limited.response.headers.set('Retry-After', String(decision.retryAfterSec));
+      return limited;
+    }
+
     const declared = Number(request.headers.get('content-length'));
     if (Number.isFinite(declared) && declared > EXTRACT_LIMITS.maxRequestBytes) {
       return failure('PAYLOAD_TOO_LARGE', elapsed());
@@ -218,7 +263,7 @@ export async function handleExtract(request: Request, deps: ExtractDeps = {}): P
     const bodyBytes = await readBodyLimited(request, EXTRACT_LIMITS.maxRequestBytes, deps.readTimeoutMs ?? EXTRACT_LIMITS.readTimeoutMs);
     if (bodyBytes === 'TOO_LARGE') return failure('PAYLOAD_TOO_LARGE', elapsed());
     if (bodyBytes === 'TIMEOUT') return failure('INVALID_INPUT', elapsed(), [], 'Upload terlalu lama, coba lagi dengan koneksi yang lebih stabil.');
-    if (countParts(bodyBytes) > EXTRACT_LIMITS.maxParts) {
+    if (countParts(bodyBytes, request.headers.get('content-type')) > EXTRACT_LIMITS.maxParts) {
       return failure('INVALID_INPUT', elapsed(), [], 'Terlalu banyak bagian dalam form.');
     }
 
