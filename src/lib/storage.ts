@@ -18,7 +18,7 @@ export const STORAGE_KEYS = {
 
 export type PriceLayer = 'PORTAL_RESMI' | 'NOTA_UMKM' | 'ESTIMASI';
 export type MarketStall = 'AYAM_DAGING' | 'SAYUR_CABAI' | 'SEMBAKO' | 'KEMASAN' | 'LAINNYA';
-export type UnitType = 'kg' | 'gram' | 'liter' | 'ml' | 'pcs' | 'paket';
+export type UnitType = 'kg' | 'ons' | 'gram' | 'liter' | 'ml' | 'pcs' | 'paket';
 export type PackagingType = 'BIASA' | 'PREMIUM';
 export type BaseUnit = 'gram' | 'ml' | 'pcs' | 'paket';
 export type OrderStatus = 'MENUNGGU_DP' | 'SIAP_MASAK' | 'SELESAI';
@@ -59,6 +59,31 @@ export interface BeforeRevisionBaseline {
   hadAddons: boolean;
 }
 
+export interface SpecialNoteItem {
+  text: string;
+  sourceQuote: string;
+  needsReview: boolean;
+  reviewReason?: string;
+}
+
+export type StoredSpecialNote = string | SpecialNoteItem;
+
+export function normalizeSpecialNote(note: StoredSpecialNote): SpecialNoteItem {
+  if (typeof note === 'string') {
+    return {
+      text: note,
+      sourceQuote: '',
+      needsReview: false,
+    };
+  }
+  return {
+    text: typeof note.text === 'string' ? note.text : '',
+    sourceQuote: typeof note.sourceQuote === 'string' ? note.sourceQuote : '',
+    needsReview: Boolean(note.needsReview),
+    reviewReason: typeof note.reviewReason === 'string' ? note.reviewReason : undefined,
+  };
+}
+
 export interface StoredAIExtraction {
   customerName: QuotedField<string>;
   matchedRecipeId: string | null;
@@ -70,7 +95,7 @@ export interface StoredAIExtraction {
   packagingNote: QuotedField<string>;
   agreedUnitPrice: QuotedField<number | null>;
   addons: Addon[];
-  specialNotes: string[];
+  specialNotes: StoredSpecialNote[];
   cancelledRevisions: CancelledRevision[];
   ocrReceiptItems: OcrReceiptItem[];
   beforeRevisionBaseline?: BeforeRevisionBaseline;

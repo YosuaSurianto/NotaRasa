@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -25,13 +25,14 @@ import {
   type OwnerPrice,
   type ReviewFlag,
 } from "@/lib/reviewCalculator";
-import type {
-  PackagingType,
-  PriceLayer,
-  QuotedField,
-  StoredAIExtraction,
-  StoredRecipe,
-  StoredShoppingLineItem,
+import {
+  normalizeSpecialNote,
+  type PackagingType,
+  type PriceLayer,
+  type QuotedField,
+  type StoredAIExtraction,
+  type StoredRecipe,
+  type StoredShoppingLineItem,
 } from "@/lib/storage";
 
 export interface StepReviewMarginProps {
@@ -159,6 +160,69 @@ function SectionHeading({
       </div>
       {rightSlot}
     </div>
+  );
+}
+
+function NumericInput({
+  id,
+  ariaLabel,
+  value,
+  min,
+  max,
+  step,
+  placeholder,
+  className,
+  onCommit,
+}: {
+  id?: string;
+  ariaLabel?: string;
+  value: number;
+  min: number;
+  max?: number;
+  step?: number;
+  placeholder?: string;
+  className?: string;
+  onCommit: (next: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const displayValue = draft !== null ? draft : String(value);
+
+  return (
+    <input
+      id={id}
+      aria-label={ariaLabel}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={step}
+      value={displayValue}
+      placeholder={placeholder}
+      onFocus={() => setDraft(String(value))}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        if (raw.trim() === "") {
+          return;
+        }
+        const parsed = Number.parseInt(raw, 10);
+        if (Number.isFinite(parsed) && parsed >= min && (max === undefined || parsed <= max)) {
+          onCommit(parsed);
+        }
+      }}
+      onBlur={() => {
+        if (draft !== null) {
+          const parsed = Number.parseInt(draft, 10);
+          if (Number.isFinite(parsed) && parsed >= min && (max === undefined || parsed <= max)) {
+            if (parsed !== value) {
+              onCommit(parsed);
+            }
+          }
+          setDraft(null);
+        }
+      }}
+      className={className}
+    />
   );
 }
 
@@ -444,16 +508,12 @@ export function StepReviewMargin({
             <label htmlFor="review-quantity" className="mb-1 block text-xs font-semibold text-ink">
               Jumlah pesanan (box)
             </label>
-            <input
+            <NumericInput
               id="review-quantity"
-              type="number"
               min={1}
               step={1}
               value={extraction.quantity.value}
-              onChange={(e) => {
-                const parsed = Number.parseInt(e.target.value, 10);
-                onQuantityChange(Number.isFinite(parsed) && parsed > 0 ? parsed : 1);
-              }}
+              onCommit={onQuantityChange}
               className="nr-input nr-tabular text-base font-semibold"
             />
             <FieldQuoteAndReview
@@ -469,16 +529,12 @@ export function StepReviewMargin({
             <label htmlFor="review-sell-price" className="mb-1 block text-xs font-semibold text-ink">
               Harga jual disepakati (Rp / box)
             </label>
-            <input
+            <NumericInput
               id="review-sell-price"
-              type="number"
               min={0}
               step={500}
               value={sellPricePerBox}
-              onChange={(e) => {
-                const parsed = Number.parseInt(e.target.value, 10);
-                onSellPriceChange(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
-              }}
+              onCommit={onSellPriceChange}
               className="nr-input nr-tabular text-base font-semibold"
             />
             <FieldQuoteAndReview
@@ -631,10 +687,49 @@ export function StepReviewMargin({
               </p>
             )}
             {extraction.specialNotes.length > 0 && (
-              <p className="text-ink">
-                <span className="font-semibold">Catatan dapur:</span>{" "}
-                {extraction.specialNotes.join(" · ")}
-              </p>
+              <div className="space-y-2 text-ink">
+                <p className="font-semibold">Catatan dapur:</p>
+                <ul className="space-y-1.5">
+                  {extraction.specialNotes.map((rawNote, idx) => {
+                    const note = normalizeSpecialNote(rawNote);
+                    const noteKey = `note:${idx}`;
+                    const checked = confirmedKeys.includes(noteKey);
+                    return (
+                      <li key={noteKey} className="space-y-1">
+                        <p>
+                          <span>{note.text || "-"}</span>
+                          {note.sourceQuote.trim() && (
+                            <span className="text-ink-2">
+                              {" "}
+                              (Kutipan WA: &ldquo;{note.sourceQuote}&rdquo;)
+                            </span>
+                          )}
+                        </p>
+                        {note.needsReview && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2.5 py-1.5 text-[var(--color-warn-ink)]">
+                            <span className="inline-flex items-center gap-1.5 font-medium">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>
+                                Perlu Dicek:{" "}
+                                {note.reviewReason ?? "Pastikan maksud catatan dapur ini."}
+                              </span>
+                            </span>
+                            <label className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => onToggleConfirmedKey(noteKey, e.target.checked)}
+                                className="h-4 w-4 accent-[var(--color-accent)]"
+                              />
+                              <span>Sudah cek</span>
+                            </label>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
           </div>
         )}
@@ -845,16 +940,12 @@ export function StepReviewMargin({
 
             {overheadEnabled ? (
               <div className="space-y-1.5">
-                <input
-                  type="number"
-                  aria-label="Nominal overhead atau ongkir dalam rupiah"
+                <NumericInput
+                  ariaLabel="Nominal overhead atau ongkir dalam rupiah"
                   min={0}
                   step={5000}
                   value={overheadOptional}
-                  onChange={(e) => {
-                    const parsed = Number.parseInt(e.target.value, 10);
-                    onOverheadAmountChange(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
-                  }}
+                  onCommit={onOverheadAmountChange}
                   placeholder="Contoh: 200000"
                   className="nr-input nr-tabular text-base"
                 />
@@ -905,7 +996,7 @@ export function StepReviewMargin({
                       : "border-rule bg-paper",
                   ].join(" ")}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-sm text-ink">{item.name}</span>
@@ -929,27 +1020,20 @@ export function StepReviewMargin({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <div className="w-32">
+                    <div className="flex items-end justify-between gap-3 sm:shrink-0 sm:justify-end">
+                      <div className="w-36 sm:w-32">
                         <label
                           htmlFor={`price-${item.ingredientId}`}
                           className="block text-[11px] text-ink-2 mb-0.5"
                         >
                           Harga / {item.priceUnit}
                         </label>
-                        <input
+                        <NumericInput
                           id={`price-${item.ingredientId}`}
-                          type="number"
-                          min={0}
+                          min={1}
                           step={100}
                           value={item.unitPrice}
-                          onChange={(e) => {
-                            const parsed = Number.parseInt(e.target.value, 10);
-                            onIngredientPriceChange(
-                              item,
-                              Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
-                            );
-                          }}
+                          onCommit={(nextPrice) => onIngredientPriceChange(item, nextPrice)}
                           className="nr-input nr-tabular min-h-[40px] py-1.5 text-base font-medium"
                         />
                       </div>

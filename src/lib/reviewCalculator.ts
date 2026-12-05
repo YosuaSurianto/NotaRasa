@@ -6,20 +6,21 @@
  * identik 1:1 dengan modul engine Dev 1 agar siap disambungkan di SCRUM-30.
  */
 
-import type {
-  Addon,
-  BaseUnit,
-  BeforeRevisionBaseline,
-  MarketStall,
-  OcrReceiptItem,
-  PackagingType,
-  PriceLayer,
-  StoredAIExtraction,
-  StoredApprovedOrder,
-  StoredMarketPrice,
-  StoredRecipe,
-  StoredShoppingLineItem,
-  UnitType,
+import {
+  normalizeSpecialNote,
+  type Addon,
+  type BaseUnit,
+  type BeforeRevisionBaseline,
+  type MarketStall,
+  type OcrReceiptItem,
+  type PackagingType,
+  type PriceLayer,
+  type StoredAIExtraction,
+  type StoredApprovedOrder,
+  type StoredMarketPrice,
+  type StoredRecipe,
+  type StoredShoppingLineItem,
+  type UnitType,
 } from '@/lib/storage';
 
 export const DEFAULT_TARGET_MARGIN_PCT = 50;
@@ -58,12 +59,15 @@ export function formatPercent(n: number, digits = 1): string {
 // ---------------------------------------------------------------------------
 
 export function unitFactor(unit: UnitType): number {
-  return unit === 'kg' || unit === 'liter' ? 1000 : 1;
+  if (unit === 'kg' || unit === 'liter') return 1000;
+  if (unit === 'ons') return 100;
+  return 1;
 }
 
 export function baseUnitOf(unit: UnitType): BaseUnit {
   switch (unit) {
     case 'kg':
+    case 'ons':
     case 'gram':
       return 'gram';
     case 'liter':
@@ -375,9 +379,13 @@ interface ResolvedPrice {
   sourceLabel: string;
 }
 
+function isValidPositivePrice(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
 function resolvePrice(id: string, recipeUnit: UnitType, input: OrderInput): ResolvedPrice {
   const owner = input.ownerPrices?.[id];
-  if (owner && isSameFamily(owner.unit, recipeUnit)) {
+  if (owner && isSameFamily(owner.unit, recipeUnit) && isValidPositivePrice(owner.pricePerUnit)) {
     return {
       pricePerUnit: owner.pricePerUnit,
       priceUnit: owner.unit,
@@ -387,7 +395,10 @@ function resolvePrice(id: string, recipeUnit: UnitType, input: OrderInput): Reso
   }
 
   const receipt = input.confirmedReceiptItems?.find(
-    (r) => r.matchedIngredientId === id && isSameFamily(r.unit, recipeUnit),
+    (r) =>
+      r.matchedIngredientId === id &&
+      isSameFamily(r.unit, recipeUnit) &&
+      isValidPositivePrice(r.unitPrice),
   );
   if (receipt) {
     return {
@@ -492,7 +503,7 @@ export function calculateOrder(input: OrderInput): OrderCalculation {
     let stall: MarketStall;
 
     const owner = input.ownerAddonCosts?.[key];
-    if (owner !== undefined) {
+    if (isValidPositivePrice(owner)) {
       unitCost = owner;
       layer = 'NOTA_UMKM';
       label = 'Diisi pemilik (5 Des 2026)';
@@ -629,6 +640,17 @@ export function collectReviewFlags(
     });
   }
 
+  extraction.specialNotes.forEach((rawNote, i) => {
+    const note = normalizeSpecialNote(rawNote);
+    if (note.needsReview) {
+      flags.push({
+        key: `note:${i}`,
+        label: `Catatan: ${note.text || 'Catatan khusus'}`,
+        reason: note.reviewReason ?? 'Catatan dapur ambigu, pastikan maksud pelanggan.',
+      });
+    }
+  });
+
   extraction.ocrReceiptItems.forEach((it, i) => {
     if (it.isBlurry || it.confidence === 'LOW') {
       flags.push({
@@ -747,7 +769,9 @@ function orderDetails(order: StoredApprovedOrder): {
   return {
     packaging: note ? `${option.label} (${note})` : option.label,
     addons: ex.addons.map((a) => a.name),
-    notes: ex.specialNotes,
+    notes: ex.specialNotes
+      .map((n) => normalizeSpecialNote(n).text.trim())
+      .filter((t) => t.length > 0),
   };
 }
 

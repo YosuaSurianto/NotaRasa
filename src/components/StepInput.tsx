@@ -18,7 +18,8 @@ import {
   formatFileSize,
   type OutputImageMimeType,
 } from "@/lib/imageCompressor";
-import { type StoredAIExtraction } from "@/lib/storage";
+import { loadRecipes, type StoredAIExtraction } from "@/lib/storage";
+import { DEFAULT_RECIPES } from "@/lib/reviewCalculator";
 import {
   DEMO_INPUT_PRESETS,
   clearClientExtractCache,
@@ -31,6 +32,7 @@ import {
 import { extractDateTimeHintsFromChat } from "@/lib/dateTimeParser";
 
 export const MAX_SCREENSHOT_COUNT = 3;
+export const MAX_VOICE_NOTE_BYTES = Math.round(1.5 * 1024 * 1024); // 1,5 MiB (selaras dengan server)
 export const MAX_TOTAL_PAYLOAD_BYTES = Math.round(3.5 * 1024 * 1024); // 3,5 MiB (3.670.016 B)
 const API_EXTRACT_TIMEOUT_MS = 25_000;
 
@@ -461,6 +463,12 @@ export function StepInput({
       setErrorMessage("File rekaman suara kosong.");
       return;
     }
+    if (file.size > MAX_VOICE_NOTE_BYTES) {
+      setErrorMessage(
+        `Ukuran VN (${formatFileSize(file.size)}) melebihi batas maksimal 1,5 MB. Gunakan rekaman yang lebih singkat.`,
+      );
+      return;
+    }
 
     const baseWithoutOldVoice = sizeSummary.totalBytes - (voiceNote?.sizeBytes ?? 0);
     if (baseWithoutOldVoice + file.size > MAX_TOTAL_PAYLOAD_BYTES) {
@@ -587,6 +595,13 @@ export function StepInput({
         }
         if (voiceNote) {
           formData.append("voiceNote", voiceNote.file, voiceNote.name);
+        }
+        const activeRecipes = loadRecipes(DEFAULT_RECIPES)
+          .filter((r) => /^[a-z0-9-]+$/.test(r.id))
+          .slice(0, 30)
+          .map((r) => ({ id: r.id, name: r.name }));
+        if (activeRecipes.length > 0) {
+          formData.append("recipes", JSON.stringify(activeRecipes));
         }
 
         const response = await fetch("/api/extract", {
@@ -831,7 +846,7 @@ export function StepInput({
               </span>
             </div>
             <p className="mt-0.5 text-xs text-ink-2">
-              Rekaman .ogg, .mp3, atau .wav dari WA pelanggan.
+              Rekaman .ogg, .mp3, atau .wav (maks. 1,5 MB).
             </p>
           </div>
 

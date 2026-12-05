@@ -493,6 +493,25 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
   }
 
   function handleIngredientPriceChange(item: StoredShoppingLineItem, newPrice: number) {
+    if (!Number.isFinite(newPrice) || newPrice <= 0) {
+      if (item.ingredientId.startsWith("addon-")) {
+        const matchedAddon = extraction?.addons.find((a) => addonKey(a) === item.ingredientId);
+        const key = matchedAddon ? addonKey(matchedAddon) : item.ingredientId;
+        setOwnerAddonCosts((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      } else {
+        setOwnerPrices((prev) => {
+          const next = { ...prev };
+          delete next[item.ingredientId];
+          return next;
+        });
+      }
+      lockGateAfterNumberEdit();
+      return;
+    }
     if (item.ingredientId.startsWith("addon-")) {
       const matchedAddon = extraction?.addons.find((a) => addonKey(a) === item.ingredientId);
       const key = matchedAddon ? addonKey(matchedAddon) : item.ingredientId;
@@ -600,14 +619,16 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
               lalu terbitkan faktur, SPK dapur, dan daftar belanja sekaligus.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={resetDemo}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-rule-2 bg-paper px-3 text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2 active:translate-y-px"
-          >
-            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Reset demo</span>
-          </button>
+          {step !== 1 && (
+            <button
+              type="button"
+              onClick={resetDemo}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-rule-2 bg-paper px-3 text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2 active:translate-y-px"
+            >
+              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Reset demo</span>
+            </button>
+          )}
         </div>
 
         {/* Stepper 3 Langkah: Langkah 1 selalu bisa diakses kembali */}
