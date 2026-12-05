@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { getFontEmbedCSS, toBlob } from "html-to-image";
 import {
   AlertCircle,
@@ -21,25 +21,25 @@ const IOS_MAX_CANVAS_PIXELS = 16_000_000;
  * SVG foreignObject dapat merender kartu ekspor dengan warna akurat.
  */
 export const EXPORT_COLORS = {
-  paper: "#f8f6f0",
-  paper2: "#efece2",
-  paper3: "#e5e1d4",
-  ink: "#24221d",
-  ink2: "#4a463f",
-  muted: "#6d685f",
-  rule: "#d4cfc3",
-  rule2: "#b2ac9c",
-  accent: "#226b3a",
-  accentInk: "#f8f6f0",
-  okBg: "#e7f2ea",
-  okInk: "#1d5931",
-  okRule: "#98c4a6",
-  warnBg: "#f6efd8",
-  warnInk: "#5c4714",
-  warnRule: "#d4b24c",
-  dangerBg: "#f9eae7",
-  dangerInk: "#8c241b",
-  dangerRule: "#cf7a70",
+  paper: "#FFFDF9",
+  paper2: "#F5EFE6",
+  paper3: "#EDE4D7",
+  ink: "#2B1E17",
+  ink2: "#6E5F55",
+  muted: "#76665C",
+  rule: "#E4D7C5",
+  rule2: "#D4C3AE",
+  accent: "#9A3412",
+  accentInk: "#FFFDF9",
+  okBg: "#ECF5EB",
+  okInk: "#2D5A27",
+  okRule: "#B9D6B5",
+  warnBg: "#FEF3C7",
+  warnInk: "#92400E",
+  warnRule: "#FDE68A",
+  dangerBg: "#FEF2F2",
+  dangerInk: "#991B1B",
+  dangerRule: "#FECACA",
 } as const;
 
 let cachedFontEmbedCss: string | null = null;
@@ -224,6 +224,17 @@ export interface DocumentExportCardProps {
   children: ReactNode;
 }
 
+const emptySubscribe = () => () => {};
+
+function getIsIosSnapshot(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return (
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
 export function DocumentExportCard({
   fileName,
   panelLabel,
@@ -236,6 +247,7 @@ export function DocumentExportCard({
   const [copiedWa, setCopiedWa] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
+  const isIos = useSyncExternalStore(emptySubscribe, getIsIosSnapshot, () => false);
 
   async function handleCopyWa() {
     setCopyError(null);
@@ -287,19 +299,19 @@ export function DocumentExportCard({
 
   return (
     <div className="space-y-3">
-      {/* Bar Aksi: Unduh PNG (jalur utama), Salin WA, Buka WhatsApp, Cetak / Simpan PDF (jalur kedua) */}
+      {/* Bar Aksi: Grid 2x2 di HP, 4 kolom sejajar di Desktop/Tablet (tanpa orphan button) */}
       <div className="no-print no-export space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <button
             type="button"
             disabled={isExportingPng}
             onClick={handleDownloadPng}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors hover:bg-[var(--color-accent-hover)] disabled:opacity-55"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-xs sm:text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97] disabled:opacity-55"
           >
             {isExportingPng ? (
               <>
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-                <span>Membuat PNG…</span>
+                <span>Membuat…</span>
               </>
             ) : (
               <>
@@ -312,7 +324,7 @@ export function DocumentExportCard({
           <button
             type="button"
             onClick={handleCopyWa}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-rule-2 bg-paper px-3.5 text-sm font-medium text-ink whitespace-nowrap hover:bg-paper-2"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
           >
             {copiedWa ? (
               <>
@@ -331,33 +343,36 @@ export function DocumentExportCard({
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-rule-2 bg-paper px-3.5 text-sm font-medium text-ink whitespace-nowrap hover:bg-paper-2"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
           >
             <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Buka WhatsApp</span>
+            <span>WhatsApp</span>
           </a>
 
           <button
             type="button"
             onClick={handlePrintPdf}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-rule-2 bg-paper px-3.5 text-sm font-medium text-ink whitespace-nowrap hover:bg-paper-2"
+            aria-label="Cetak atau simpan PDF"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
           >
             <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Cetak / Simpan PDF</span>
+            <span>Cetak / PDF</span>
           </button>
         </div>
 
-        <p className="text-xs text-ink-2">
-          Simpan PDF di iPhone/iPad: tekan <strong>Bagikan (Share)</strong> →{" "}
-          <strong>Cetak (Print)</strong> → cubit pratinjau A4 untuk menyimpan PDF.
-        </p>
+        {isIos && (
+          <p className="text-xs text-ink-2">
+            Simpan PDF di iPhone/iPad: tekan <strong>Bagikan (Share)</strong> →{" "}
+            <strong>Cetak (Print)</strong> → cubit pratinjau A4 untuk menyimpan PDF.
+          </p>
+        )}
       </div>
 
       {/* Fallback otomatis bila toBlob gagal */}
       {exportError && (
         <div
           role="alert"
-          className="no-print no-export flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-ink)]"
+          className="no-print no-export flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-ink)] shadow-sm"
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -366,7 +381,7 @@ export function DocumentExportCard({
           <button
             type="button"
             onClick={handleCopyWa}
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded border border-[var(--color-danger-rule)] bg-paper px-3 text-xs font-semibold text-ink hover:bg-paper-2"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--color-danger-rule)] bg-card px-3 text-xs font-semibold text-ink hover:bg-paper-2 active:scale-[0.97]"
           >
             <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{copiedWa ? "Teks WA Tersalin!" : "Salin Teks WA"}</span>
@@ -385,11 +400,11 @@ export function DocumentExportCard({
         ref={cardRef}
         role="tabpanel"
         aria-label={panelLabel}
-        className="print-card rounded-lg border p-4 sm:p-5 space-y-4"
+        className="print-card rounded-2xl border p-4 sm:p-5 space-y-4 shadow-sm"
         style={{
           backgroundColor: EXPORT_COLORS.paper,
           color: EXPORT_COLORS.ink,
-          borderColor: EXPORT_COLORS.rule2,
+          borderColor: EXPORT_COLORS.rule,
         }}
       >
         {children}

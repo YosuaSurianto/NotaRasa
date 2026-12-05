@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   ChefHat,
+  ChevronDown,
+  ChevronUp,
   FilePlus2,
   FileText,
   Lock,
@@ -45,6 +47,46 @@ const DOC_TABS: ReadonlyArray<{
   { id: "belanja", label: "Daftar Belanja", subtitle: "Per lapak pasar", icon: ShoppingBasket },
 ];
 
+const REVISION_LINE_RE = /^REVISI\s+([^:]+):\s*(.+?)\s+sudah BATAL,\s*jadi\s+(.+)$/i;
+
+/**
+ * Ringkas rantai revisi per field di tampilan SPK Dapur agar staf dapur tidak
+ * membaca angka perantara yang menyesatkan (mis. "jadi 60 box" saat final 50 box).
+ */
+function formatSpkHighlightsForDisplay(highlights: readonly string[]): string[] {
+  const staticLines: string[] = [];
+  const chains = new Map<string, Array<{ oldVal: string; newVal: string }>>();
+  const chainOrder: string[] = [];
+
+  for (const line of highlights) {
+    const match = REVISION_LINE_RE.exec(line);
+    if (!match) {
+      staticLines.push(line);
+      continue;
+    }
+    const field = match[1].trim().toUpperCase();
+    const oldVal = match[2].trim();
+    const newVal = match[3].trim();
+    if (!chains.has(field)) {
+      chains.set(field, []);
+      chainOrder.push(field);
+    }
+    chains.get(field)!.push({ oldVal, newVal });
+  }
+
+  const condensedRevisions = chainOrder.map((field) => {
+    const steps = chains.get(field)!;
+    if (steps.length === 1) {
+      return `REVISI ${field}: ${steps[0].oldVal} (BATAL) → FINAL ${steps[0].newVal}`;
+    }
+    const cancelledValues = steps.map((s) => s.oldVal);
+    const finalValue = steps[steps.length - 1].newVal;
+    return `REVISI ${field}: ${cancelledValues.join(" → ")} (semua BATAL) → FINAL ${finalValue}`;
+  });
+
+  return [...staticLines, ...condensedRevisions];
+}
+
 export function StepDocuments({
   order,
   recipe,
@@ -54,9 +96,14 @@ export function StepDocuments({
 }: StepDocumentsProps) {
   const [activeTab, setActiveTab] = useState<DocumentTab>("faktur");
   const [checkedCookSteps, setCheckedCookSteps] = useState<number[]>([]);
+  const [isBannerExpanded, setIsBannerExpanded] = useState(false);
 
   const faktur = useMemo(() => buildFaktur(order), [order]);
   const spk = useMemo(() => buildSpk(order, recipe), [order, recipe]);
+  const spkDisplayHighlights = useMemo(
+    () => formatSpkHighlightsForDisplay(spk.highlights),
+    [spk.highlights],
+  );
   const shoppingDoc = useMemo(
     () => buildShoppingList(order.shoppingItems),
     [order.shoppingItems],
@@ -84,39 +131,83 @@ export function StepDocuments({
   }
 
   return (
-    <div className="space-y-5 pt-2">
-      {/* Aturan PRD: Dokumen terbit tidak dapat diedit setelah DP */}
-      <div className="no-print no-export flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule-2 bg-paper-2 p-3 text-sm">
-        <div className="flex items-start gap-2.5 min-w-0">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-ink-2" aria-hidden="true" />
-          <div className="space-y-0.5">
-            <p className="font-semibold text-ink">
-              Dokumen {order.orderId} sudah diterbitkan (tidak dapat diedit setelah DP)
-            </p>
-            <p className="text-xs text-ink-2">
-              Jika ada perubahan pesanan setelah DP masuk, buat pesanan baru agar catatan
-              dapur dan keuangan tetap sinkron.
+    <div className="space-y-3.5 pt-1">
+      {/* Aturan PRD: Dokumen terbit tidak dapat diedit setelah DP (Banner ringkas & collapsible di mobile) */}
+      <div className="no-print no-export rounded-2xl border border-rule bg-card px-3.5 py-2.5 shadow-sm text-sm">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-2 text-ink-2">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <p className="font-semibold text-xs sm:text-sm text-ink truncate">
+              {order.orderId}{" "}
+              <span className="sm:hidden">· Terkunci DP</span>
+              <span className="hidden sm:inline">terbit (terkunci setelah DP)</span>
             </p>
           </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsBannerExpanded((prev) => !prev)}
+              aria-expanded={isBannerExpanded}
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rule bg-paper-2 px-2.5 text-xs font-medium text-ink sm:hidden active:scale-[0.97]"
+            >
+              <span>Opsi</span>
+              {isBannerExpanded ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+
+            <div className="hidden sm:flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onBackToReview}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-medium text-ink whitespace-nowrap hover:bg-paper-2 active:scale-[0.97] transition-all"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Koreksi</span>
+              </button>
+              <button
+                type="button"
+                onClick={onStartNewOrder}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-2 active:scale-[0.97] transition-all"
+              >
+                <FilePlus2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Pesanan Baru</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onBackToReview}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-rule-2 bg-paper px-3 text-xs font-medium text-ink whitespace-nowrap hover:bg-paper-3"
-          >
-            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Koreksi sebelum DP</span>
-          </button>
-          <button
-            type="button"
-            onClick={onStartNewOrder}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-rule-2 bg-paper px-3 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-3"
-          >
-            <FilePlus2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Catat Pesanan Baru</span>
-          </button>
-        </div>
+
+        {isBannerExpanded && (
+          <div className="mt-2.5 space-y-2.5 border-t border-rule pt-2.5 sm:hidden animate-step-enter">
+            <p className="text-xs text-ink-2">
+              Jika ada perubahan pesanan setelah DP masuk, buat pesanan baru agar catatan dapur dan
+              keuangan tetap sinkron.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onBackToReview}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-medium text-ink whitespace-nowrap hover:bg-paper-2 active:scale-[0.97]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Koreksi sebelum DP</span>
+              </button>
+              <button
+                type="button"
+                onClick={onStartNewOrder}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-2 active:scale-[0.97]"
+              >
+                <FilePlus2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Pesanan Baru</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Navigasi 3 Tab Dokumen Sinkron */}
@@ -135,10 +226,10 @@ export function StepDocuments({
               aria-selected={isActive}
               onClick={() => setActiveTab(id)}
               className={[
-                "flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-md border px-1.5 py-2 text-center transition-colors",
+                "flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-2 text-center shadow-sm transition-all active:scale-[0.97]",
                 isActive
                   ? "border-accent bg-accent text-accent-ink"
-                  : "border-rule bg-paper-2 text-ink hover:bg-paper-3",
+                  : "border-rule bg-card text-ink hover:bg-paper-2",
               ].join(" ")}
             >
               <span className="inline-flex flex-col sm:flex-row items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-semibold leading-tight">
@@ -147,7 +238,7 @@ export function StepDocuments({
               </span>
               <span
                 className={[
-                  "text-[11px] leading-tight hidden sm:inline",
+                  "text-xs leading-tight hidden sm:inline",
                   isActive ? "text-accent-ink/90" : "text-ink-2",
                 ].join(" ")}
               >
@@ -165,6 +256,7 @@ export function StepDocuments({
         waText={activeWaText}
         waHref={activeWaHref}
       >
+        <div key={activeTab} className="animate-step-enter">
         {/* ----------------------------------------------------------------- */}
         {/* TAB 1: FAKTUR DP (HEX/RGB eksplisit, nihil bocor HPP/margin)      */}
         {/* ----------------------------------------------------------------- */}
@@ -388,7 +480,7 @@ export function StepDocuments({
                 className="space-y-1 text-base font-semibold"
                 style={{ color: EXPORT_COLORS.ink }}
               >
-                {spk.highlights.map((line, idx) => (
+                {spkDisplayHighlights.map((line, idx) => (
                   <li key={`${line}-${idx}`} className="flex items-start gap-2">
                     <span className="font-bold" style={{ color: EXPORT_COLORS.dangerInk }}>
                       !
@@ -595,7 +687,7 @@ export function StepDocuments({
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span style={{ color: EXPORT_COLORS.ink2 }}>{item.sourceLabel}</span>
                           <label
-                            className="inline-flex min-h-[36px] items-center gap-2 font-medium cursor-pointer"
+                            className="inline-flex min-h-[44px] items-center gap-2 font-medium cursor-pointer"
                             style={{ color: EXPORT_COLORS.ink }}
                           >
                             <input
@@ -650,6 +742,7 @@ export function StepDocuments({
             </div>
           </div>
         )}
+        </div>
       </DocumentExportCard>
     </div>
   );

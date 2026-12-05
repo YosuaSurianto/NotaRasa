@@ -221,14 +221,14 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
           <button
             type="button"
             onClick={handleSeedSampleBatch}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-rule-2 bg-paper px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap hover:bg-paper-2"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rule bg-card px-3.5 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
           >
             <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Muat 2 Contoh Pesanan Tanggal Sama</span>
           </button>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap hover:bg-[var(--color-accent-hover)]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97]"
           >
             <span>+ Catat Pesanan</span>
           </Link>
@@ -249,7 +249,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                   key={dateIso}
                   type="button"
                   onClick={() => selectAllByDate(dateIso)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-rule-2 bg-paper-2 px-2.5 text-xs font-medium text-ink hover:bg-paper-3"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-medium text-ink shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
                 >
                   <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
@@ -262,16 +262,35 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
         </div>
 
         {orders.length === 0 ? (
-          <div className="rounded-lg border border-rule bg-paper-2 p-5 text-sm text-ink-2 space-y-2">
-            <p className="font-semibold text-ink">Belum ada pesanan yang diterbitkan.</p>
-            <p>
-              Terbitkan minimal 2 pesanan di halaman{" "}
-              <Link href="/" className="font-semibold text-accent underline">
-                Pesanan
-              </Link>{" "}
-              atau klik tombol <strong>Muat 2 Contoh Pesanan Tanggal Sama</strong> di atas untuk
-              mencoba Rekap Belanja Gabungan.
-            </p>
+          <div className="rounded-2xl border border-rule bg-card p-5 shadow-sm text-sm text-ink-2 space-y-3">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper-2 text-ink">
+                <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="space-y-1">
+                <p className="font-semibold text-ink">Belum ada pesanan yang diterbitkan</p>
+                <p>
+                  Terbitkan minimal 2 pesanan bertanggal kirim sama untuk menggabungkan rekap belanja
+                  pasar, atau muat 2 contoh pesanan langsung.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Link
+                href="/"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97]"
+              >
+                <span>Buka Halaman Pesanan</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleSeedSampleBatch}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-rule bg-paper-2 px-4 text-sm font-medium text-ink whitespace-nowrap transition-all hover:bg-paper-3 active:scale-[0.97]"
+              >
+                <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Muat 2 Contoh</span>
+              </button>
+            </div>
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -281,14 +300,14 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                 <div
                   key={order.orderId}
                   className={[
-                    "rounded-lg border p-3.5 transition-colors",
+                    "rounded-2xl border p-3.5 shadow-sm transition-colors",
                     isSelected
-                      ? "border-accent bg-[var(--color-ok-bg)]/45"
-                      : "border-rule bg-paper",
+                      ? "border-accent bg-[var(--color-accent-soft)]/45"
+                      : "border-rule bg-card",
                   ].join(" ")}
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <label className="flex min-w-0 flex-1 items-start gap-3 cursor-pointer">
+                    <label className="flex min-w-0 min-h-[44px] flex-1 items-start gap-3 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={isSelected}
@@ -303,7 +322,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                           <span className="text-sm font-bold text-ink">
                             {order.extraction.menuName.value}
                           </span>
-                          <span className="nr-tabular rounded bg-paper-2 px-1.5 py-0.5 text-xs font-semibold text-ink">
+                          <span className="nr-tabular rounded-lg bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink">
                             {order.extraction.quantity.value} box
                           </span>
                         </div>
@@ -331,7 +350,6 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                         onChange={(e) =>
                           handleStatusChange(order.orderId, e.target.value as OrderStatus)
                         }
-                        style={{ minHeight: "42px" }}
                         className="nr-input py-1 text-base flex-1 sm:w-44 sm:flex-none"
                       >
                         {(Object.keys(ORDER_STATUS_LABEL) as OrderStatus[]).map((st) => (
@@ -345,7 +363,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                         type="button"
                         onClick={() => handleDeleteOrder(order.orderId)}
                         aria-label={`Hapus pesanan ${order.orderId}`}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-rule-2 bg-paper text-ink-2 hover:bg-paper-2 hover:text-[var(--color-danger-ink)]"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-rule bg-card text-ink-2 hover:bg-paper-2 hover:text-[var(--color-danger-ink)] active:scale-[0.97] transition-all"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -359,22 +377,23 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
       </section>
 
       {/* Validasi Penggabungan & Daftar Belanja Gabungan */}
-      <section aria-label="Hasil rekap belanja gabungan" className="space-y-4">
-        {!batchCheck.ok ? (
-          <div
-            role="status"
-            className="no-print flex items-start gap-2.5 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] p-3.5 text-sm text-[var(--color-warn-ink)]"
-          >
-            {selectedOrders.length >= 2 ? (
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-            ) : (
-              <ShoppingBasket className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-            )}
-            <span>
-              {batchCheck.reason} ({selectedOrders.length} pesanan dipilih)
-            </span>
-          </div>
-        ) : aggregated ? (
+      {orders.length > 0 && (
+        <section aria-label="Hasil rekap belanja gabungan" className="space-y-4">
+          {!batchCheck.ok ? (
+            <div
+              role="status"
+              className="no-print flex items-start gap-2.5 rounded-2xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)] shadow-sm"
+            >
+              {selectedOrders.length >= 2 ? (
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
+              ) : (
+                <ShoppingBasket className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
+              )}
+              <span>
+                {batchCheck.reason} ({selectedOrders.length} pesanan dipilih)
+              </span>
+            </div>
+          ) : aggregated ? (
           <DocumentExportCard
             fileName={`rekap-belanja-${aggregated.deliveryDate}.png`}
             panelLabel="Rekap Belanja Gabungan"
@@ -525,8 +544,9 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
               </div>
             </div>
           </DocumentExportCard>
-        ) : null}
-      </section>
+          ) : null}
+        </section>
+      )}
     </div>
   );
 }

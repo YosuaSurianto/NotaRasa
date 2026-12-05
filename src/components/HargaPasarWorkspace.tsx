@@ -44,12 +44,11 @@ type LayerFilter = "ALL" | PriceLayer;
 const LAYER_BADGE: Readonly<Record<PriceLayer, { label: string; className: string }>> = {
   PORTAL_RESMI: {
     label: "Lapis 1 · Portal Resmi",
-    className: "border-rule bg-paper-2 text-ink-2",
+    className: "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
   },
   NOTA_UMKM: {
     label: "Lapis 2 · Nota UMKM",
-    className:
-      "border-[var(--color-ok-ink)]/30 bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
+    className: "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
   },
   ESTIMASI: {
     label: "Lapis 3 · Estimasi",
@@ -239,7 +238,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
           <button
             type="button"
             onClick={handleResetPrices}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-rule-2 bg-paper px-3 text-sm font-medium text-ink whitespace-nowrap hover:bg-paper-2"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rule bg-card px-3.5 text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
           >
             <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Pulihkan Snapshot 2 Des 2026</span>
@@ -247,21 +246,23 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
         )}
       </div>
 
-      {/* Panel Opsional Simulasi Lonjakan Harga (tertutup default agar tidak memenuhi layar) */}
+      {/* Panel Opsional Simulasi Lonjakan Harga (latar lembut #FEF3C7/50 + bingkai tipis 1px + transisi halus) */}
       <section
         aria-label="Simulasi lonjakan harga ayam dan cabai"
-        className="rounded-lg border border-rule-2 bg-paper-2 overflow-hidden"
+        className="rounded-2xl border border-amber-200 bg-[#FEF3C7]/50 shadow-sm overflow-hidden"
       >
         <button
           type="button"
           aria-expanded={isSimOpen}
           onClick={() => setIsSimOpen((prev) => !prev)}
-          className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper-3/60"
+          className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FEF3C7]/75 active:scale-[0.99]"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Flame className="h-4 w-4 shrink-0 text-[var(--color-warn-ink)]" aria-hidden="true" />
-            <div>
-              <span className="text-sm font-bold text-ink">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FEF3C7] text-[#D97706] border border-amber-200">
+              <Flame className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <span className="block text-sm font-bold text-ink">
                 Simulasi Lonjakan Harga Ayam &amp; Cabai (Opsional)
               </span>
               <span className="block text-xs text-ink-2">
@@ -279,218 +280,229 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
           </span>
         </button>
 
-        {isSimOpen && (
-          <div className="border-t border-rule bg-paper p-4 space-y-4">
-            {/* Pilih Resep & Porsi */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <label htmlFor="sim-recipe" className="mb-1 block text-xs font-semibold text-ink">
-                  Resep yang disimulasikan
+        <div
+          className={[
+            "grid transition-[grid-template-rows] duration-200 ease-out",
+            isSimOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+          ].join(" ")}
+        >
+          <div className="overflow-hidden">
+            <div className="border-t border-amber-200 bg-card p-4 space-y-4">
+              {/* Pilih Resep & Porsi */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label htmlFor="sim-recipe" className="mb-1 block text-xs font-semibold text-ink">
+                    Resep yang disimulasikan
+                  </label>
+                  <select
+                    id="sim-recipe"
+                    value={simRecipe.id}
+                    onChange={(e) => handleSelectSimRecipe(e.target.value)}
+                    className="nr-input text-base"
+                  >
+                    {recipes.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="sim-qty" className="mb-1 block text-xs font-semibold text-ink">
+                      Jumlah box
+                    </label>
+                    <input
+                      id="sim-qty"
+                      type="number"
+                      min={1}
+                      value={simQty}
+                      onChange={(e) => {
+                        const v = Number.parseInt(e.target.value, 10);
+                        setSimQty(Number.isFinite(v) && v > 0 ? v : 1);
+                      }}
+                      className="nr-input nr-tabular text-base"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="sim-sell" className="mb-1 block text-xs font-semibold text-ink">
+                      Harga jual/box
+                    </label>
+                    <input
+                      id="sim-sell"
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={simSellPrice}
+                      onChange={(e) => {
+                        const v = Number.parseInt(e.target.value, 10);
+                        setSimSellPrice(Number.isFinite(v) && v >= 0 ? v : 0);
+                      }}
+                      className="nr-input nr-tabular text-base"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {simRecipe.id === "nasi-ayam-bakar-sambal-bawang" && (
+                <label className="inline-flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={simUsePremiumAndAddon}
+                    onChange={(e) => setSimUsePremiumAndAddon(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--color-accent)]"
+                  />
+                  <span>Sertakan Box Kraft Premium + Lalapan (kasus revisi 50 box)</span>
                 </label>
-                <select
-                  id="sim-recipe"
-                  value={simRecipe.id}
-                  onChange={(e) => handleSelectSimRecipe(e.target.value)}
-                  className="nr-input text-base"
-                >
-                  {recipes.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
+              )}
+
+              {/* Kontrol Lonjakan Ayam & Cabai (+10% / +25%) */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="rounded-xl border border-rule bg-paper-2/60 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-ink">Daging Ayam Karkas</span>
+                    <span className="nr-tabular text-ink-2 whitespace-nowrap">
+                      {formatRupiah(Math.round(baseChickenPrice * chickenMult))}/kg
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {SURGE_STEPS.map((opt) => {
+                      const active = chickenMult === opt.mult;
+                      return (
+                        <button
+                          key={`chicken-${opt.mult}`}
+                          type="button"
+                          onClick={() => setChickenMult(opt.mult)}
+                          className={[
+                            "min-h-[44px] rounded-xl border px-2 text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]",
+                            active
+                              ? "border-accent bg-accent text-accent-ink shadow-sm"
+                              : "border-rule bg-card text-ink hover:bg-paper-2",
+                          ].join(" ")}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-rule bg-paper-2/60 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                    <span className="font-bold text-ink">Cabai Merah &amp; Rawit</span>
+                    <span className="nr-tabular text-ink-2 whitespace-nowrap">
+                      {formatRupiah(Math.round(baseCabaiBesarPrice * chiliMult))}/kg ·{" "}
+                      {formatRupiah(Math.round(baseCabaiRawitPrice * chiliMult))}/kg
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {SURGE_STEPS.map((opt) => {
+                      const active = chiliMult === opt.mult;
+                      return (
+                        <button
+                          key={`chili-${opt.mult}`}
+                          type="button"
+                          onClick={() => setChiliMult(opt.mult)}
+                          className={[
+                            "min-h-[44px] rounded-xl border px-2 text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]",
+                            active
+                              ? "border-accent bg-accent text-accent-ink shadow-sm"
+                              : "border-rule bg-card text-ink hover:bg-paper-2",
+                          ].join(" ")}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              {/* Hasil Simulasi Instan */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-rule bg-paper-2/60 p-3.5">
                 <div>
-                  <label htmlFor="sim-qty" className="mb-1 block text-xs font-semibold text-ink">
-                    Jumlah box
-                  </label>
-                  <input
-                    id="sim-qty"
-                    type="number"
-                    min={1}
-                    value={simQty}
-                    onChange={(e) => {
-                      const v = Number.parseInt(e.target.value, 10);
-                      setSimQty(Number.isFinite(v) && v > 0 ? v : 1);
-                    }}
-                    className="nr-input nr-tabular text-base"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="sim-sell" className="mb-1 block text-xs font-semibold text-ink">
-                    Harga jual/box
-                  </label>
-                  <input
-                    id="sim-sell"
-                    type="number"
-                    min={0}
-                    step={500}
-                    value={simSellPrice}
-                    onChange={(e) => {
-                      const v = Number.parseInt(e.target.value, 10);
-                      setSimSellPrice(Number.isFinite(v) && v >= 0 ? v : 0);
-                    }}
-                    className="nr-input nr-tabular text-base"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {simRecipe.id === "nasi-ayam-bakar-sambal-bawang" && (
-              <label className="inline-flex min-h-[40px] items-center gap-2 text-xs font-medium text-ink cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={simUsePremiumAndAddon}
-                  onChange={(e) => setSimUsePremiumAndAddon(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--color-accent)]"
-                />
-                <span>Sertakan Box Kraft Premium + Lalapan (kasus revisi 50 box)</span>
-              </label>
-            )}
-
-            {/* Kontrol Lonjakan Ayam & Cabai (+10% / +25%) */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <div className="rounded-md border border-rule bg-paper-2 p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-ink">Daging Ayam Karkas</span>
-                  <span className="nr-tabular text-ink-2">
-                    {formatRupiah(Math.round(baseChickenPrice * chickenMult))}/kg
+                  <span className="text-xs text-ink-2 block">Modal Bahan Normal</span>
+                  <p className="nr-tabular text-base font-bold text-ink">
+                    {formatRupiah(simComparison.baseCalc.totalHppBahan)}
+                  </p>
+                  <span className="nr-tabular text-xs text-ink-2">
+                    Margin {formatPercent(simComparison.baseCalc.grossMarginPct)}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {SURGE_STEPS.map((opt) => {
-                    const active = chickenMult === opt.mult;
-                    return (
-                      <button
-                        key={`chicken-${opt.mult}`}
-                        type="button"
-                        onClick={() => setChickenMult(opt.mult)}
-                        className={[
-                          "min-h-[44px] rounded border px-2 text-xs font-semibold transition-colors",
-                          active
-                            ? "border-accent bg-accent text-accent-ink"
-                            : "border-rule-2 bg-paper text-ink hover:bg-paper-3",
-                        ].join(" ")}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
 
-              <div className="rounded-md border border-rule bg-paper-2 p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-ink">Cabai Merah &amp; Rawit</span>
-                  <span className="nr-tabular text-ink-2">
-                    {formatRupiah(Math.round(baseCabaiBesarPrice * chiliMult))} /{" "}
-                    {formatRupiah(Math.round(baseCabaiRawitPrice * chiliMult))}
+                <div>
+                  <span className="text-xs text-ink-2 block">Modal Bahan Setelah Lonjakan</span>
+                  <p className="nr-tabular text-lg font-bold text-ink">
+                    {formatRupiah(simComparison.simCalc.totalHppBahan)}
+                  </p>
+                  <span className="nr-tabular text-xs font-semibold text-[var(--color-danger-ink)]">
+                    {simComparison.deltaHpp > 0
+                      ? `+${formatRupiah(simComparison.deltaHpp)}`
+                      : simComparison.deltaHpp < 0
+                        ? formatRupiah(simComparison.deltaHpp)
+                        : "Tanpa lonjakan"}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {SURGE_STEPS.map((opt) => {
-                    const active = chiliMult === opt.mult;
-                    return (
-                      <button
-                        key={`chili-${opt.mult}`}
-                        type="button"
-                        onClick={() => setChiliMult(opt.mult)}
-                        className={[
-                          "min-h-[44px] rounded border px-2 text-xs font-semibold transition-colors",
-                          active
-                            ? "border-accent bg-accent text-accent-ink"
-                            : "border-rule-2 bg-paper text-ink hover:bg-paper-3",
-                        ].join(" ")}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
+
+                <div>
+                  <span className="text-xs text-ink-2 block">Dampak Margin (Target 50%)</span>
+                  <p
+                    className={[
+                      "nr-tabular inline-flex items-center gap-1 text-lg font-bold",
+                      simComparison.simCalc.marginStatus === "PERINGATAN"
+                        ? "text-[var(--color-danger-ink)]"
+                        : "text-[var(--color-ok-ink)]",
+                    ].join(" ")}
+                  >
+                    {simComparison.simCalc.marginStatus === "PERINGATAN" ? (
+                      <TrendingDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <TrendingUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{formatPercent(simComparison.simCalc.grossMarginPct)}</span>
+                  </p>
+                  <span className="block nr-tabular text-xs text-ink-2">
+                    {Math.abs(simComparison.deltaMarginPts) >= 0.05
+                      ? `${simComparison.deltaMarginPts > 0 ? "+" : ""}${formatDecimal(simComparison.deltaMarginPts, 1)} poin · `
+                      : ""}
+                    Saran jual{" "}
+                    <strong className="text-ink">
+                      {formatRupiah(simComparison.simCalc.recommendedSellPricePerBox)}
+                    </strong>
+                  </span>
                 </div>
               </div>
-            </div>
 
-            {/* Hasil Simulasi Instan */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-md border border-rule-2 bg-paper-2 p-3.5">
-              <div>
-                <span className="text-xs text-ink-2 block">Modal Bahan Normal</span>
-                <p className="nr-tabular text-base font-bold text-ink">
-                  {formatRupiah(simComparison.baseCalc.totalHppBahan)}
-                </p>
-                <span className="nr-tabular text-xs text-ink-2">
-                  Margin {formatPercent(simComparison.baseCalc.grossMarginPct)}
-                </span>
-              </div>
-
-              <div>
-                <span className="text-xs text-ink-2 block">Modal Bahan Setelah Lonjakan</span>
-                <p className="nr-tabular text-lg font-bold text-ink">
-                  {formatRupiah(simComparison.simCalc.totalHppBahan)}
-                </p>
-                <span className="nr-tabular text-xs font-semibold text-[var(--color-danger-ink)]">
-                  {simComparison.deltaHpp >= 0
-                    ? `+${formatRupiah(simComparison.deltaHpp)}`
-                    : formatRupiah(simComparison.deltaHpp)}
-                </span>
-              </div>
-
-              <div>
-                <span className="text-xs text-ink-2 block">Dampak Margin (Target 50%)</span>
-                <p
-                  className={[
-                    "nr-tabular inline-flex items-center gap-1 text-lg font-bold",
-                    simComparison.simCalc.marginStatus === "PERINGATAN"
-                      ? "text-[var(--color-danger-ink)]"
-                      : "text-[var(--color-ok-ink)]",
-                  ].join(" ")}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChickenMult(1);
+                    setChiliMult(1);
+                  }}
+                  className="min-h-[44px] rounded-xl border border-rule bg-card px-4 text-xs font-semibold text-ink hover:bg-paper-2 active:scale-[0.97] transition-all"
                 >
-                  {simComparison.simCalc.marginStatus === "PERINGATAN" ? (
-                    <TrendingDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <TrendingUp className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{formatPercent(simComparison.simCalc.grossMarginPct)}</span>
-                </p>
-                <span className="block nr-tabular text-xs text-ink-2">
-                  {simComparison.deltaMarginPts >= 0 ? "+" : ""}
-                  {formatDecimal(simComparison.deltaMarginPts, 1)} poin · Saran jual{" "}
-                  <strong className="text-ink">
-                    {formatRupiah(simComparison.simCalc.recommendedSellPricePerBox)}
-                  </strong>
-                </span>
+                  Reset Simulasi ke 0%
+                </button>
               </div>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => {
-                  setChickenMult(1);
-                  setChiliMult(1);
-                }}
-                className="min-h-[40px] rounded border border-rule-2 bg-paper px-3 text-xs font-medium text-ink hover:bg-paper-2"
-              >
-                Reset Simulasi ke 0%
-              </button>
             </div>
           </div>
-        )}
+        </div>
       </section>
 
       {notice && (
         <div
           role="status"
-          className="rounded-md border border-[var(--color-ok-ink)]/30 bg-[var(--color-ok-bg)] px-3.5 py-2.5 text-sm font-medium text-[var(--color-ok-ink)]"
+          className="rounded-2xl border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] px-4 py-3 text-sm font-medium text-[var(--color-ok-ink)] shadow-sm"
         >
           {notice}
         </div>
       )}
 
       {/* Filter & Pencarian Harga Pasar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-sm">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
             aria-hidden="true"
@@ -506,7 +518,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
           {(
             [
               ["ALL", "Semua"],
@@ -522,10 +534,10 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                 type="button"
                 onClick={() => setLayerFilter(key)}
                 className={[
-                  "min-h-[40px] rounded-md border px-3 text-xs font-semibold whitespace-nowrap transition-colors",
+                  "min-h-[44px] shrink-0 rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]",
                   active
-                    ? "border-accent bg-accent text-accent-ink"
-                    : "border-rule-2 bg-paper-2 text-ink-2 hover:bg-paper-3",
+                    ? "border-accent bg-accent text-accent-ink shadow-sm"
+                    : "border-rule bg-card text-ink-2 hover:bg-paper-2 hover:text-ink",
                 ].join(" ")}
               >
                 {label}
@@ -535,55 +547,58 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
         </div>
       </div>
 
-      {/* Daftar Harga Acuan Pasar */}
-      <div className="space-y-2">
+      {/* Daftar Harga Acuan Pasar (2 baris rapi per kartu) */}
+      <div className="space-y-2.5">
         {filteredPrices.map((item) => {
           const badge = LAYER_BADGE[item.priceLayer];
           return (
             <div
               key={item.ingredientId}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rule bg-paper p-3"
+              className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2"
             >
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-ink">{item.name}</span>
-                  <span
-                    className={[
-                      "inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium",
-                      badge.className,
-                    ].join(" ")}
-                  >
-                    {badge.label}
-                  </span>
-                </div>
-                <p className="text-xs text-ink-2">
-                  Sumber: <strong className="text-ink">{item.sourceLabel}</strong> · Satuan{" "}
-                  <span className="font-mono">{item.unit}</span>
-                </p>
+              {/* Baris 1: Nama Bahan (kiri) + Badge Pill 1 baris (kanan) */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-sm font-bold text-ink">{item.name}</span>
+                <span
+                  className={[
+                    "inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+                    badge.className,
+                  ].join(" ")}
+                >
+                  {badge.label}
+                </span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <label htmlFor={`market-${item.ingredientId}`} className="sr-only">
-                  Harga {item.name} per {item.unit}
-                </label>
-                <span className="text-xs text-ink-2">Rp</span>
-                <input
-                  id={`market-${item.ingredientId}`}
-                  type="number"
-                  min={0}
-                  step={100}
-                  value={item.pricePerUnit}
-                  onChange={(e) => {
-                    const parsed = Number.parseInt(e.target.value, 10);
-                    handleInlinePriceChange(
-                      item.ingredientId,
-                      Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
-                    );
-                  }}
-                  style={{ width: "8rem" }}
-                  className="nr-input nr-tabular text-base font-semibold"
-                />
-                <span className="text-xs text-ink-2 whitespace-nowrap">/ {item.unit}</span>
+              {/* Baris 2: Sumber & tanggal (kiri) + Input harga ringkas (kanan) */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 flex-1 text-xs text-ink-2">
+                  <strong className="text-ink">{item.sourceLabel}</strong> · per{" "}
+                  <span className="font-mono">{item.unit}</span>
+                </p>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <label htmlFor={`market-${item.ingredientId}`} className="sr-only">
+                    Harga {item.name} per {item.unit}
+                  </label>
+                  <span className="text-xs font-medium text-ink-2">Rp</span>
+                  <input
+                    id={`market-${item.ingredientId}`}
+                    type="number"
+                    min={0}
+                    step={100}
+                    value={item.pricePerUnit}
+                    onChange={(e) => {
+                      const parsed = Number.parseInt(e.target.value, 10);
+                      handleInlinePriceChange(
+                        item.ingredientId,
+                        Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
+                      );
+                    }}
+                    style={{ width: "7.5rem" }}
+                    className="nr-input nr-tabular text-base font-semibold"
+                  />
+                  <span className="text-xs text-ink-2 whitespace-nowrap">/ {item.unit}</span>
+                </div>
               </div>
             </div>
           );

@@ -78,12 +78,12 @@ const LAYER_META: Record<
   PORTAL_RESMI: {
     badge: "Lapis 1 · Portal Resmi",
     className:
-      "border-rule bg-paper-2 text-ink-2",
+      "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
   },
   NOTA_UMKM: {
     badge: "Lapis 2 · Nota UMKM",
     className:
-      "border-[var(--color-ok-ink)]/30 bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
+      "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
   },
   ESTIMASI: {
     badge: "Lapis 3 · Estimasi",
@@ -118,12 +118,12 @@ function FieldQuoteAndReview<T>({
       </p>
 
       {field.needsReview && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2.5 py-1.5 text-[var(--color-warn-ink)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-[var(--color-warn-ink)]">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
             <span>Perlu Dicek: {field.reviewReason ?? "Pastikan data sudah sesuai."}</span>
           </span>
-          <label className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold cursor-pointer">
+          <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold cursor-pointer">
             <input
               type="checkbox"
               checked={isChecked}
@@ -303,12 +303,14 @@ export function StepReviewMargin({
       {fallbackNotice && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] p-3 text-sm text-[var(--color-warn-ink)]"
+          className="flex items-start gap-3 rounded-2xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)] shadow-sm"
         >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-warn-bg)] text-[var(--color-warn)]">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          </span>
           <div>
             <p className="font-semibold">Mode isi manual aktif</p>
-            <p>{fallbackNotice}</p>
+            <p className="text-ink">{fallbackNotice}</p>
           </div>
         </div>
       )}
@@ -325,7 +327,7 @@ export function StepReviewMargin({
 
         {/* Visual Revision Diff (Merah Coret = Revisi Batal, Hijau = Aktif Dipakai) */}
         {(extraction.cancelledRevisions.length > 0 || before !== null) && (
-          <div className="rounded-md border border-rule bg-paper-2 p-3.5 space-y-3">
+          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold text-ink">
                 Jejak Revisi Chat WA ({extraction.cancelledRevisions.length} Revisi Batal)
@@ -337,7 +339,7 @@ export function StepReviewMargin({
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {/* Kolom Kiri: Revisi Batal (Merah Coret) */}
-              <div className="rounded border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-2.5 space-y-1.5">
+              <div className="rounded-xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3 space-y-1.5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-danger-ink)]">
                   Revisi Batal
                 </p>
@@ -365,8 +367,8 @@ export function StepReviewMargin({
                 )}
               </div>
 
-              {/* Kolom Kanan: Rincian Aktif (Hijau) */}
-              <div className="rounded border border-[var(--color-ok-ink)]/30 bg-[var(--color-ok-bg)] p-2.5 space-y-1.5">
+              {/* Kolom Kanan: Rincian Aktif (Hijau Daun) */}
+              <div className="rounded-xl border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] p-3 space-y-1.5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ok-ink)]">
                   Aktif Dipakai
                 </p>
@@ -410,9 +412,9 @@ export function StepReviewMargin({
         )}
 
         {/* Form Field Ekstraksi + Kutipan WA + Badge Kuning Perlu Dicek */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           {/* Resep Acuan */}
-          <div className="sm:col-span-2 rounded-md border border-rule bg-paper p-3">
+          <div className="sm:col-span-2 rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
             <label htmlFor="review-recipe-select" className="mb-1 block text-xs font-semibold text-ink">
               Resep acuan (sumber hitung Modal Bahan)
             </label>
@@ -430,15 +432,15 @@ export function StepReviewMargin({
               ))}
             </select>
             {isRecipeFlagged && (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2.5 py-1.5 text-xs text-[var(--color-warn-ink)]">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-xs text-[var(--color-warn-ink)]">
                 <span className="inline-flex items-center gap-1.5 font-medium">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
                   <span>
                     Perlu Dicek: Menu belum cocok otomatis. Saat ini memakai resep{" "}
                     <strong>{selectedRecipe.name}</strong>.
                   </span>
                 </span>
-                <label className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold cursor-pointer">
+                <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isRecipeChecked}
@@ -451,34 +453,8 @@ export function StepReviewMargin({
             )}
           </div>
 
-          {/* Nama Pelanggan */}
-          <div className="rounded-md border border-rule bg-paper p-3">
-            <label htmlFor="review-customer" className="mb-1 block text-xs font-semibold text-ink">
-              Nama pemesan
-            </label>
-            <input
-              id="review-customer"
-              type="text"
-              value={extraction.customerName.value}
-              onChange={(e) =>
-                onUpdateExtraction((prev) => ({
-                  ...prev,
-                  customerName: { ...prev.customerName, value: e.target.value },
-                }))
-              }
-              placeholder="Contoh: Bu Rina"
-              className="nr-input text-base"
-            />
-            <FieldQuoteAndReview
-              fieldKey="customerName"
-              field={extraction.customerName}
-              confirmedKeys={confirmedKeys}
-              onToggleConfirmedKey={onToggleConfirmedKey}
-            />
-          </div>
-
-          {/* Nama Menu di Dokumen */}
-          <div className="rounded-md border border-rule bg-paper p-3">
+          {/* Nama Menu di Dokumen (Full width agar nama menu panjang tidak pernah terpotong) */}
+          <div className="sm:col-span-2 rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
             <label htmlFor="review-menu-name" className="mb-1 block text-xs font-semibold text-ink">
               Nama menu di faktur &amp; SPK
             </label>
@@ -503,8 +479,34 @@ export function StepReviewMargin({
             />
           </div>
 
+          {/* Nama Pelanggan */}
+          <div className="sm:col-span-2 rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
+            <label htmlFor="review-customer" className="mb-1 block text-xs font-semibold text-ink">
+              Nama pemesan
+            </label>
+            <input
+              id="review-customer"
+              type="text"
+              value={extraction.customerName.value}
+              onChange={(e) =>
+                onUpdateExtraction((prev) => ({
+                  ...prev,
+                  customerName: { ...prev.customerName, value: e.target.value },
+                }))
+              }
+              placeholder="Contoh: Bu Rina"
+              className="nr-input text-base"
+            />
+            <FieldQuoteAndReview
+              fieldKey="customerName"
+              field={extraction.customerName}
+              confirmedKeys={confirmedKeys}
+              onToggleConfirmedKey={onToggleConfirmedKey}
+            />
+          </div>
+
           {/* Jumlah Box (ubah -> hitung ulang 0ms & kunci gerbang) */}
-          <div className="rounded-md border border-rule bg-paper p-3">
+          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
             <label htmlFor="review-quantity" className="mb-1 block text-xs font-semibold text-ink">
               Jumlah pesanan (box)
             </label>
@@ -525,7 +527,7 @@ export function StepReviewMargin({
           </div>
 
           {/* Harga Jual Per Box (ubah -> hitung ulang 0ms & kunci gerbang) */}
-          <div className="rounded-md border border-rule bg-paper p-3">
+          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
             <label htmlFor="review-sell-price" className="mb-1 block text-xs font-semibold text-ink">
               Harga jual disepakati (Rp / box)
             </label>
@@ -546,7 +548,7 @@ export function StepReviewMargin({
           </div>
 
           {/* Tanggal Kirim */}
-          <div className="rounded-md border border-rule bg-paper p-3">
+          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
             <label htmlFor="review-delivery-date" className="mb-1 block text-xs font-semibold text-ink">
               Tanggal kirim
             </label>
@@ -594,7 +596,7 @@ export function StepReviewMargin({
           </div>
 
           {/* Jam Kirim */}
-          <div className="rounded-md border border-rule bg-paper p-3">
+          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
             <label htmlFor="review-delivery-time" className="mb-1 block text-xs font-semibold text-ink">
               Jam kirim
             </label>
@@ -642,7 +644,7 @@ export function StepReviewMargin({
           </div>
 
           {/* Pilihan Kemasan */}
-          <div className="sm:col-span-2 rounded-md border border-rule bg-paper p-3 space-y-2">
+          <div className="sm:col-span-2 rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2">
             <span className="block text-xs font-semibold text-ink">
               Kemasan pesanan
             </span>
@@ -655,10 +657,10 @@ export function StepReviewMargin({
                     type="button"
                     onClick={() => onPackagingChange(pkgType)}
                     className={[
-                      "min-h-[44px] rounded-md border px-3 text-sm font-medium text-left transition-colors",
+                      "min-h-[44px] rounded-xl border px-3 text-sm font-medium text-left transition-all active:scale-[0.97]",
                       active
-                        ? "border-accent bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)] font-semibold"
-                        : "border-rule-2 bg-paper-2 text-ink-2 hover:bg-paper-3",
+                        ? "border-accent bg-[var(--color-accent-soft)] text-accent font-semibold"
+                        : "border-rule bg-paper-2/60 text-ink-2 hover:bg-paper-2 hover:text-ink",
                     ].join(" ")}
                   >
                     {PACKAGING_OPTIONS[pkgType].label} ({pkgType === "BIASA" ? "Rp500/pcs" : "Rp1.500/pcs · Estimasi"})
@@ -677,7 +679,7 @@ export function StepReviewMargin({
 
         {/* Catatan Khusus & Tambahan */}
         {(extraction.specialNotes.length > 0 || extraction.addons.length > 0) && (
-          <div className="rounded-md border border-rule bg-paper-2 p-3 text-xs space-y-1.5">
+          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm text-xs space-y-2">
             {extraction.addons.length > 0 && (
               <p className="text-ink">
                 <span className="font-semibold">Tambahan terdeteksi:</span>{" "}
@@ -695,7 +697,7 @@ export function StepReviewMargin({
                     const noteKey = `note:${idx}`;
                     const checked = confirmedKeys.includes(noteKey);
                     return (
-                      <li key={noteKey} className="space-y-1">
+                      <li key={noteKey} className="space-y-1.5">
                         <p>
                           <span>{note.text || "-"}</span>
                           {note.sourceQuote.trim() && (
@@ -706,15 +708,15 @@ export function StepReviewMargin({
                           )}
                         </p>
                         {note.needsReview && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2.5 py-1.5 text-[var(--color-warn-ink)]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-[var(--color-warn-ink)]">
                             <span className="inline-flex items-center gap-1.5 font-medium">
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
                               <span>
                                 Perlu Dicek:{" "}
                                 {note.reviewReason ?? "Pastikan maksud catatan dapur ini."}
                               </span>
                             </span>
-                            <label className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold cursor-pointer">
+                            <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={checked}
@@ -736,7 +738,7 @@ export function StepReviewMargin({
 
         {/* Item Nota Buram / OCR Foto Nota */}
         {extraction.ocrReceiptItems.length > 0 && (
-          <div className="rounded-md border border-rule bg-paper p-3 space-y-2">
+          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">
               Bacaan Foto Nota Supplier ({extraction.ocrReceiptItems.length} item)
             </p>
@@ -755,8 +757,8 @@ export function StepReviewMargin({
                         </span>
                       </p>
                       {needsCheck ? (
-                        <span className="inline-flex items-center gap-1 rounded border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2 py-0.5 text-xs font-medium text-[var(--color-warn-ink)]">
-                          <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2 py-0.5 text-xs font-medium text-[var(--color-warn-ink)]">
+                          <AlertTriangle className="h-3 w-3 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
                           Tulisan nota buram / ragu · Perlu Dicek
                         </span>
                       ) : (
@@ -796,9 +798,9 @@ export function StepReviewMargin({
 
         {/* Kartu Perbandingan Before vs After */}
         {before !== null && (
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-md border border-rule bg-paper-2 p-3.5 space-y-2">
+              <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wide text-muted">
                     Sebelum Revisi
@@ -816,10 +818,10 @@ export function StepReviewMargin({
 
               <div
                 className={[
-                  "rounded-md border p-3.5 space-y-2",
+                  "rounded-2xl border p-3.5 shadow-sm space-y-2",
                   after.marginStatus === "PERINGATAN"
-                    ? "border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)]/45"
-                    : "border-[var(--color-ok-ink)]/35 bg-[var(--color-ok-bg)]/45",
+                    ? "border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)]/60"
+                    : "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)]/60",
                 ].join(" ")}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -828,7 +830,10 @@ export function StepReviewMargin({
                   </span>
                   <MarginBadge status={after.marginStatus} marginPct={after.grossMarginPct} />
                 </div>
-                <p className="nr-tabular text-xl font-bold text-ink">
+                <p
+                  key={`after-hpp-${after.totalHppBahan}`}
+                  className="nr-tabular text-xl font-bold text-ink animate-num-flash inline-block px-1 -ml-1"
+                >
                   {formatRupiah(after.totalHppBahan)}
                 </p>
                 <p className="nr-tabular text-xs text-ink-2">
@@ -844,7 +849,7 @@ export function StepReviewMargin({
 
             {after.marginStatus === "PERINGATAN" &&
               after.recommendedSellPricePerBox > after.sellPricePerBox && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm shadow-sm">
                   <div className="text-[var(--color-danger-ink)]">
                     <p className="font-semibold">
                       Margin kotor ({formatPercent(after.grossMarginPct)}) di bawah target{" "}
@@ -860,7 +865,7 @@ export function StepReviewMargin({
                   <button
                     type="button"
                     onClick={() => onSellPriceChange(after.recommendedSellPricePerBox)}
-                    className="min-h-[44px] rounded-md border border-[var(--color-danger-rule)] bg-paper px-3 text-xs font-semibold text-[var(--color-danger-ink)] whitespace-nowrap hover:bg-paper-2"
+                    className="min-h-[44px] rounded-xl border border-[var(--color-danger-rule)] bg-card px-3.5 text-xs font-semibold text-[var(--color-danger-ink)] whitespace-nowrap hover:bg-paper-2 active:scale-[0.97] transition-all"
                   >
                     Pakai {formatRupiah(after.recommendedSellPricePerBox)}/box
                   </button>
@@ -869,60 +874,82 @@ export function StepReviewMargin({
           </div>
         )}
 
-        {/* Garis Target Margin (Default 50%, Dapat Diatur) & Toggle Overhead/Ongkir */}
-        <div className="grid grid-cols-1 gap-4 rounded-md border border-rule bg-paper-2 p-3.5 md:grid-cols-2">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="target-margin-input" className="text-xs font-semibold text-ink">
-                Garis Target Margin Kotor (%)
-              </label>
-              <span className="nr-tabular text-xs font-semibold text-ink-2">
-                Aktual: {formatPercent(after.grossMarginPct)} / Target {formatDecimal(targetMarginPct, 0)}%
-              </span>
+        {/* Garis Target Margin & Margin Aktual (terpisah jelas) + Toggle Overhead/Ongkir */}
+        <div className="grid grid-cols-1 gap-4 rounded-2xl border border-rule bg-card p-4 shadow-sm md:grid-cols-2">
+          <div className="space-y-3">
+            {/* 1. Target Margin (Slider sentuh nyaman >= 44px + angka) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="target-margin-input" className="text-xs font-semibold text-ink">
+                  Target Margin Kotor (%)
+                </label>
+                <span className="nr-tabular text-xs font-semibold text-accent">
+                  Target: {formatDecimal(targetMarginPct, 0)}%
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="flex min-h-[44px] flex-1 items-center">
+                  <input
+                    type="range"
+                    aria-label="Geser target margin kotor"
+                    min={10}
+                    max={85}
+                    step={1}
+                    value={targetMarginPct}
+                    onChange={(e) => onTargetMarginChange(Number(e.target.value))}
+                    className="nr-range"
+                  />
+                </div>
+                <input
+                  id="target-margin-input"
+                  type="number"
+                  min={5}
+                  max={95}
+                  step={1}
+                  value={targetMarginPct}
+                  onChange={(e) => {
+                    const parsed = Number.parseFloat(e.target.value);
+                    if (Number.isFinite(parsed)) {
+                      onTargetMarginChange(Math.min(95, Math.max(5, parsed)));
+                    }
+                  }}
+                  className="nr-input nr-tabular w-24 text-base font-semibold"
+                />
+              </div>
             </div>
-            <div className="flex items-center gap-3">
-              <input
-                type="range"
-                aria-label="Geser target margin kotor"
-                min={10}
-                max={85}
-                step={1}
-                value={targetMarginPct}
-                onChange={(e) => onTargetMarginChange(Number(e.target.value))}
-                className="flex-1 accent-[var(--color-accent)]"
-              />
-              <input
-                id="target-margin-input"
-                type="number"
-                min={5}
-                max={95}
-                step={1}
-                value={targetMarginPct}
-                onChange={(e) => {
-                  const parsed = Number.parseFloat(e.target.value);
-                  if (Number.isFinite(parsed)) {
-                    onTargetMarginChange(Math.min(95, Math.max(5, parsed)));
-                  }
-                }}
-                className="nr-input nr-tabular w-24 text-base font-semibold"
-              />
-            </div>
-            {/* Visual Garis Target Margin */}
-            <div className="relative h-3 w-full rounded-full bg-paper-3 overflow-visible">
-              <div
-                className={[
-                  "h-full rounded-full transition-[width] duration-150",
-                  after.marginStatus === "PERINGATAN"
-                    ? "bg-[var(--color-danger-ink)]"
-                    : "bg-accent",
-                ].join(" ")}
-                style={{ width: `${clampMarginBar}%` }}
-              />
-              <div
-                title={`Garis target ${targetMarginPct}%`}
-                className="absolute -top-1 bottom-[-4px] w-0.5 bg-ink"
-                style={{ left: `${clampTargetLine}%` }}
-              />
+
+            {/* 2. Margin Aktual Saat Ini (Indikator terpisah) */}
+            <div className="rounded-xl border border-rule bg-paper-2/60 p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-ink-2">Margin Aktual Saat Ini</span>
+                <span
+                  className={[
+                    "nr-tabular font-bold",
+                    after.marginStatus === "PERINGATAN"
+                      ? "text-[var(--color-danger-ink)]"
+                      : "text-[var(--color-ok-ink)]",
+                  ].join(" ")}
+                >
+                  {formatPercent(after.grossMarginPct)} ·{" "}
+                  {after.marginStatus === "AMAN" ? "Aman" : "Di bawah target"}
+                </span>
+              </div>
+              <div className="relative h-2.5 w-full rounded-full bg-paper-3 overflow-visible">
+                <div
+                  className={[
+                    "h-full rounded-full transition-[width] duration-150",
+                    after.marginStatus === "PERINGATAN"
+                      ? "bg-[var(--color-danger-ink)]"
+                      : "bg-[var(--color-ok)]",
+                  ].join(" ")}
+                  style={{ width: `${clampMarginBar}%` }}
+                />
+                <div
+                  title={`Batas target ${targetMarginPct}%`}
+                  className="absolute -top-1 bottom-[-4px] w-0.5 bg-ink"
+                  style={{ left: `${clampTargetLine}%` }}
+                />
+              </div>
             </div>
           </div>
 
@@ -990,22 +1017,22 @@ export function StepReviewMargin({
                 <div
                   key={item.ingredientId}
                   className={[
-                    "rounded-md border p-3 transition-colors",
+                    "rounded-2xl border p-3.5 shadow-sm transition-colors",
                     isYellow
-                      ? "border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]"
-                      : "border-rule bg-paper",
+                      ? "border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60"
+                      : "border-rule bg-card",
                   ].join(" ")}
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-sm text-ink">{item.name}</span>
-                        <span className="nr-tabular rounded bg-paper-2 px-1.5 py-0.5 text-xs font-medium text-ink">
+                        <span className="nr-tabular rounded-lg bg-paper-2 px-2 py-0.5 text-xs font-medium text-ink">
                           {item.displayQty}
                         </span>
                         <span
                           className={[
-                            "inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium",
+                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
                             layerMeta.className,
                           ].join(" ")}
                         >
@@ -1029,7 +1056,7 @@ export function StepReviewMargin({
                       <div className="w-36 sm:w-32">
                         <label
                           htmlFor={`price-${item.ingredientId}`}
-                          className="block text-[11px] text-ink-2 mb-0.5"
+                          className="block text-xs text-ink-2 mb-0.5"
                         >
                           Harga / {item.priceUnit}
                         </label>
@@ -1039,12 +1066,12 @@ export function StepReviewMargin({
                           step={100}
                           value={item.unitPrice}
                           onCommit={(nextPrice) => onIngredientPriceChange(item, nextPrice)}
-                          className="nr-input nr-tabular min-h-[40px] py-1.5 text-base font-medium"
+                          className="nr-input nr-tabular min-h-[44px] py-1.5 text-base font-medium"
                         />
                       </div>
 
                       <div className="text-right min-w-[96px]">
-                        <span className="block text-[11px] text-ink-2">Subtotal</span>
+                        <span className="block text-xs text-ink-2">Subtotal</span>
                         <span className="nr-tabular text-sm font-bold text-ink">
                           {formatRupiah(item.subtotal)}
                         </span>
@@ -1053,8 +1080,8 @@ export function StepReviewMargin({
                   </div>
 
                   {/* Baris aksi: Sudah Ada di Rumah + Konfirmasi Item Kuning */}
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-rule/60 pt-2 text-xs">
-                    <label className="inline-flex min-h-[36px] items-center gap-2 text-ink-2 cursor-pointer">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-2 text-xs">
+                    <label className="inline-flex min-h-[44px] items-center gap-2 text-ink-2 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={inStockIds.includes(item.ingredientId)}
@@ -1070,7 +1097,7 @@ export function StepReviewMargin({
                     </label>
 
                     {item.priceLayer === "ESTIMASI" && (
-                      <label className="inline-flex min-h-[36px] items-center gap-2 font-semibold text-[var(--color-warn-ink)] cursor-pointer">
+                      <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-[var(--color-warn-ink)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={isItemConfirmed}
@@ -1089,7 +1116,7 @@ export function StepReviewMargin({
           </div>
 
           {/* Ringkasan Total Bawah Tabel */}
-          <div className="grid grid-cols-1 gap-2 rounded-md border border-rule-2 bg-paper-2 p-3.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 rounded-2xl border border-rule bg-card p-4 shadow-sm sm:grid-cols-2">
             <div>
               <span className="text-xs text-ink-2">Total Modal Bahan (HPP)</span>
               <p className="nr-tabular text-lg font-bold text-ink">
@@ -1112,13 +1139,19 @@ export function StepReviewMargin({
       {/* ===================================================================== */}
       {/* GERBANG KONFIRMASI MANUSIA & TOMBOL TERBITKAN 3 DOKUMEN               */}
       {/* ===================================================================== */}
-      <section aria-label="Gerbang konfirmasi pemilik" className="space-y-3 border-t border-rule pt-4">
+      <section
+        id="gerbang-konfirmasi"
+        aria-label="Gerbang konfirmasi pemilik"
+        className="space-y-3 border-t border-rule pt-4"
+      >
         {(!dateValidation.ok || !timeValidation.ok) && (
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-md border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm text-[var(--color-danger-ink)]"
+            className="flex items-start gap-3 rounded-2xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm text-[var(--color-danger-ink)] shadow-sm"
           >
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card text-[var(--color-danger-ink)]">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+            </span>
             <div className="space-y-1">
               <p className="font-semibold">Jadwal kirim belum valid: dokumen belum dapat terbit</p>
               {!dateValidation.ok && <p className="text-xs text-ink">{dateValidation.message}</p>}
@@ -1130,9 +1163,11 @@ export function StepReviewMargin({
         {unresolvedReviewFlags.length > 0 ? (
           <div
             role="status"
-            className="flex items-start gap-3 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] p-3.5 text-sm text-[var(--color-warn-ink)]"
+            className="flex items-start gap-3 rounded-2xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)] shadow-sm"
           >
-            <Lock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-warn-bg)] text-[var(--color-warn)]">
+              <Lock className="h-4 w-4" aria-hidden="true" />
+            </span>
             <div className="space-y-1.5">
               <p className="font-semibold">
                 Tombol terbit masih terkunci ({unresolvedReviewFlags.length} item Perlu Dicek)
@@ -1150,8 +1185,10 @@ export function StepReviewMargin({
             </div>
           </div>
         ) : requiresPostEditCheck && !postEditConfirmed ? (
-          <div className="flex items-start gap-3 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] p-3.5 text-sm text-[var(--color-warn-ink)]">
-            <Lock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <div className="flex items-start gap-3 rounded-2xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)] shadow-sm">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-warn-bg)] text-[var(--color-warn)]">
+              <Lock className="h-4 w-4" aria-hidden="true" />
+            </span>
             <div className="space-y-2">
               <p className="font-semibold">
                 Angka baru saja diubah: konfirmasi ulang sebelum dokumen terbit
@@ -1168,8 +1205,10 @@ export function StepReviewMargin({
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-2.5 rounded-md border border-[var(--color-ok-ink)]/30 bg-[var(--color-ok-bg)] p-3 text-sm font-medium text-[var(--color-ok-ink)]">
-            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] p-3.5 text-sm font-medium text-[var(--color-ok-ink)] shadow-sm">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card text-[var(--color-ok-ink)]">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            </span>
             <span>
               Semua rincian &amp; item estimasi sudah dikonfirmasi pemilik. Siap
               menerbitkan 3 dokumen sekaligus.
@@ -1181,7 +1220,7 @@ export function StepReviewMargin({
           <button
             type="button"
             onClick={onBackToInput}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-rule-2 bg-paper px-4 text-sm font-medium text-ink whitespace-nowrap hover:bg-paper-2"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-rule bg-card px-4 text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Kembali ke input</span>
@@ -1191,7 +1230,7 @@ export function StepReviewMargin({
             type="button"
             disabled={!canPublish}
             onClick={onPublish}
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-accent px-5 py-2 text-center text-sm font-semibold text-accent-ink transition-colors sm:w-auto duration-150 hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-55 disabled:cursor-not-allowed"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2 text-center text-sm font-semibold text-accent-ink shadow-sm transition-all sm:w-auto duration-150 hover:bg-[var(--color-accent-hover)] active:scale-[0.97] disabled:opacity-55 disabled:cursor-not-allowed disabled:active:scale-100"
           >
             <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Saya Sudah Cek &amp; Setuju → Terbitkan 3 Dokumen</span>
