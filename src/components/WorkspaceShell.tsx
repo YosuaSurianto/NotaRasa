@@ -1,11 +1,13 @@
 // src/components/WorkspaceShell.tsx
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Check, RotateCcw } from "lucide-react";
 import {
   StepInput,
   type ExtractMeta,
+  type StepInputAttachmentSummary,
   type StepInputSubmitPayload,
 } from "@/components/StepInput";
 import { StepReviewMargin } from "@/components/StepReviewMargin";
@@ -51,11 +53,18 @@ import {
 
 type Step = 1 | 2 | 3;
 
-const STEPS: ReadonlyArray<{ id: Step; label: string }> = [
-  { id: 1, label: "1. Input" },
-  { id: 2, label: "2. Periksa" },
-  { id: 3, label: "3. Dokumen" },
+const STEPS: ReadonlyArray<{ id: Step; code: string; label: string }> = [
+  { id: 1, code: "01", label: "Input" },
+  { id: 2, code: "02", label: "Periksa" },
+  { id: 3, code: "03", label: "Dokumen" },
 ];
+
+const CORE_BENCHMARK_IDS = [
+  "ayam-karkas",
+  "beras",
+  "cabai-merah-besar",
+  "telur-ayam",
+] as const;
 
 function sourceBadgeLabel(meta: ExtractMeta | null, hasRestoredExtraction: boolean): string {
   if (!meta) return hasRestoredExtraction ? "Tersimpan lokal" : "Belum diproses";
@@ -215,6 +224,15 @@ function WorkspaceWorkbench({
   const [publishedChatSnapshot, setPublishedChatSnapshot] = useState<string | null>(
     initial.publishedOrder ? initial.rawChat.trim() : null,
   );
+  const [inputAttachments, setInputAttachments] = useState<StepInputAttachmentSummary>({
+    screenshotCount: 0,
+    hasReceipt: false,
+    hasVoiceNote: false,
+  });
+
+  const handleAttachmentsSummaryChange = useCallback((summary: StepInputAttachmentSummary) => {
+    setInputAttachments(summary);
+  }, []);
 
   const publishInFlightRef = useRef<boolean>(false);
 
@@ -653,6 +671,20 @@ function WorkspaceWorkbench({
 
   const activeCalc = beforeAfter?.after ?? null;
   const cancelledRevisionCount = extraction?.cancelledRevisions.length ?? 0;
+  const chatLineCount = useMemo(() => {
+    if (!rawChat.trim()) return 0;
+    return rawChat
+      .split(/\r?\n/)
+      .filter((line) => line.trim().length > 0).length;
+  }, [rawChat]);
+
+  const coreBenchmarks = useMemo(
+    () =>
+      CORE_BENCHMARK_IDS.map((id) => marketPriceMap.get(id)).filter(
+        (item): item is StoredMarketPrice => item !== undefined,
+      ),
+    [marketPriceMap],
+  );
 
   const stepHeader =
     effectiveStep === 1
@@ -688,20 +720,20 @@ function WorkspaceWorkbench({
   return (
     <div
       className={[
-        "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start",
+        "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_396px] lg:items-start",
         effectiveStep === 2 && extraction ? "pb-20 lg:pb-0" : "",
       ].join(" ")}
     >
-      {/* Kolom Kiri: Alur Kerja Utama */}
-      <section aria-label="Alur pencatatan pesanan" className="min-w-0 space-y-4">
-        <div className="no-print flex items-start justify-between gap-3 border-b border-rule pb-3">
+      {/* Kolom Kiri: Meja Kerja Utama */}
+      <section aria-label="Alur pencatatan pesanan" className="min-w-0 space-y-5">
+        <div className="no-print flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-ink">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
               {stepHeader.title}
             </h1>
             <p
               className={[
-                "mt-0.5 text-sm text-ink-2 max-w-[60ch]",
+                "mt-0.5 text-sm text-ink-2 max-w-[64ch]",
                 effectiveStep !== 1 ? "hidden sm:block" : "",
               ].join(" ")}
             >
@@ -712,25 +744,27 @@ function WorkspaceWorkbench({
             type="button"
             onClick={resetDemo}
             aria-label="Reset demo"
-            title="Reset demo"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-rule bg-card text-ink-2 shadow-sm transition-all duration-150 hover:bg-paper-2 hover:text-ink active:scale-[0.97]"
+            title="Bersihkan draf dan mulai ulang"
+            className="inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-rule bg-card px-3 text-xs font-medium text-ink-2 whitespace-nowrap transition-colors duration-150 hover:bg-paper-2 hover:text-ink"
           >
-            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Reset</span>
           </button>
         </div>
 
-        {/* Stepper 3 Langkah: Langkah 1 selalu bisa diakses kembali */}
+        {/* Stepper 3 Tahap Bergaya Tab Garis Bawah (kontras jelas dengan tombol contoh cepat) */}
         <ol
           aria-label="Tahapan pengerjaan"
-          className="no-print grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2"
+          className="no-print grid grid-cols-3 border-b border-rule sm:flex sm:items-stretch sm:gap-7"
         >
           {STEPS.map((item) => {
             const active = effectiveStep === item.id;
+            const completed = effectiveStep > item.id;
             const locked =
               (item.id === 2 && extraction === null) ||
               (item.id === 3 && !canPublish && activePublishedOrder === null);
             return (
-              <li key={item.id}>
+              <li key={item.id} className="min-w-0">
                 <button
                   type="button"
                   disabled={locked}
@@ -743,14 +777,30 @@ function WorkspaceWorkbench({
                   }}
                   aria-current={active ? "step" : undefined}
                   className={[
-                    "flex min-h-[44px] w-full items-center justify-center rounded-xl border px-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-150 active:scale-[0.97]",
+                    "flex min-h-[44px] w-full sm:w-auto items-center justify-center sm:justify-start gap-2 border-b-2 -mb-px px-1.5 sm:px-0 text-xs sm:text-sm whitespace-nowrap transition-colors duration-150",
                     active
-                      ? "border-accent bg-accent text-accent-ink shadow-sm"
-                      : "border-rule bg-card text-ink-2 hover:bg-paper-2 hover:text-ink",
-                    locked ? "opacity-55 cursor-not-allowed active:scale-100" : "",
+                      ? "border-accent text-ink font-semibold"
+                      : "border-transparent text-ink-2 hover:text-ink",
+                    locked ? "opacity-45 cursor-not-allowed hover:text-ink-2" : "",
                   ].join(" ")}
                 >
-                  {item.label}
+                  <span
+                    className={[
+                      "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded font-mono text-[11px] font-bold",
+                      active
+                        ? "bg-accent text-accent-ink"
+                        : completed
+                          ? "bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]"
+                          : "bg-paper-2 text-muted",
+                    ].join(" ")}
+                  >
+                    {completed ? (
+                      <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+                    ) : (
+                      item.code
+                    )}
+                  </span>
+                  <span>{item.label}</span>
                 </button>
               </li>
             );
@@ -770,6 +820,7 @@ function WorkspaceWorkbench({
             onActivePresetIdChange={setActivePresetId}
             onExtractionComplete={handleExtractionComplete}
             onResetDemo={resetDemo}
+            onAttachmentsSummaryChange={handleAttachmentsSummaryChange}
           />
         </div>
 
@@ -830,95 +881,247 @@ function WorkspaceWorkbench({
         )}
       </section>
 
-      {/* Kolom Kanan (Desktop Sticky) / Panel Bawah (HP): Ringkasan Angka Real-Time */}
-      {extraction === null ? (
-        <aside
-          aria-label="Info ringkasan modal bahan"
-          className="no-print min-w-0 rounded-2xl border border-rule bg-card px-4 py-3 text-sm text-ink-2 shadow-sm lg:sticky lg:top-5 lg:self-start"
-        >
-          Ringkasan modal bahan, margin kotor, dan uang belanja pasar akan muncul otomatis setelah
-          pesanan diproses.
-        </aside>
-      ) : (
-        <aside
-          aria-label="Ringkasan modal bahan"
-          className="no-print min-w-0 animate-step-enter rounded-2xl border border-rule bg-card p-4 sm:p-5 shadow-sm space-y-3 lg:sticky lg:top-5 lg:self-start"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base sm:text-lg font-bold text-ink">Ringkasan angka pesanan</h2>
-            <span className="font-mono text-xs font-semibold text-ink-2">
-              {activePublishedOrder?.orderId ?? draftOrderId ?? "Draf"}
-            </span>
+      {/* Kolom Kanan (Desktop Sticky Slip Buku Nota) */}
+      <aside
+        aria-label={extraction === null ? "Slip pratinjau nota" : "Ringkasan modal bahan"}
+        className="no-print min-w-0 lg:sticky lg:top-6 lg:self-start lg:border-l lg:border-rule lg:pl-6"
+      >
+        {extraction === null ? (
+          <div className="rounded-lg border border-rule bg-card overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-dashed border-rule-2 bg-paper-2/65 px-4 py-3">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+                Slip Pratinjau Kerja
+              </span>
+              <span className="font-mono text-xs font-bold text-ink">DRAF BARU</span>
+            </div>
+
+            {/* Status Masukan Aktif */}
+            <div className="px-4 py-3.5 space-y-2 border-b border-dashed border-rule-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                Masukan Siap Diproses
+              </p>
+              <dl className="space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-2">Obrolan WA</dt>
+                  <dd className="nr-tabular tabular-nums font-semibold text-ink">
+                    {chatLineCount > 0 ? `${chatLineCount} baris teks` : "Belum diisi"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-2">Screenshot WA</dt>
+                  <dd className="nr-tabular tabular-nums font-medium text-ink">
+                    {inputAttachments.screenshotCount > 0
+                      ? `${inputAttachments.screenshotCount} foto`
+                      : "Opsional"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-2">Foto Nota Pasar</dt>
+                  <dd className="nr-tabular tabular-nums font-medium text-ink">
+                    {inputAttachments.hasReceipt ? "Terlampir (Lapis 2)" : "Opsional"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-ink-2">Voice Note</dt>
+                  <dd className="nr-tabular tabular-nums font-medium text-ink">
+                    {inputAttachments.hasVoiceNote ? "Terlampir" : "Opsional"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Acuan Inti Pasar Beringharjo Live */}
+            <div className="px-4 py-3.5 space-y-2 border-b border-dashed border-rule-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  Acuan Beringharjo
+                </p>
+                <Link
+                  href="/harga-pasar"
+                  className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-0.5 text-[11px] font-semibold text-accent hover:underline"
+                >
+                  <span>Semua harga</span>
+                  <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              </div>
+              <dl className="space-y-1.5 text-xs">
+                {coreBenchmarks.map((item) => (
+                  <div key={item.ingredientId} className="flex items-baseline justify-between gap-3">
+                    <dt className="text-ink-2 truncate">{item.name}</dt>
+                    <dd className="nr-tabular tabular-nums font-semibold text-ink whitespace-nowrap">
+                      {formatRupiah(item.pricePerUnit)}/{item.unit}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            {/* 3 Dokumen Output Tersinkron */}
+            <div className="px-4 py-3.5 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                3 Dokumen Akan Terbit
+              </p>
+              <ul className="space-y-1.5 text-xs">
+                <li className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-ink">01 · Faktur DP Pelanggan</span>
+                  <span className="text-muted">Nol bocor HPP</span>
+                </li>
+                <li className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-ink">02 · SPK Dapur</span>
+                  <span className="text-muted">Tanpa harga</span>
+                </li>
+                <li className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-ink">03 · Daftar Belanja</span>
+                  <span className="text-muted">Per 5 lapak</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="border-t border-rule bg-paper-2/40 px-4 py-2.5 text-[11px] text-ink-2 leading-relaxed">
+              Setelah diproses, slip ini otomatis menampilkan Modal Bahan, Margin Kotor, dan Uang
+              Belanja Pasar secara langsung.
+            </div>
           </div>
-          <dl className="divide-y divide-rule border-y border-rule text-sm">
-            <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-ink-2">Modal Bahan</dt>
-              <dd
-                key={`hpp-${activeCalc?.totalHppBahan ?? 0}`}
-                className="nr-tabular tabular-nums font-semibold text-ink animate-num-flash px-1 -mr-1 text-right"
-              >
-                {activeCalc
-                  ? `${formatRupiah(activeCalc.totalHppBahan)} (${formatRupiah(activeCalc.hppPerBox)}/box)`
-                  : "-"}
-              </dd>
+        ) : (
+          <div className="animate-step-enter rounded-lg border border-rule bg-card overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-dashed border-rule-2 bg-paper-2/65 px-4 py-3">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-2">
+                Slip Ringkasan Pesanan
+              </span>
+              <span className="font-mono text-xs font-bold text-ink">
+                {activePublishedOrder?.orderId ?? draftOrderId ?? "DRAF"}
+              </span>
             </div>
-            <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-ink-2">Margin Kotor</dt>
-              <dd
-                key={`margin-${activeCalc?.grossMarginPct ?? 0}`}
-                className={[
-                  "nr-tabular tabular-nums font-semibold animate-num-flash px-1 -mr-1",
-                  activeCalc?.marginStatus === "PERINGATAN"
-                    ? "text-[var(--color-danger-ink)]"
-                    : "text-[var(--color-ok-ink)]",
-                ].join(" ")}
-              >
-                {activeCalc
-                  ? `${formatPercent(activeCalc.grossMarginPct)} (${activeCalc.marginStatus === "AMAN" ? "Aman" : "Di bawah target"})`
-                  : "-"}
-              </dd>
+
+            {/* Angka Inti (Modal Bahan & Margin) */}
+            <div className="grid grid-cols-2 divide-x divide-rule border-b border-dashed border-rule-2 bg-paper/45">
+              <div className="px-4 py-3.5">
+                <span className="block text-[11px] font-medium uppercase tracking-wide text-ink-2">
+                  Modal Bahan
+                </span>
+                <p
+                  key={`hpp-${activeCalc?.totalHppBahan ?? 0}`}
+                  className="nr-tabular tabular-nums mt-0.5 text-lg font-bold text-ink animate-num-flash"
+                >
+                  {activeCalc ? formatRupiah(activeCalc.totalHppBahan) : "-"}
+                </p>
+                <span className="nr-tabular tabular-nums text-xs text-ink-2">
+                  {activeCalc ? `${formatRupiah(activeCalc.hppPerBox)}/box` : ""}
+                </span>
+              </div>
+
+              <div className="px-4 py-3.5">
+                <span className="block text-[11px] font-medium uppercase tracking-wide text-ink-2">
+                  Margin Kotor
+                </span>
+                <p
+                  key={`margin-${activeCalc?.grossMarginPct ?? 0}`}
+                  className={[
+                    "nr-tabular tabular-nums mt-0.5 text-lg font-bold animate-num-flash",
+                    activeCalc?.marginStatus === "PERINGATAN"
+                      ? "text-[var(--color-danger-ink)]"
+                      : "text-[var(--color-ok-ink)]",
+                  ].join(" ")}
+                >
+                  {activeCalc ? formatPercent(activeCalc.grossMarginPct) : "-"}
+                </p>
+                <span
+                  className={[
+                    "text-xs font-medium",
+                    activeCalc?.marginStatus === "PERINGATAN"
+                      ? "text-[var(--color-danger-ink)]"
+                      : "text-[var(--color-ok-ink)]",
+                  ].join(" ")}
+                >
+                  {activeCalc
+                    ? activeCalc.marginStatus === "AMAN"
+                      ? "Aman sesuai target"
+                      : "Di bawah target"
+                    : ""}
+                </span>
+              </div>
             </div>
-            <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-ink-2">Uang Belanja Pasar</dt>
-              <dd
-                key={`cash-${activeCalc?.totalMarketCashNeeded ?? 0}`}
-                className="nr-tabular tabular-nums font-semibold text-ink animate-num-flash px-1 -mr-1"
-              >
-                {activeCalc ? formatRupiah(activeCalc.totalMarketCashNeeded) : "-"}
-              </dd>
+
+            <dl className="divide-y divide-dashed divide-rule px-4 text-sm">
+              <div className="flex items-center justify-between gap-4 py-2.5">
+                <dt className="text-ink-2">Uang Belanja Pasar</dt>
+                <dd
+                  key={`cash-${activeCalc?.totalMarketCashNeeded ?? 0}`}
+                  className="nr-tabular tabular-nums font-bold text-accent animate-num-flash px-1 -mr-1"
+                >
+                  {activeCalc ? formatRupiah(activeCalc.totalMarketCashNeeded) : "-"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-2.5">
+                <dt className="text-ink-2">Perlu Dicek</dt>
+                <dd
+                  className={[
+                    "nr-tabular tabular-nums font-semibold",
+                    unresolvedReviewFlags.length > 0
+                      ? "text-[var(--color-warn-ink)]"
+                      : "text-[var(--color-ok-ink)]",
+                  ].join(" ")}
+                >
+                  {unresolvedReviewFlags.length > 0
+                    ? `${unresolvedReviewFlags.length} item tersisa`
+                    : "Semua beres"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-2.5">
+                <dt className="text-ink-2">Revisi Batal</dt>
+                <dd className="nr-tabular tabular-nums font-medium text-ink">
+                  {`${cancelledRevisionCount} revisi`}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-2.5">
+                <dt className="text-ink-2">Sumber baca</dt>
+                <dd className="nr-tabular tabular-nums text-xs font-medium text-ink-2 text-right">
+                  {sourceBadgeLabel(extractMeta, extraction !== null)}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="border-t border-rule bg-paper-2/40 px-4 py-2.5 text-[11px] text-ink-2 leading-relaxed">
+              Perhitungan harga, konversi gram/ml, dan margin kotor dijalankan otomatis oleh kode
+              di browser tanpa memanggil AI.
             </div>
-            <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-ink-2">Perlu Dicek</dt>
-              <dd className="nr-tabular tabular-nums font-medium text-ink">
-                {`${unresolvedReviewFlags.length} item tersisa`}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-ink-2">Revisi Batal</dt>
-              <dd className="nr-tabular tabular-nums font-medium text-ink">
-                {`${cancelledRevisionCount} revisi`}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4 py-2.5">
-              <dt className="text-ink-2">Sumber baca</dt>
-              <dd className="nr-tabular tabular-nums text-xs font-medium text-ink-2">
-                {sourceBadgeLabel(extractMeta, extraction !== null)}
-              </dd>
-            </div>
-          </dl>
-          <p className="text-xs text-ink-2">
-            Perhitungan harga, konversi gram/ml, dan margin kotor dijalankan otomatis di browser
-            tanpa memanggil AI.
-          </p>
-        </aside>
-      )}
+
+            {effectiveStep === 2 && (
+              <div className="hidden lg:block border-t border-rule bg-card px-4 py-3">
+                {canPublish ? (
+                  <button
+                    type="button"
+                    onClick={handlePublish}
+                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)]"
+                  >
+                    <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Terbitkan 3 Dokumen</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={scrollToConfirmationGate}
+                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-4 text-xs font-semibold text-[var(--color-warn-ink)] whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-warn-bg)]/80"
+                  >
+                    <span>
+                      {unresolvedReviewFlags.length > 0
+                        ? `Lompat ke Gerbang Cek (${unresolvedReviewFlags.length} item)`
+                        : "Lompat ke Gerbang Konfirmasi"}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </aside>
 
       {/* Mobile Sticky Mini Summary Bar khusus Langkah 2 (menempel di atas MobileBottomNav) */}
       {effectiveStep === 2 && extraction && beforeAfter && (
         <div
           role="region"
           aria-label="Ringkasan cepat modal dan margin"
-          className="no-print fixed inset-x-0 bottom-[calc(54px+env(safe-area-inset-bottom))] md:bottom-0 z-[var(--z-sticky)] border-t border-rule bg-card/95 backdrop-blur-sm px-3 py-2 shadow-sm lg:hidden"
+          className="no-print fixed inset-x-0 bottom-[calc(54px+env(safe-area-inset-bottom))] md:bottom-0 z-[var(--z-sticky)] border-t border-rule bg-card/95 backdrop-blur-sm px-3 py-2 lg:hidden"
         >
           <div className="mx-auto flex max-w-md items-center justify-between gap-2.5">
             <div className="flex min-w-0 items-center gap-3">
@@ -954,7 +1157,7 @@ function WorkspaceWorkbench({
               <button
                 type="button"
                 onClick={handlePublish}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-accent-hover active:scale-[0.97]"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-accent-hover"
               >
                 Terbitkan
               </button>
@@ -962,7 +1165,7 @@ function WorkspaceWorkbench({
               <button
                 type="button"
                 onClick={scrollToConfirmationGate}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-3 text-xs font-semibold text-[var(--color-warn-ink)] whitespace-nowrap transition-all active:scale-[0.97]"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-3 text-xs font-semibold text-[var(--color-warn-ink)] whitespace-nowrap transition-colors duration-150"
               >
                 {gatePendingCount > 0
                   ? `${unresolvedReviewFlags.length > 0 ? `Cek ${unresolvedReviewFlags.length} item` : "Periksa & Cek"}`

@@ -135,16 +135,16 @@ export function StepDocuments({
   return (
     <div className="space-y-3.5 pt-1">
       {/* Aturan PRD: Dokumen terbit tidak dapat diedit setelah DP (Banner ringkas & collapsible di mobile) */}
-      <div className="no-print no-export rounded-2xl border border-rule bg-card px-3.5 py-2.5 shadow-sm text-sm">
+      <div className="no-print no-export rounded-lg border border-rule bg-card px-4 py-2.5 text-sm">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-2 text-ink-2">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
+            <Lock className="h-4 w-4 shrink-0 text-ink-2" aria-hidden="true" />
             <p className="font-semibold text-xs sm:text-sm text-ink truncate">
-              {order.orderId}{" "}
+              <span className="font-mono">{order.orderId}</span>{" "}
               <span className="sm:hidden">· Terkunci DP</span>
-              <span className="hidden sm:inline">terbit (terkunci setelah DP)</span>
+              <span className="hidden sm:inline font-normal text-ink-2">
+                · Dokumen terbit (terkunci setelah DP)
+              </span>
             </p>
           </div>
 
@@ -153,7 +153,7 @@ export function StepDocuments({
               type="button"
               onClick={() => setIsBannerExpanded((prev) => !prev)}
               aria-expanded={isBannerExpanded}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rule bg-paper-2 px-2.5 text-xs font-medium text-ink sm:hidden active:scale-[0.97]"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-rule bg-paper-2 px-2.5 text-xs font-medium text-ink sm:hidden"
             >
               <span>Opsi</span>
               {isBannerExpanded ? (
@@ -167,7 +167,7 @@ export function StepDocuments({
               <button
                 type="button"
                 onClick={onBackToReview}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-medium text-ink whitespace-nowrap hover:bg-paper-2 active:scale-[0.97] transition-all"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-rule bg-card px-3 text-xs font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
               >
                 <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Koreksi</span>
@@ -175,7 +175,7 @@ export function StepDocuments({
               <button
                 type="button"
                 onClick={onStartNewOrder}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-2 active:scale-[0.97] transition-all"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-rule bg-paper px-3 text-xs font-semibold text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
               >
                 <FilePlus2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Pesanan Baru</span>
@@ -194,7 +194,7 @@ export function StepDocuments({
               <button
                 type="button"
                 onClick={onBackToReview}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-medium text-ink whitespace-nowrap hover:bg-paper-2 active:scale-[0.97]"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-rule bg-card px-3 text-xs font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
               >
                 <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Koreksi sebelum DP</span>
@@ -202,7 +202,7 @@ export function StepDocuments({
               <button
                 type="button"
                 onClick={onStartNewOrder}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-2 active:scale-[0.97]"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-rule bg-paper px-3 text-xs font-semibold text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
               >
                 <FilePlus2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Pesanan Baru</span>
@@ -212,11 +212,11 @@ export function StepDocuments({
         )}
       </div>
 
-      {/* Navigasi 3 Tab Dokumen Sinkron */}
+      {/* Navigasi 3 Tab Dokumen Sinkron Terpadu */}
       <div
         role="tablist"
         aria-label="Pilih dokumen terbit"
-        className="no-print no-export grid grid-cols-3 gap-2"
+        className="no-print no-export grid grid-cols-3 divide-x divide-rule rounded-lg border border-rule bg-card overflow-hidden"
       >
         {DOC_TABS.map(({ id, label, subtitle, icon: Icon }) => {
           const isActive = activeTab === id;
@@ -228,10 +228,10 @@ export function StepDocuments({
               aria-selected={isActive}
               onClick={() => setActiveTab(id)}
               className={[
-                "flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-2 text-center shadow-sm transition-all active:scale-[0.97]",
+                "flex min-h-[50px] flex-col items-center justify-center gap-0.5 px-2 py-2 text-center transition-colors duration-150",
                 isActive
-                  ? "border-accent bg-accent text-accent-ink"
-                  : "border-rule bg-card text-ink hover:bg-paper-2",
+                  ? "bg-accent text-accent-ink"
+                  : "bg-card text-ink hover:bg-paper-2",
               ].join(" ")}
             >
               <span className="inline-flex flex-col sm:flex-row items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-semibold leading-tight">
@@ -240,8 +240,8 @@ export function StepDocuments({
               </span>
               <span
                 className={[
-                  "text-xs leading-tight hidden sm:inline",
-                  isActive ? "text-accent-ink/90" : "text-ink-2",
+                  "text-[11px] leading-tight hidden sm:inline",
+                  isActive ? "text-accent-ink/85" : "text-ink-2",
                 ].join(" ")}
               >
                 {subtitle}

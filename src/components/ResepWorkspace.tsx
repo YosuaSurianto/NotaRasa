@@ -13,7 +13,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  Sparkles,
+  ScanText,
   Trash2,
   X,
 } from "lucide-react";
@@ -510,32 +510,32 @@ function ResepWorkspaceInner({
   return (
     <div className="space-y-6">
       {/* Header Halaman Resep */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-ink">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule pb-4">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
             Resep &amp; Takaran Bahan
           </h1>
-          <p className="mt-1 text-base text-ink-2 max-w-[60ch]">
+          <p className="mt-0.5 text-sm text-ink-2 max-w-[64ch]">
             Kelola resep katering (4 resep master Jogja + resep kustom). Perubahan
             langsung dipakai untuk menghitung Modal Bahan pada menu Pesanan.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {isCustomized && (
             <button
               type="button"
               onClick={handleResetDefaultRecipes}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rule bg-card px-3.5 text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
+              className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-lg border border-rule bg-card px-3 text-xs font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
             >
-              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Pulihkan 4 Resep Awal</span>
             </button>
           )}
           <button
             type="button"
             onClick={openNewRecipeEditor}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97]"
+            className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)]"
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Tambah Resep Baru</span>
@@ -546,7 +546,7 @@ function ResepWorkspaceInner({
       {statusNotice && (
         <div
           role="status"
-          className="rounded-2xl border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] px-4 py-3 text-sm font-medium text-[var(--color-ok-ink)] shadow-sm"
+          className="rounded-lg border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] px-4 py-2.5 text-sm font-medium text-[var(--color-ok-ink)]"
         >
           {statusNotice}
         </div>
@@ -555,18 +555,16 @@ function ResepWorkspaceInner({
       {/* Panel AI Recipe Onboarding (/api/parse-recipe): teks santai atau foto catatan resep */}
       <section
         aria-label="Pindai resep baru pakai AI"
-        className="rounded-2xl border border-rule bg-card shadow-sm overflow-hidden"
+        className="rounded-lg border border-rule bg-card overflow-hidden"
       >
         <button
           type="button"
           aria-expanded={isAiPanelOpen}
           onClick={() => setIsAiPanelOpen((prev) => !prev)}
-          className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper-2/60 active:scale-[0.99]"
+          className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-paper/70"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-accent border border-accent/20">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <ScanText className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
             <div className="min-w-0">
               <span className="block text-sm font-bold text-ink">
                 Pindai Catatan / Foto Resep (AI)
@@ -587,7 +585,7 @@ function ResepWorkspaceInner({
         </button>
 
         {isAiPanelOpen && (
-          <div className="border-t border-rule bg-paper-2/35 p-4 space-y-3.5 animate-step-enter">
+          <div className="border-t border-rule bg-paper/55 p-4 space-y-3.5 animate-step-enter">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="ai-recipe-text" className="text-xs font-semibold text-ink">
@@ -600,7 +598,7 @@ function ResepWorkspaceInner({
                     setAiError(null);
                     setAiRecipeText(SAMPLE_AI_RECIPE_TEXT);
                   }}
-                  className="inline-flex min-h-[36px] items-center rounded-lg border border-rule bg-card px-2.5 text-xs font-medium text-accent hover:bg-paper-2 active:scale-[0.97] disabled:opacity-55"
+                  className="inline-flex min-h-[44px] sm:min-h-[34px] items-center rounded-md border border-rule bg-card px-2.5 text-xs font-medium text-accent transition-colors duration-150 hover:bg-paper-2 disabled:opacity-55"
                 >
                   Isi contoh cepat
                 </button>
@@ -621,11 +619,11 @@ function ResepWorkspaceInner({
               <span className="block text-xs font-semibold text-ink">
                 Atau unggah foto catatan buku resep (opsional, dikompres &lt;200 KB)
               </span>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <label
                   htmlFor="ai-recipe-photo-gallery"
                   className={[
-                    "inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-rule bg-card px-3.5 text-xs sm:text-sm font-medium text-ink shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]",
+                    "inline-flex min-h-[44px] sm:min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-md border border-rule bg-card px-3.5 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-paper-2",
                     isParsingRecipe || isCompressingPhoto ? "opacity-55 pointer-events-none" : "",
                   ].join(" ")}
                 >
@@ -645,7 +643,7 @@ function ResepWorkspaceInner({
                 <label
                   htmlFor="ai-recipe-photo-camera"
                   className={[
-                    "inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-rule bg-card px-3.5 text-xs sm:text-sm font-medium text-ink shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]",
+                    "inline-flex min-h-[44px] sm:min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-md border border-rule bg-card px-3.5 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-paper-2",
                     isParsingRecipe || isCompressingPhoto ? "opacity-55 pointer-events-none" : "",
                   ].join(" ")}
                 >
@@ -672,13 +670,13 @@ function ResepWorkspaceInner({
               )}
 
               {aiPhoto && (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-rule bg-card p-2.5">
+                <div className="flex items-center justify-between gap-3 rounded-md border border-rule bg-card p-2.5">
                   <div className="flex min-w-0 items-center gap-2.5">
                     {/* eslint-disable-next-line @next/next/no-img-element -- Pratinjau data URL lokal hasil kompresi */}
                     <img
                       src={aiPhoto.dataUrl}
                       alt={`Foto catatan resep: ${aiPhoto.name}`}
-                      className="h-11 w-11 shrink-0 rounded-lg border border-rule object-cover"
+                      className="h-11 w-11 shrink-0 rounded border border-rule object-cover"
                     />
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-ink">{aiPhoto.name}</p>
@@ -692,7 +690,7 @@ function ResepWorkspaceInner({
                     disabled={isParsingRecipe}
                     onClick={clearAiPhoto}
                     aria-label="Hapus foto catatan resep"
-                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-rule bg-paper-2 text-ink-2 hover:text-[var(--color-danger-ink)] active:scale-[0.97]"
+                    className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] shrink-0 items-center justify-center rounded-md border border-rule bg-paper text-ink-2 transition-colors duration-150 hover:text-[var(--color-danger-ink)]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -703,7 +701,7 @@ function ResepWorkspaceInner({
             {aiError && (
               <div
                 role="alert"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-2.5 text-xs text-[var(--color-warn-ink)]"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-2.5 text-xs text-[var(--color-warn-ink)]"
               >
                 <span className="flex items-start gap-2 min-w-0 flex-1">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
@@ -712,14 +710,14 @@ function ResepWorkspaceInner({
                 <button
                   type="button"
                   onClick={openNewRecipeEditor}
-                  className="inline-flex min-h-[36px] shrink-0 items-center rounded-lg border border-[var(--color-warn-rule)] bg-card px-2.5 font-semibold text-ink hover:bg-paper-2"
+                  className="inline-flex min-h-[44px] sm:min-h-[34px] shrink-0 items-center rounded-md border border-[var(--color-warn-rule)] bg-card px-2.5 font-semibold text-ink transition-colors duration-150 hover:bg-paper-2"
                 >
                   Isi manual saja
                 </button>
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3">
               <p className="text-xs text-ink-2">
                 Hasil pindai masuk sebagai <strong>draf</strong> dulu untuk dicek pemilik sebelum disimpan.
               </p>
@@ -727,7 +725,7 @@ function ResepWorkspaceInner({
                 type="button"
                 disabled={isParsingRecipe || isCompressingPhoto}
                 onClick={handleParseRecipeWithAi}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97] disabled:opacity-55"
+                className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)] disabled:opacity-55"
               >
                 {isParsingRecipe ? (
                   <>
@@ -736,7 +734,7 @@ function ResepWorkspaceInner({
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <ScanText className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>Pecah Jadi Tabel Resep</span>
                   </>
                 )}
@@ -751,7 +749,7 @@ function ResepWorkspaceInner({
         <section
           ref={editorSectionRef}
           aria-label={editingId ? "Edit resep" : "Tambah resep baru"}
-          className="animate-step-enter rounded-2xl border border-rule bg-card p-4 sm:p-5 shadow-sm space-y-4"
+          className="animate-step-enter rounded-lg border border-rule bg-card p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2 border-b border-rule pb-3">
             <h2 className="text-lg font-bold text-ink">
@@ -764,7 +762,7 @@ function ResepWorkspaceInner({
                 setAiDraftFeedback(null);
               }}
               aria-label="Tutup editor resep"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-rule bg-paper-2 text-ink-2 hover:bg-paper-3 active:scale-[0.97]"
+              className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] items-center justify-center rounded-md border border-rule bg-paper text-ink-2 transition-colors duration-150 hover:bg-paper-2"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -773,7 +771,7 @@ function ResepWorkspaceInner({
           {aiDraftFeedback && (
             <div
               role="status"
-              className="rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3 text-xs text-[var(--color-warn-ink)] space-y-2"
+              className="rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3 text-xs text-[var(--color-warn-ink)] space-y-2"
             >
               <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
@@ -1088,8 +1086,8 @@ function ResepWorkspaceInner({
         </section>
       )}
 
-      {/* Daftar Resep */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* Daftar Resep Bergaya Lembar Buku Resep */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {recipes.map((recipe) => {
           const calc = calculateOrder({
             recipe,
@@ -1101,41 +1099,50 @@ function ResepWorkspaceInner({
             prices: marketPriceMap,
           });
           const isExpanded = Boolean(expandedRecipeIds[recipe.id]);
-          const hasHiddenIngredients = recipe.ingredients.length > 4;
+          const hasHiddenIngredients = recipe.ingredients.length > 5;
           const visibleIngredients = isExpanded
             ? recipe.ingredients
-            : recipe.ingredients.slice(0, 4);
+            : recipe.ingredients.slice(0, 5);
 
           return (
             <article
               key={recipe.id}
-              className="rounded-2xl border border-rule bg-card p-4 shadow-sm flex flex-col h-full justify-between gap-3"
+              className="rounded-lg border border-rule bg-card overflow-hidden flex flex-col h-full justify-between"
             >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3 border-b border-rule pb-2.5">
+              <div>
+                {/* Header Resep */}
+                <div className="flex items-start justify-between gap-3 border-b border-rule bg-paper-2/50 px-4 py-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
                       <ChefHat className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Patokan {recipe.basePortions} box</span>
                     </div>
-                    <h2 className="font-display text-lg font-bold text-ink">{recipe.name}</h2>
+                    <h2 className="font-display text-base sm:text-lg font-bold text-ink mt-0.5">
+                      {recipe.name}
+                    </h2>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="block text-xs text-ink-2">Harga jual</span>
+                    <span className="block text-[11px] uppercase tracking-wide text-ink-2">
+                      Harga jual
+                    </span>
                     <span className="nr-tabular tabular-nums text-sm font-bold text-ink">
                       {formatRupiah(recipe.defaultSellPrice)}/box
                     </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-rule bg-paper-2/60 px-3 py-2 text-xs">
-                  <div>
+                {/* Strip Metrik HPP & Margin */}
+                <div className="grid grid-cols-2 divide-x divide-rule border-b border-rule bg-paper/45 text-xs">
+                  <div className="px-4 py-2.5">
                     <span className="text-ink-2 block">Modal Bahan ({recipe.basePortions} box)</span>
                     <strong className="nr-tabular tabular-nums text-sm text-ink">
-                      {formatRupiah(calc.totalHppBahan)} ({formatRupiah(calc.hppPerBox)}/box)
+                      {formatRupiah(calc.totalHppBahan)}{" "}
+                      <span className="text-xs font-normal text-ink-2">
+                        ({formatRupiah(calc.hppPerBox)}/box)
+                      </span>
                     </strong>
                   </div>
-                  <div className="text-right">
+                  <div className="px-4 py-2.5 text-right">
                     <span className="text-ink-2 block">Margin kotor</span>
                     <strong
                       className={[
@@ -1150,18 +1157,19 @@ function ResepWorkspaceInner({
                   </div>
                 </div>
 
-                <div>
-                  <ul className="divide-y divide-rule text-xs">
+                {/* Daftar Takaran Bahan */}
+                <div className="px-4 py-2">
+                  <ul className="divide-y divide-dashed divide-rule text-xs">
                     {visibleIngredients.map((ing, idx) => (
                       <li
                         key={`${recipe.id}-${ing.ingredientId}-${idx}`}
-                        className="flex items-center justify-between gap-2 py-1.5"
+                        className="flex items-center justify-between gap-3 py-1.5"
                       >
-                        <span className="text-ink">
+                        <span className="text-ink min-w-0">
                           {ing.name}{" "}
                           <span className="text-muted">({STALL_LABEL[ing.stall]})</span>
                           {ing.fixedPerOrder ? (
-                            <span className="ml-1 inline-block rounded-md bg-paper-2 px-1.5 py-0.5 text-xs font-medium text-ink-2">
+                            <span className="ml-1.5 inline-block rounded bg-paper-2 px-1.5 py-0.5 text-[11px] font-medium text-ink-2">
                               Tetap/order
                             </span>
                           ) : null}
@@ -1178,7 +1186,7 @@ function ResepWorkspaceInner({
                       type="button"
                       onClick={() => toggleRecipeExpanded(recipe.id)}
                       aria-expanded={isExpanded}
-                      className="mt-1.5 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-rule bg-paper-2/60 px-3 text-xs font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink active:scale-[0.97] transition-all"
+                      className="mt-2 mb-1 inline-flex min-h-[44px] sm:min-h-[36px] w-full items-center justify-center gap-1.5 rounded-md border border-rule bg-paper/65 px-3 text-xs font-semibold text-ink-2 transition-colors duration-150 hover:bg-paper-2 hover:text-ink"
                     >
                       {isExpanded ? (
                         <>
@@ -1196,11 +1204,11 @@ function ResepWorkspaceInner({
                 </div>
               </div>
 
-              <div className="mt-auto flex items-center justify-end gap-2 border-t border-rule pt-3">
+              <div className="mt-auto flex items-center justify-end gap-2 border-t border-rule bg-paper/45 px-4 py-2.5">
                 <button
                   type="button"
                   onClick={() => openEditRecipeEditor(recipe)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3.5 text-xs font-semibold text-ink hover:bg-paper-2 active:scale-[0.97] transition-all"
+                  className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-md border border-rule bg-card px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-paper-2"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Edit</span>
@@ -1209,7 +1217,7 @@ function ResepWorkspaceInner({
                   type="button"
                   onClick={() => handleDeleteRecipe(recipe)}
                   disabled={recipes.length <= 1}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3.5 text-xs font-medium text-ink-2 hover:bg-paper-2 hover:text-[var(--color-danger-ink)] active:scale-[0.97] transition-all disabled:opacity-45"
+                  className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-md border border-rule bg-card px-3 text-xs font-medium text-ink-2 transition-colors duration-150 hover:bg-paper-2 hover:text-[var(--color-danger-ink)] disabled:opacity-45"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Hapus</span>

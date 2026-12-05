@@ -234,16 +234,16 @@ function HargaPasarInner({
   const hasActiveSurge = chickenMult !== 1 || chiliMult !== 1;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header Halaman Harga Pasar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-ink">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule pb-4">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
             Acuan Harga Pasar Jogja
           </h1>
-          <p className="mt-1 text-base text-ink-2 max-w-[60ch]">
+          <p className="mt-0.5 text-sm text-ink-2 max-w-[68ch]">
             Snapshot harga bahan pokok Pasar Beringharjo, Prawirotaman, dan PIHPS BI
-            (2 Des 2026). Anda dapat mengubah harga langsung sesuai nota pasar hari ini.
+            (2 Des 2026). Ubah harga langsung di baris komoditas sesuai nota pasar hari ini.
           </p>
         </div>
 
@@ -251,29 +251,27 @@ function HargaPasarInner({
           <button
             type="button"
             onClick={handleResetPrices}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rule bg-card px-3.5 text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
+            className="inline-flex min-h-[44px] sm:min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border border-rule bg-card px-3 text-xs font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
           >
-            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Pulihkan Snapshot 2 Des 2026</span>
           </button>
         )}
       </div>
 
-      {/* Panel Opsional Simulasi Lonjakan Harga (latar lembut #FEF3C7/50 + bingkai tipis 1px + transisi halus) */}
+      {/* Panel Opsional Simulasi Lonjakan Harga */}
       <section
         aria-label="Simulasi lonjakan harga ayam dan cabai"
-        className="rounded-2xl border border-amber-200 bg-[#FEF3C7]/50 shadow-sm overflow-hidden"
+        className="rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/45 overflow-hidden"
       >
         <button
           type="button"
           aria-expanded={isSimOpen}
           onClick={() => setIsSimOpen((prev) => !prev)}
-          className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#FEF3C7]/75 active:scale-[0.99]"
+          className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-[var(--color-warn-bg)]/70"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FEF3C7] text-[#D97706] border border-amber-200">
-              <Flame className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <Flame className="h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
             <div className="min-w-0">
               <span className="block text-sm font-bold text-ink">
                 Simulasi Lonjakan Harga Ayam &amp; Cabai (Opsional)
@@ -300,7 +298,7 @@ function HargaPasarInner({
           ].join(" ")}
         >
           <div className="overflow-hidden">
-            <div className="border-t border-amber-200 bg-card p-4 space-y-4">
+            <div className="border-t border-[var(--color-warn-rule)] bg-card p-4 space-y-4">
               {/* Pilih Resep & Porsi */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="min-w-0 sm:col-span-2">
@@ -354,8 +352,13 @@ function HargaPasarInner({
               </div>
 
               {simRecipe.id === "nasi-ayam-bakar-sambal-bawang" && (
-                <label className="inline-flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+                <label
+                  htmlFor="sim-premium-addon"
+                  className="inline-flex min-h-[38px] items-center gap-2 text-xs font-medium text-ink cursor-pointer"
+                >
                   <input
+                    id="sim-premium-addon"
+                    name="sim-premium-addon"
                     type="checkbox"
                     checked={simUsePremiumAndAddon}
                     onChange={(e) => setSimUsePremiumAndAddon(e.target.checked)}
@@ -367,7 +370,7 @@ function HargaPasarInner({
 
               {/* Kontrol Lonjakan Ayam & Cabai (+10% / +25%) */}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="rounded-xl border border-rule bg-paper-2/60 p-3 space-y-2">
+                <div className="rounded-md border border-rule bg-paper/60 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-ink">Daging Ayam Karkas</span>
                     <span className="nr-tabular tabular-nums text-ink-2 whitespace-nowrap">
@@ -383,9 +386,9 @@ function HargaPasarInner({
                           type="button"
                           onClick={() => setChickenMult(opt.mult)}
                           className={[
-                            "min-h-[44px] rounded-xl border px-2 text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]",
+                            "min-h-[44px] sm:min-h-[38px] rounded-md border px-2 text-xs font-semibold whitespace-nowrap transition-colors duration-150",
                             active
-                              ? "border-accent bg-accent text-accent-ink shadow-sm"
+                              ? "border-accent bg-accent text-accent-ink"
                               : "border-rule bg-card text-ink hover:bg-paper-2",
                           ].join(" ")}
                         >
@@ -396,7 +399,7 @@ function HargaPasarInner({
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-rule bg-paper-2/60 p-3 space-y-2">
+                <div className="rounded-md border border-rule bg-paper/60 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                     <span className="font-bold text-ink">Cabai Merah &amp; Rawit</span>
                     <span className="nr-tabular tabular-nums text-ink-2">
@@ -418,9 +421,9 @@ function HargaPasarInner({
                           type="button"
                           onClick={() => setChiliMult(opt.mult)}
                           className={[
-                            "min-h-[44px] rounded-xl border px-2 text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]",
+                            "min-h-[44px] sm:min-h-[38px] rounded-md border px-2 text-xs font-semibold whitespace-nowrap transition-colors duration-150",
                             active
-                              ? "border-accent bg-accent text-accent-ink shadow-sm"
+                              ? "border-accent bg-accent text-accent-ink"
                               : "border-rule bg-card text-ink hover:bg-paper-2",
                           ].join(" ")}
                         >
@@ -433,8 +436,8 @@ function HargaPasarInner({
               </div>
 
               {/* Hasil Simulasi Instan */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-rule bg-paper-2/60 p-3.5">
-                <div>
+              <div className="grid grid-cols-1 divide-y divide-rule rounded-md border border-rule bg-paper/60 sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
+                <div className="p-3.5">
                   <span className="text-xs text-ink-2 block">Modal Bahan Normal</span>
                   <p className="nr-tabular tabular-nums text-base font-bold text-ink">
                     {formatRupiah(simComparison.baseCalc.totalHppBahan)}
@@ -445,7 +448,7 @@ function HargaPasarInner({
                   </span>
                 </div>
 
-                <div>
+                <div className="p-3.5">
                   <span className="text-xs text-ink-2 block">Modal Bahan Setelah Lonjakan</span>
                   <p className="nr-tabular tabular-nums text-lg font-bold text-ink">
                     {formatRupiah(simComparison.simCalc.totalHppBahan)}
@@ -468,7 +471,7 @@ function HargaPasarInner({
                   </span>
                 </div>
 
-                <div>
+                <div className="p-3.5">
                   <span className="text-xs text-ink-2 block">Dampak Margin (Target 50%)</span>
                   <p
                     className={[
@@ -504,7 +507,7 @@ function HargaPasarInner({
                     setChickenMult(1);
                     setChiliMult(1);
                   }}
-                  className="min-h-[44px] rounded-xl border border-rule bg-card px-4 text-xs font-semibold text-ink hover:bg-paper-2 active:scale-[0.97] transition-all"
+                  className="min-h-[44px] sm:min-h-[38px] rounded-md border border-rule bg-card px-3.5 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-paper-2"
                 >
                   Reset Simulasi ke 0%
                 </button>
@@ -517,7 +520,7 @@ function HargaPasarInner({
       {notice && (
         <div
           role="status"
-          className="rounded-2xl border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] px-4 py-3 text-sm font-medium text-[var(--color-ok-ink)] shadow-sm"
+          className="rounded-lg border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] px-4 py-2.5 text-sm font-medium text-[var(--color-ok-ink)]"
         >
           {notice}
         </div>
@@ -531,6 +534,8 @@ function HargaPasarInner({
             aria-hidden="true"
           />
           <input
+            id="market-search"
+            name="market-search"
             type="search"
             aria-label="Cari bahan pasar"
             value={searchQuery}
@@ -541,7 +546,7 @@ function HargaPasarInner({
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {(
             [
               ["ALL", "Semua"],
@@ -557,9 +562,9 @@ function HargaPasarInner({
                 type="button"
                 onClick={() => setLayerFilter(key)}
                 className={[
-                  "min-h-[44px] shrink-0 rounded-xl border px-3.5 text-xs font-semibold whitespace-nowrap transition-all active:scale-[0.97]",
+                  "min-h-[44px] sm:min-h-[38px] shrink-0 rounded-md border px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-150",
                   active
-                    ? "border-accent bg-accent text-accent-ink shadow-sm"
+                    ? "border-accent bg-accent text-accent-ink"
                     : "border-rule bg-card text-ink-2 hover:bg-paper-2 hover:text-ink",
                 ].join(" ")}
               >
@@ -570,36 +575,57 @@ function HargaPasarInner({
         </div>
       </div>
 
-      {/* Daftar Harga Acuan Pasar (2 baris rapi per kartu) */}
-      <div className="space-y-2.5">
-        {filteredPrices.map((item) => {
-          const badge = LAYER_BADGE[item.priceLayer];
-          return (
-            <div
-              key={item.ingredientId}
-              className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2"
-            >
-              {/* Baris 1: Nama Bahan (kiri) + Badge Pill 1 baris (kanan) */}
-              <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-sm font-bold text-ink">{item.name}</span>
-                <span
-                  className={[
-                    "inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
-                    badge.className,
-                  ].join(" ")}
-                >
-                  {badge.label}
-                </span>
-              </div>
+      {/* Papan Ledger Harga Acuan Pasar (1 tabel padat tanpa card-itis) */}
+      <div className="rounded-lg border border-rule bg-card overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="hidden md:grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,1.1fr)_172px_188px] items-center gap-4 border-b border-rule bg-paper-2/65 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-2"
+        >
+          <span>Komoditas ({filteredPrices.length})</span>
+          <span>Sumber &amp; Tanggal Acuan</span>
+          <span>Lapisan Harga</span>
+          <span className="text-right">Harga Satuan</span>
+        </div>
 
-              {/* Baris 2: Sumber & tanggal (kiri) + Input harga ringkas (kanan) */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="min-w-0 flex-1 text-xs text-ink-2">
-                  <strong className="text-ink">{item.sourceLabel}</strong> · per{" "}
+        <div className="divide-y divide-rule">
+          {filteredPrices.map((item) => {
+            const badge = LAYER_BADGE[item.priceLayer];
+            return (
+              <div
+                key={item.ingredientId}
+                className="grid grid-cols-1 gap-2 px-4 py-3 transition-colors duration-150 hover:bg-paper/45 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1.1fr)_172px_188px] md:items-center md:gap-4"
+              >
+                <div className="flex items-center justify-between gap-2 md:block min-w-0">
+                  <span className="block truncate text-sm font-semibold text-ink">
+                    {item.name}
+                  </span>
+                  <span
+                    className={[
+                      "inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap md:hidden",
+                      badge.className,
+                    ].join(" ")}
+                  >
+                    {badge.label}
+                  </span>
+                </div>
+
+                <p className="min-w-0 text-xs text-ink-2 truncate" title={item.sourceLabel}>
+                  <strong className="font-medium text-ink">{item.sourceLabel}</strong> · per{" "}
                   <span className="font-mono">{item.unit}</span>
                 </p>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="hidden md:block">
+                  <span
+                    className={[
+                      "inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+                      badge.className,
+                    ].join(" ")}
+                  >
+                    {badge.label}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-end gap-1.5">
                   <label htmlFor={`market-${item.ingredientId}`} className="sr-only">
                     Harga {item.name} per {item.unit}
                   </label>
@@ -611,15 +637,15 @@ function HargaPasarInner({
                     step={100}
                     value={item.pricePerUnit}
                     onCommit={(nextPrice) => handleInlinePriceChange(item.ingredientId, nextPrice)}
-                    style={{ width: "7.5rem" }}
-                    className="nr-input nr-tabular tabular-nums text-base font-semibold"
+                    style={{ width: "6.75rem" }}
+                    className="nr-input nr-tabular tabular-nums min-h-[44px] sm:min-h-[38px] py-1 text-right text-base sm:text-sm font-semibold"
                   />
-                  <span className="text-xs text-ink-2 whitespace-nowrap">/ {item.unit}</span>
+                  <span className="text-xs text-ink-2 whitespace-nowrap w-10">/{item.unit}</span>
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </div>
   );

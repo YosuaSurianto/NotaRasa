@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4
- * genre: utilitarian · macrostructure: Workbench · theme: custom (Krem Kayu & Terracotta UMKM)
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5
+ * genre: utilitarian · macrostructure: Workbench · theme: custom (Buku Nota Katering Jogja)
  * 60% bg/card: #F5EFE6 / #FFFDF9 · 30% text/structure: #2B1E17 / #6E5F55 / #E4D7C5
  * 10% action/semantic: #9A3412 (CTA) · #2D5A27 (Aman/Lapis 1-2) · #D97706 (Estimasi/Lonjakan)
  */
@@ -127,16 +127,22 @@ h3,
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--color-rule);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   background-color: var(--color-card);
   color: var(--color-ink);
-  padding: 0.625rem 0.75rem;
-  font-size: 1rem;
-  line-height: 1.45;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
   outline: 2px solid transparent;
   outline-offset: 1px;
   transition: background-color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out);
+}
+
+@media (max-width: 639px) {
+  .nr-input {
+    font-size: 1rem;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {

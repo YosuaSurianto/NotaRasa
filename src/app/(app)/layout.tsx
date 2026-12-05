@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { DesktopNav, MobileBottomNav } from "@/components/AppNav";
+import { DesktopSidebar, MobileBottomNav } from "@/components/AppNav";
 
 export default function AppWorkspaceLayout({
   children,
@@ -8,38 +8,36 @@ export default function AppWorkspaceLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-dvh flex flex-col bg-paper text-ink pb-24 md:pb-10">
-      <header className="no-print border-b border-rule bg-card">
-        <div className="mx-auto flex w-full max-w-md md:max-w-5xl items-center justify-between gap-3 px-4 py-2">
-          <div className="min-w-0 flex items-center gap-3">
+    <div className="min-h-dvh w-full bg-paper text-ink md:flex">
+      {/* Rail Kiri Tetap di Desktop (logo menempel di pojok kiri atas) */}
+      <DesktopSidebar />
+
+      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
+        {/* Top Bar Ringkas khusus Mobile */}
+        <header className="no-print sticky top-0 z-[var(--z-sticky)] border-b border-rule bg-card/95 backdrop-blur-sm md:hidden">
+          <div className="flex w-full items-center justify-between gap-3 px-4 py-2">
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center gap-2 font-display text-xl font-bold tracking-tight text-ink whitespace-nowrap rounded-lg px-1 -ml-1 active:scale-[0.97] transition-transform"
+              className="inline-flex min-h-[44px] items-center gap-2 font-display text-lg font-bold tracking-tight text-ink whitespace-nowrap"
             >
               <Image
                 src="/logo-icon.png"
                 alt=""
-                width={28}
-                height={28}
-                preload
-                className="h-7 w-7 shrink-0 rounded-lg border border-rule/80 object-cover"
+                width={26}
+                height={26}
+                className="h-[26px] w-[26px] shrink-0 rounded-md border border-rule object-cover"
               />
               <span>NotaRasa</span>
             </Link>
-            <span className="hidden sm:inline-block h-4 w-px bg-rule" aria-hidden="true" />
-            <p className="text-xs sm:text-sm text-ink-2 truncate">
-              <span className="sm:hidden">Beringharjo, 2 Des 2026</span>
-              <span className="hidden sm:inline">Acuan Pasar Beringharjo, 2 Des 2026</span>
-            </p>
+            <p className="text-xs text-ink-2 truncate">Beringharjo, 2 Des 2026</p>
           </div>
+        </header>
 
-          <DesktopNav />
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-md md:max-w-5xl flex-1 px-4 pt-4 pb-8">
-        {children}
-      </main>
+        {/* Kanvas Meja Kerja Full-Width tanpa kotak sempit di tengah */}
+        <main className="w-full flex-1 px-4 py-4 md:px-7 md:py-6 lg:px-8">
+          {children}
+        </main>
+      </div>
 
       <MobileBottomNav />
     </div>

@@ -128,12 +128,12 @@ function FieldQuoteAndReview<T>({
       </p>
 
       {field.needsReview && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-[var(--color-warn-ink)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-[var(--color-warn-ink)]">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
             <span>Perlu Dicek: {field.reviewReason ?? "Pastikan data sudah sesuai."}</span>
           </span>
-          <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold cursor-pointer">
+          <label className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 font-semibold cursor-pointer">
             <input
               type="checkbox"
               checked={isChecked}
@@ -257,16 +257,14 @@ export function StepReviewMargin({
   }, [selectedRecipe]);
 
   return (
-    <div className="space-y-7 pt-2">
+    <div className="space-y-7 pt-1">
       {/* Banner Mode Manual jika API gagal/timeout */}
       {fallbackNotice && (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-2xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)] shadow-sm"
+          className="flex items-start gap-2.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)]"
         >
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-warn-bg)] text-[var(--color-warn)]">
-            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
           <div>
             <p className="font-semibold">Mode isi manual aktif</p>
             <p className="text-ink">{fallbackNotice}</p>
@@ -286,9 +284,9 @@ export function StepReviewMargin({
 
         {/* Visual Revision Diff (Merah Coret = Revisi Batal, Hijau = Aktif Dipakai) */}
         {(extraction.cancelledRevisions.length > 0 || before !== null) && (
-          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-bold text-ink">
+          <div className="rounded-lg border border-rule bg-card overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper-2/60 px-4 py-2.5">
+              <p className="text-xs font-bold uppercase tracking-wide text-ink">
                 Jejak Revisi Chat WA ({extraction.cancelledRevisions.length} Revisi Batal)
               </p>
               <span className="text-xs text-ink-2">
@@ -296,10 +294,10 @@ export function StepReviewMargin({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 divide-y divide-rule md:grid-cols-2 md:divide-y-0 md:divide-x">
               {/* Kolom Kiri: Revisi Batal (Merah Coret) */}
-              <div className="rounded-xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3 space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-danger-ink)]">
+              <div className="bg-[var(--color-danger-bg)]/55 p-3.5 space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-danger-ink)]">
                   Revisi Batal
                 </p>
                 {extraction.cancelledRevisions.length > 0 ? (
@@ -327,8 +325,8 @@ export function StepReviewMargin({
               </div>
 
               {/* Kolom Kanan: Rincian Aktif (Hijau Daun) */}
-              <div className="rounded-xl border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] p-3 space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ok-ink)]">
+              <div className="bg-[var(--color-ok-bg)]/55 p-3.5 space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-ok-ink)]">
                   Aktif Dipakai
                 </p>
                 <ul className="space-y-1 text-xs text-ink">
@@ -370,10 +368,10 @@ export function StepReviewMargin({
           </div>
         )}
 
-        {/* Form Field Ekstraksi + Kutipan WA + Badge Kuning Perlu Dicek */}
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          {/* Resep Acuan */}
-          <div className="sm:col-span-2 rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
+        {/* Lembar Rincian Pesanan Terpadu (menggantikan 8 kartu terpisah) */}
+        <div className="rounded-lg border border-rule bg-card divide-y divide-rule overflow-hidden">
+          {/* Baris 1: Resep Acuan */}
+          <div className="p-4">
             <label htmlFor="review-recipe-select" className="mb-1 block text-xs font-semibold text-ink">
               Resep acuan (sumber hitung Modal Bahan)
             </label>
@@ -391,7 +389,7 @@ export function StepReviewMargin({
               ))}
             </select>
             {isRecipeFlagged && (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-xs text-[var(--color-warn-ink)]">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-xs text-[var(--color-warn-ink)]">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
                   <span>
@@ -399,7 +397,7 @@ export function StepReviewMargin({
                     <strong>{selectedRecipe.name}</strong>.
                   </span>
                 </span>
-                <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold cursor-pointer">
+                <label className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 font-semibold cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isRecipeChecked}
@@ -412,229 +410,234 @@ export function StepReviewMargin({
             )}
           </div>
 
-          {/* Nama Menu di Dokumen (Full width agar nama menu panjang tidak pernah terpotong) */}
-          <div className="sm:col-span-2 rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
-            <label htmlFor="review-menu-name" className="mb-1 block text-xs font-semibold text-ink">
-              Nama menu di faktur &amp; SPK
-            </label>
-            <input
-              id="review-menu-name"
-              type="text"
-              value={extraction.menuName.value}
-              onChange={(e) =>
-                onUpdateExtraction((prev) => ({
-                  ...prev,
-                  menuName: { ...prev.menuName, value: e.target.value },
-                }))
-              }
-              placeholder="Nama menu pesanan"
-              className="nr-input text-base"
-            />
-            <FieldQuoteAndReview
-              fieldKey="menuName"
-              field={extraction.menuName}
-              confirmedKeys={confirmedKeys}
-              onToggleConfirmedKey={onToggleConfirmedKey}
-            />
-          </div>
-
-          {/* Nama Pelanggan */}
-          <div className="sm:col-span-2 rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
-            <label htmlFor="review-customer" className="mb-1 block text-xs font-semibold text-ink">
-              Nama pemesan
-            </label>
-            <input
-              id="review-customer"
-              type="text"
-              value={extraction.customerName.value}
-              onChange={(e) =>
-                onUpdateExtraction((prev) => ({
-                  ...prev,
-                  customerName: { ...prev.customerName, value: e.target.value },
-                }))
-              }
-              placeholder="Contoh: Bu Rina"
-              className="nr-input text-base"
-            />
-            <FieldQuoteAndReview
-              fieldKey="customerName"
-              field={extraction.customerName}
-              confirmedKeys={confirmedKeys}
-              onToggleConfirmedKey={onToggleConfirmedKey}
-            />
-          </div>
-
-          {/* Jumlah Box (ubah -> hitung ulang 0ms & kunci gerbang) */}
-          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
-            <label htmlFor="review-quantity" className="mb-1 block text-xs font-semibold text-ink">
-              Jumlah pesanan (box)
-            </label>
-            <NumericInput
-              id="review-quantity"
-              min={1}
-              step={1}
-              value={extraction.quantity.value}
-              onCommit={onQuantityChange}
-              className="nr-input nr-tabular tabular-nums text-base font-semibold"
-            />
-            <FieldQuoteAndReview
-              fieldKey="quantity"
-              field={extraction.quantity}
-              confirmedKeys={confirmedKeys}
-              onToggleConfirmedKey={onToggleConfirmedKey}
-            />
-          </div>
-
-          {/* Harga Jual Per Box (ubah -> hitung ulang 0ms & kunci gerbang) */}
-          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
-            <label htmlFor="review-sell-price" className="mb-1 block text-xs font-semibold text-ink">
-              Harga jual disepakati (Rp / box)
-            </label>
-            <NumericInput
-              id="review-sell-price"
-              min={0}
-              step={500}
-              value={sellPricePerBox}
-              onCommit={onSellPriceChange}
-              className="nr-input nr-tabular tabular-nums text-base font-semibold"
-            />
-            <FieldQuoteAndReview
-              fieldKey="agreedUnitPrice"
-              field={extraction.agreedUnitPrice}
-              confirmedKeys={confirmedKeys}
-              onToggleConfirmedKey={onToggleConfirmedKey}
-            />
-          </div>
-
-          {/* Tanggal Kirim */}
-          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
-            <label htmlFor="review-delivery-date" className="mb-1 block text-xs font-semibold text-ink">
-              Tanggal kirim
-            </label>
-            <input
-              id="review-delivery-date"
-              type="text"
-              aria-invalid={!dateValidation.ok}
-              value={extraction.deliveryDate.value}
-              onChange={(e) =>
-                onUpdateExtraction((prev) => ({
-                  ...prev,
-                  deliveryDate: { ...prev.deliveryDate, value: e.target.value },
-                }))
-              }
-              onBlur={() => {
-                if (dateValidation.ok && extraction.deliveryDate.value !== dateValidation.iso) {
+          {/* Baris 2: Nama Menu & Nama Pemesan */}
+          <div className="grid grid-cols-1 divide-y divide-rule sm:grid-cols-2 sm:divide-y-0 sm:divide-x">
+            <div className="p-4">
+              <label htmlFor="review-menu-name" className="mb-1 block text-xs font-semibold text-ink">
+                Nama menu di faktur &amp; SPK
+              </label>
+              <input
+                id="review-menu-name"
+                type="text"
+                value={extraction.menuName.value}
+                onChange={(e) =>
                   onUpdateExtraction((prev) => ({
                     ...prev,
-                    deliveryDate: { ...prev.deliveryDate, value: dateValidation.iso },
-                  }));
+                    menuName: { ...prev.menuName, value: e.target.value },
+                  }))
                 }
-              }}
-              placeholder="Contoh: 2026-12-06, besok, Sabtu, atau tgl 6"
-              className="nr-input text-base"
-            />
-            {dateValidation.ok ? (
-              <p className="mt-1 text-xs font-medium text-[var(--color-ok-ink)]">
-                Terbaca: {dateValidation.formatted} ({dateValidation.iso})
-              </p>
-            ) : (
-              <p
-                role="alert"
-                className="mt-1 flex items-start gap-1.5 text-xs font-medium text-[var(--color-danger-ink)]"
-              >
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{dateValidation.message}</span>
-              </p>
-            )}
-            <FieldQuoteAndReview
-              fieldKey="deliveryDate"
-              field={extraction.deliveryDate}
-              confirmedKeys={confirmedKeys}
-              onToggleConfirmedKey={onToggleConfirmedKey}
-            />
-          </div>
-
-          {/* Jam Kirim */}
-          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm">
-            <label htmlFor="review-delivery-time" className="mb-1 block text-xs font-semibold text-ink">
-              Jam kirim
-            </label>
-            <input
-              id="review-delivery-time"
-              type="text"
-              aria-invalid={!timeValidation.ok}
-              value={extraction.deliveryTime.value}
-              onChange={(e) =>
-                onUpdateExtraction((prev) => ({
-                  ...prev,
-                  deliveryTime: { ...prev.deliveryTime, value: e.target.value },
-                }))
-              }
-              onBlur={() => {
-                if (timeValidation.ok && extraction.deliveryTime.value !== timeValidation.formatted) {
-                  onUpdateExtraction((prev) => ({
-                    ...prev,
-                    deliveryTime: { ...prev.deliveryTime, value: timeValidation.formatted },
-                  }));
-                }
-              }}
-              placeholder="Contoh: 09.00 WIB atau jam 9 isuk"
-              className="nr-input text-base"
-            />
-            {timeValidation.ok ? (
-              <p className="mt-1 text-xs font-medium text-[var(--color-ok-ink)]">
-                Terbaca: {timeValidation.formatted}
-              </p>
-            ) : (
-              <p
-                role="alert"
-                className="mt-1 flex items-start gap-1.5 text-xs font-medium text-[var(--color-danger-ink)]"
-              >
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{timeValidation.message}</span>
-              </p>
-            )}
-            <FieldQuoteAndReview
-              fieldKey="deliveryTime"
-              field={extraction.deliveryTime}
-              confirmedKeys={confirmedKeys}
-              onToggleConfirmedKey={onToggleConfirmedKey}
-            />
-          </div>
-
-          {/* Pilihan Kemasan */}
-          <div className="sm:col-span-2 rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2">
-            <span className="block text-xs font-semibold text-ink">
-              Kemasan pesanan
-            </span>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {(["BIASA", "PREMIUM"] as const).map((pkgType) => {
-                const active = extraction.packagingType.value === pkgType;
-                return (
-                  <button
-                    key={pkgType}
-                    type="button"
-                    onClick={() => onPackagingChange(pkgType)}
-                    className={[
-                      "min-h-[44px] rounded-xl border px-3 text-sm font-medium text-left tabular-nums transition-all active:scale-[0.97]",
-                      active
-                        ? "border-accent bg-[var(--color-accent-soft)] text-accent font-semibold"
-                        : "border-rule bg-paper-2/60 text-ink-2 hover:bg-paper-2 hover:text-ink",
-                    ].join(" ")}
-                  >
-                    {PACKAGING_OPTIONS[pkgType].label} ({pkgType === "BIASA" ? "Rp500/pcs" : "Rp1.500/pcs · Estimasi"})
-                  </button>
-                );
-              })}
+                placeholder="Nama menu pesanan"
+                className="nr-input text-base"
+              />
+              <FieldQuoteAndReview
+                fieldKey="menuName"
+                field={extraction.menuName}
+                confirmedKeys={confirmedKeys}
+                onToggleConfirmedKey={onToggleConfirmedKey}
+              />
             </div>
-            <FieldQuoteAndReview
-              fieldKey="packagingType"
-              field={extraction.packagingType}
-              confirmedKeys={confirmedKeys}
-              onToggleConfirmedKey={onToggleConfirmedKey}
-            />
 
-            <div className="border-t border-rule pt-2.5">
+            <div className="p-4">
+              <label htmlFor="review-customer" className="mb-1 block text-xs font-semibold text-ink">
+                Nama pemesan
+              </label>
+              <input
+                id="review-customer"
+                type="text"
+                value={extraction.customerName.value}
+                onChange={(e) =>
+                  onUpdateExtraction((prev) => ({
+                    ...prev,
+                    customerName: { ...prev.customerName, value: e.target.value },
+                  }))
+                }
+                placeholder="Contoh: Bu Rina"
+                className="nr-input text-base"
+              />
+              <FieldQuoteAndReview
+                fieldKey="customerName"
+                field={extraction.customerName}
+                confirmedKeys={confirmedKeys}
+                onToggleConfirmedKey={onToggleConfirmedKey}
+              />
+            </div>
+          </div>
+
+          {/* Baris 3: Jumlah Box & Harga Jual */}
+          <div className="grid grid-cols-1 divide-y divide-rule sm:grid-cols-2 sm:divide-y-0 sm:divide-x">
+            <div className="p-4">
+              <label htmlFor="review-quantity" className="mb-1 block text-xs font-semibold text-ink">
+                Jumlah pesanan (box)
+              </label>
+              <NumericInput
+                id="review-quantity"
+                min={1}
+                step={1}
+                value={extraction.quantity.value}
+                onCommit={onQuantityChange}
+                className="nr-input nr-tabular tabular-nums text-base font-semibold"
+              />
+              <FieldQuoteAndReview
+                fieldKey="quantity"
+                field={extraction.quantity}
+                confirmedKeys={confirmedKeys}
+                onToggleConfirmedKey={onToggleConfirmedKey}
+              />
+            </div>
+
+            <div className="p-4">
+              <label htmlFor="review-sell-price" className="mb-1 block text-xs font-semibold text-ink">
+                Harga jual disepakati (Rp / box)
+              </label>
+              <NumericInput
+                id="review-sell-price"
+                min={0}
+                step={500}
+                value={sellPricePerBox}
+                onCommit={onSellPriceChange}
+                className="nr-input nr-tabular tabular-nums text-base font-semibold"
+              />
+              <FieldQuoteAndReview
+                fieldKey="agreedUnitPrice"
+                field={extraction.agreedUnitPrice}
+                confirmedKeys={confirmedKeys}
+                onToggleConfirmedKey={onToggleConfirmedKey}
+              />
+            </div>
+          </div>
+
+          {/* Baris 4: Tanggal Kirim & Jam Kirim */}
+          <div className="grid grid-cols-1 divide-y divide-rule sm:grid-cols-2 sm:divide-y-0 sm:divide-x">
+            <div className="p-4">
+              <label htmlFor="review-delivery-date" className="mb-1 block text-xs font-semibold text-ink">
+                Tanggal kirim
+              </label>
+              <input
+                id="review-delivery-date"
+                type="text"
+                aria-invalid={!dateValidation.ok}
+                value={extraction.deliveryDate.value}
+                onChange={(e) =>
+                  onUpdateExtraction((prev) => ({
+                    ...prev,
+                    deliveryDate: { ...prev.deliveryDate, value: e.target.value },
+                  }))
+                }
+                onBlur={() => {
+                  if (dateValidation.ok && extraction.deliveryDate.value !== dateValidation.iso) {
+                    onUpdateExtraction((prev) => ({
+                      ...prev,
+                      deliveryDate: { ...prev.deliveryDate, value: dateValidation.iso },
+                    }));
+                  }
+                }}
+                placeholder="Contoh: 2026-12-06, besok, Sabtu, atau tgl 6"
+                className="nr-input text-base"
+              />
+              {dateValidation.ok ? (
+                <p className="mt-1 text-xs font-medium text-[var(--color-ok-ink)]">
+                  Terbaca: {dateValidation.formatted} ({dateValidation.iso})
+                </p>
+              ) : (
+                <p
+                  role="alert"
+                  className="mt-1 flex items-start gap-1.5 text-xs font-medium text-[var(--color-danger-ink)]"
+                >
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{dateValidation.message}</span>
+                </p>
+              )}
+              <FieldQuoteAndReview
+                fieldKey="deliveryDate"
+                field={extraction.deliveryDate}
+                confirmedKeys={confirmedKeys}
+                onToggleConfirmedKey={onToggleConfirmedKey}
+              />
+            </div>
+
+            <div className="p-4">
+              <label htmlFor="review-delivery-time" className="mb-1 block text-xs font-semibold text-ink">
+                Jam kirim
+              </label>
+              <input
+                id="review-delivery-time"
+                type="text"
+                aria-invalid={!timeValidation.ok}
+                value={extraction.deliveryTime.value}
+                onChange={(e) =>
+                  onUpdateExtraction((prev) => ({
+                    ...prev,
+                    deliveryTime: { ...prev.deliveryTime, value: e.target.value },
+                  }))
+                }
+                onBlur={() => {
+                  if (timeValidation.ok && extraction.deliveryTime.value !== timeValidation.formatted) {
+                    onUpdateExtraction((prev) => ({
+                      ...prev,
+                      deliveryTime: { ...prev.deliveryTime, value: timeValidation.formatted },
+                    }));
+                  }
+                }}
+                placeholder="Contoh: 09.00 WIB atau jam 9 isuk"
+                className="nr-input text-base"
+              />
+              {timeValidation.ok ? (
+                <p className="mt-1 text-xs font-medium text-[var(--color-ok-ink)]">
+                  Terbaca: {timeValidation.formatted}
+                </p>
+              ) : (
+                <p
+                  role="alert"
+                  className="mt-1 flex items-start gap-1.5 text-xs font-medium text-[var(--color-danger-ink)]"
+                >
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{timeValidation.message}</span>
+                </p>
+              )}
+              <FieldQuoteAndReview
+                fieldKey="deliveryTime"
+                field={extraction.deliveryTime}
+                confirmedKeys={confirmedKeys}
+                onToggleConfirmedKey={onToggleConfirmedKey}
+              />
+            </div>
+          </div>
+
+          {/* Baris 5: Kemasan & Catatan Kemasan */}
+          <div className="p-4 space-y-3">
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-ink">
+                Kemasan pesanan
+              </span>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {(["BIASA", "PREMIUM"] as const).map((pkgType) => {
+                  const active = extraction.packagingType.value === pkgType;
+                  return (
+                    <button
+                      key={pkgType}
+                      type="button"
+                      onClick={() => onPackagingChange(pkgType)}
+                      className={[
+                        "min-h-[44px] sm:min-h-[42px] rounded-md border px-3 text-sm font-medium text-left tabular-nums transition-colors duration-150",
+                        active
+                          ? "border-accent bg-[var(--color-accent-soft)] text-accent font-semibold"
+                          : "border-rule bg-paper/60 text-ink-2 hover:bg-paper-2 hover:text-ink",
+                      ].join(" ")}
+                    >
+                      {PACKAGING_OPTIONS[pkgType].label} ({pkgType === "BIASA" ? "Rp500/pcs" : "Rp1.500/pcs · Estimasi"})
+                    </button>
+                  );
+                })}
+              </div>
+              <FieldQuoteAndReview
+                fieldKey="packagingType"
+                field={extraction.packagingType}
+                confirmedKeys={confirmedKeys}
+                onToggleConfirmedKey={onToggleConfirmedKey}
+              />
+            </div>
+
+            <div className="border-t border-dashed border-rule pt-3">
               <label htmlFor="review-packaging-note" className="mb-1 block text-xs font-semibold text-ink">
                 Catatan kemasan (opsional)
               </label>
@@ -667,7 +670,7 @@ export function StepReviewMargin({
 
         {/* Catatan Khusus & Tambahan */}
         {(extraction.specialNotes.length > 0 || extraction.addons.length > 0) && (
-          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm text-xs space-y-2">
+          <div className="rounded-lg border border-rule bg-card p-4 text-xs space-y-2.5">
             {extraction.addons.length > 0 && (
               <p className="text-ink">
                 <span className="font-semibold">Tambahan terdeteksi:</span>{" "}
@@ -696,7 +699,7 @@ export function StepReviewMargin({
                           )}
                         </p>
                         {note.needsReview && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-[var(--color-warn-ink)]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-[var(--color-warn-ink)]">
                             <span className="inline-flex items-center gap-1.5 font-medium">
                               <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
                               <span>
@@ -704,7 +707,7 @@ export function StepReviewMargin({
                                 {note.reviewReason ?? "Pastikan maksud catatan dapur ini."}
                               </span>
                             </span>
-                            <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold cursor-pointer">
+                            <label className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 font-semibold cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={checked}
@@ -726,16 +729,16 @@ export function StepReviewMargin({
 
         {/* Item Nota Buram / OCR Foto Nota */}
         {extraction.ocrReceiptItems.length > 0 && (
-          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2.5">
-            <div className="space-y-0.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+          <div className="rounded-lg border border-rule bg-card overflow-hidden">
+            <div className="border-b border-rule bg-paper-2/60 px-4 py-2.5 space-y-0.5">
+              <p className="text-xs font-bold uppercase tracking-wide text-ink">
                 Bacaan Foto Nota Supplier ({extraction.ocrReceiptItems.length} item)
               </p>
               <p className="text-xs text-ink-2">
                 Cocokkan bahan lalu centang untuk memakai harga nota ke Modal Bahan (Lapis 2).
               </p>
             </div>
-            <ul className="divide-y divide-rule text-sm">
+            <ul className="divide-y divide-dashed divide-rule px-4 text-sm">
               {extraction.ocrReceiptItems.map((ocr, idx) => {
                 const needsCheck = ocr.isBlurry || ocr.confidence === "LOW";
                 const ocrKey = `ocr:${idx}`;
@@ -854,13 +857,13 @@ export function StepReviewMargin({
           subtitle="Ubah angka apa saja: hitung ulang langsung 0 ms di browser tanpa AI."
         />
 
-        {/* Kartu Perbandingan Before vs After */}
+        {/* Perbandingan Before vs After dalam satu strip terpadu */}
         {before !== null && (
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2">
+            <div className="grid grid-cols-1 divide-y divide-rule rounded-lg border border-rule bg-card overflow-hidden sm:grid-cols-2 sm:divide-y-0 sm:divide-x">
+              <div className="p-4 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
                     Sebelum Revisi
                   </span>
                   <MarginBadge status={before.marginStatus} marginPct={before.grossMarginPct} />
@@ -877,14 +880,14 @@ export function StepReviewMargin({
 
               <div
                 className={[
-                  "rounded-2xl border p-3.5 shadow-sm space-y-2",
+                  "p-4 space-y-1.5",
                   after.marginStatus === "PERINGATAN"
-                    ? "border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)]/60"
-                    : "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)]/60",
+                    ? "bg-[var(--color-danger-bg)]/45"
+                    : "bg-[var(--color-ok-bg)]/45",
                 ].join(" ")}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-ink">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink">
                     Sesudah Revisi (Aktif)
                   </span>
                   <MarginBadge status={after.marginStatus} marginPct={after.grossMarginPct} />
@@ -908,7 +911,7 @@ export function StepReviewMargin({
 
             {after.marginStatus === "PERINGATAN" &&
               after.recommendedSellPricePerBox > after.sellPricePerBox && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm">
                   <div className="text-[var(--color-danger-ink)]">
                     <p className="font-semibold tabular-nums">
                       Margin kotor ({formatPercent(after.grossMarginPct)}) di bawah target{" "}
@@ -924,7 +927,7 @@ export function StepReviewMargin({
                   <button
                     type="button"
                     onClick={() => onSellPriceChange(after.recommendedSellPricePerBox)}
-                    className="min-h-[44px] rounded-xl border border-[var(--color-danger-rule)] bg-card px-3.5 text-xs font-semibold tabular-nums text-[var(--color-danger-ink)] whitespace-nowrap hover:bg-paper-2 active:scale-[0.97] transition-all"
+                    className="min-h-[44px] sm:min-h-[40px] rounded-md border border-[var(--color-danger-rule)] bg-card px-3.5 text-xs font-semibold tabular-nums text-[var(--color-danger-ink)] whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
                   >
                     Pakai {formatRupiah(after.recommendedSellPricePerBox)}/box
                   </button>
@@ -933,9 +936,9 @@ export function StepReviewMargin({
           </div>
         )}
 
-        {/* Garis Target Margin & Margin Aktual (terpisah jelas) + Toggle Overhead/Ongkir */}
-        <div className="grid grid-cols-1 gap-4 rounded-2xl border border-rule bg-card p-4 shadow-sm md:grid-cols-2">
-          <div className="space-y-3">
+        {/* Garis Target Margin & Margin Aktual + Toggle Overhead/Ongkir */}
+        <div className="grid grid-cols-1 divide-y divide-rule rounded-lg border border-rule bg-card md:grid-cols-2 md:divide-y-0 md:divide-x overflow-hidden">
+          <div className="p-4 space-y-3">
             {/* 1. Target Margin (Slider sentuh nyaman >= 44px + angka) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -977,8 +980,8 @@ export function StepReviewMargin({
               </div>
             </div>
 
-            {/* 2. Margin Aktual Saat Ini (Indikator terpisah) */}
-            <div className="rounded-xl border border-rule bg-paper-2/60 p-2.5 space-y-1.5">
+            {/* 2. Margin Aktual Saat Ini */}
+            <div className="rounded-md border border-rule bg-paper/65 p-2.5 space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-ink-2">Margin Aktual Saat Ini</span>
                 <span
@@ -993,7 +996,7 @@ export function StepReviewMargin({
                   {after.marginStatus === "AMAN" ? "Aman" : "Di bawah target"}
                 </span>
               </div>
-              <div className="relative h-2.5 w-full rounded-full bg-paper-3 overflow-visible">
+              <div className="relative h-2 w-full rounded-full bg-paper-3 overflow-visible">
                 <div
                   className={[
                     "h-full rounded-full transition-[width] duration-150",
@@ -1013,8 +1016,8 @@ export function StepReviewMargin({
           </div>
 
           {/* Toggle Overhead / Ongkir Opsional */}
-          <div className="space-y-2">
-            <label className="inline-flex min-h-[44px] items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
+          <div className="p-4 space-y-2">
+            <label className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
               <input
                 type="checkbox"
                 checked={overheadEnabled}
@@ -1044,7 +1047,7 @@ export function StepReviewMargin({
                 </p>
               </div>
             ) : (
-              <p className="text-xs text-ink-2">
+              <p className="text-xs text-ink-2 leading-relaxed">
                 Aktifkan bila ingin memasukkan ongkir, tenaga bantu, atau listrik ke{" "}
                 <span className="font-medium text-ink">Estimasi Laba Bersih</span>.
               </p>
@@ -1052,7 +1055,7 @@ export function StepReviewMargin({
           </div>
         </div>
 
-        {/* Tabel Modal Bahan 3 Lapis + Sumber & Tanggal (Audit U-11) */}
+        {/* Tabel Ledger Modal Bahan 3 Lapis + Sumber & Tanggal (Audit U-11) */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-ink">
@@ -1063,135 +1066,145 @@ export function StepReviewMargin({
             </span>
           </div>
 
-          <div className="space-y-2">
-            {after.shoppingItems.map((item) => {
-              const isYellow = item.needsConfirmation;
-              const isItemConfirmed = confirmedKeys.includes(`item:${item.ingredientId}`);
-              const hasOwnerEdit =
-                ownerPrices[item.ingredientId] !== undefined ||
-                ownerAddonCosts[item.ingredientId] !== undefined;
-              const layerMeta = LAYER_META[item.priceLayer];
+          <div className="rounded-lg border border-rule bg-card overflow-hidden">
+            {/* Header Kolom Ledger Desktop */}
+            <div
+              aria-hidden="true"
+              className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_136px_104px] items-center gap-4 border-b border-rule bg-paper-2/65 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink-2"
+            >
+              <span>Bahan &amp; Sumber Harga</span>
+              <span>Harga Satuan</span>
+              <span className="text-right">Subtotal</span>
+            </div>
 
-              return (
-                <div
-                  key={item.ingredientId}
-                  className={[
-                    "rounded-2xl border p-3.5 shadow-sm transition-colors",
-                    isYellow
-                      ? "border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60"
-                      : "border-rule bg-card",
-                  ].join(" ")}
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-sm text-ink">{item.name}</span>
-                        <span className="nr-tabular tabular-nums rounded-lg bg-paper-2 px-2 py-0.5 text-xs font-medium text-ink">
-                          {item.displayQty}
-                        </span>
-                        <span
-                          className={[
-                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
-                            layerMeta.className,
-                          ].join(" ")}
-                        >
-                          {layerMeta.badge}
-                        </span>
+            <div className="divide-y divide-dashed divide-rule">
+              {after.shoppingItems.map((item) => {
+                const isYellow = item.needsConfirmation;
+                const isItemConfirmed = confirmedKeys.includes(`item:${item.ingredientId}`);
+                const hasOwnerEdit =
+                  ownerPrices[item.ingredientId] !== undefined ||
+                  ownerAddonCosts[item.ingredientId] !== undefined;
+                const layerMeta = LAYER_META[item.priceLayer];
+
+                return (
+                  <div
+                    key={item.ingredientId}
+                    className={[
+                      "px-4 py-3 transition-colors duration-150",
+                      isYellow ? "bg-[var(--color-warn-bg)]/45" : "bg-card",
+                    ].join(" ")}
+                  >
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_136px_104px] sm:items-center sm:gap-4">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-sm text-ink">{item.name}</span>
+                          <span className="nr-tabular tabular-nums rounded bg-paper-2 px-2 py-0.5 font-mono text-xs font-semibold text-ink">
+                            {item.displayQty}
+                          </span>
+                          <span
+                            className={[
+                              "inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+                              layerMeta.className,
+                            ].join(" ")}
+                          >
+                            {layerMeta.badge}
+                          </span>
+                        </div>
+
+                        {/* U-11: Setiap baris menampilkan sumber harga & tanggal */}
+                        <p className="text-xs text-ink-2">
+                          Sumber:{" "}
+                          <strong className="font-medium text-ink">
+                            {hasOwnerEdit && !/\d{4}/.test(item.sourceLabel)
+                              ? `${item.sourceLabel} (${todayShortLabel})`
+                              : item.sourceLabel}
+                          </strong>
+                          {hasOwnerEdit ? " · Diedit langsung" : ""}
+                        </p>
                       </div>
 
-                      {/* U-11: Setiap baris menampilkan sumber harga & tanggal */}
-                      <p className="text-xs text-ink-2">
-                        Sumber:{" "}
-                        <strong className="text-ink">
-                          {hasOwnerEdit && !/\d{4}/.test(item.sourceLabel)
-                            ? `${item.sourceLabel} (${todayShortLabel})`
-                            : item.sourceLabel}
-                        </strong>
-                        {hasOwnerEdit ? " · Diedit langsung" : ""}
-                      </p>
+                      <div className="flex items-end justify-between gap-3 sm:contents">
+                        <div className="w-36 sm:w-full">
+                          <label
+                            htmlFor={`price-${item.ingredientId}`}
+                            className="block text-[11px] text-ink-2 mb-0.5"
+                          >
+                            Rp / {item.priceUnit}
+                          </label>
+                          <NumericInput
+                            id={`price-${item.ingredientId}`}
+                            min={0}
+                            step={100}
+                            value={item.unitPrice}
+                            onCommit={(nextPrice) => onIngredientPriceChange(item, nextPrice)}
+                            className="nr-input nr-tabular tabular-nums min-h-[44px] sm:min-h-[40px] py-1.5 text-base sm:text-sm font-medium"
+                          />
+                        </div>
+
+                        <div className="text-right">
+                          <span className="block text-[11px] text-ink-2 sm:hidden">Subtotal</span>
+                          <span className="nr-tabular tabular-nums text-sm font-bold text-ink">
+                            {formatRupiah(item.subtotal)}
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="flex items-end justify-between gap-3 sm:shrink-0 sm:justify-end">
-                      <div className="w-36 sm:w-32">
-                        <label
-                          htmlFor={`price-${item.ingredientId}`}
-                          className="block text-xs text-ink-2 mb-0.5"
-                        >
-                          Harga / {item.priceUnit}
-                        </label>
-                        <NumericInput
-                          id={`price-${item.ingredientId}`}
-                          min={0}
-                          step={100}
-                          value={item.unitPrice}
-                          onCommit={(nextPrice) => onIngredientPriceChange(item, nextPrice)}
-                          className="nr-input nr-tabular tabular-nums min-h-[44px] py-1.5 text-base font-medium"
-                        />
-                      </div>
-
-                      <div className="text-right min-w-[96px]">
-                        <span className="block text-xs text-ink-2">Subtotal</span>
-                        <span className="nr-tabular tabular-nums text-sm font-bold text-ink">
-                          {formatRupiah(item.subtotal)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Baris aksi: Sudah Ada di Rumah + Konfirmasi Item Kuning */}
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-2 text-xs">
-                    <label className="inline-flex min-h-[44px] items-center gap-2 text-ink-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={inStockIds.includes(item.ingredientId)}
-                        onChange={(e) =>
-                          onToggleInStock(item.ingredientId, e.target.checked)
-                        }
-                        className="h-4 w-4 accent-[var(--color-accent)]"
-                      />
-                      <span>
-                        Sudah Ada di Rumah{" "}
-                        <span className="text-muted">(mengurangi Uang Belanja Pasar saja)</span>
-                      </span>
-                    </label>
-
-                    {(item.priceLayer === "ESTIMASI" ||
-                      item.needsConfirmation ||
-                      confirmedKeys.includes(`item:${item.ingredientId}`)) && (
-                      <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-[var(--color-warn-ink)] cursor-pointer">
+                    {/* Baris aksi: Sudah Ada di Rumah + Konfirmasi Item Kuning */}
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-1.5 text-xs">
+                      <label className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-2 text-ink-2 cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={isItemConfirmed}
+                          checked={inStockIds.includes(item.ingredientId)}
                           onChange={(e) =>
-                            onToggleConfirmedKey(`item:${item.ingredientId}`, e.target.checked)
+                            onToggleInStock(item.ingredientId, e.target.checked)
                           }
                           className="h-4 w-4 accent-[var(--color-accent)]"
                         />
-                        <span>Konfirmasi harga estimasi</span>
+                        <span>
+                          Sudah Ada di Rumah{" "}
+                          <span className="text-muted">(mengurangi Uang Belanja Pasar saja)</span>
+                        </span>
                       </label>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
 
-          {/* Ringkasan Total Bawah Tabel */}
-          <div className="grid grid-cols-1 gap-2 rounded-2xl border border-rule bg-card p-4 shadow-sm sm:grid-cols-2">
-            <div>
-              <span className="text-xs text-ink-2">Total Modal Bahan (HPP)</span>
-              <p className="nr-tabular tabular-nums text-lg font-bold text-ink">
-                {formatRupiah(after.totalHppBahan)}{" "}
-                <span className="text-xs font-normal text-ink-2">
-                  ({formatRupiah(after.hppPerBox)}/box)
-                </span>
-              </p>
+                      {(item.priceLayer === "ESTIMASI" ||
+                        item.needsConfirmation ||
+                        confirmedKeys.includes(`item:${item.ingredientId}`)) && (
+                        <label className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-2 font-semibold text-[var(--color-warn-ink)] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isItemConfirmed}
+                            onChange={(e) =>
+                              onToggleConfirmedKey(`item:${item.ingredientId}`, e.target.checked)
+                            }
+                            className="h-4 w-4 accent-[var(--color-accent)]"
+                          />
+                          <span>Konfirmasi harga estimasi</span>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <div className="sm:text-right">
-              <span className="text-xs text-ink-2">Uang Belanja Pasar (di luar stok rumah)</span>
-              <p className="nr-tabular tabular-nums text-lg font-bold text-ink">
-                {formatRupiah(after.totalMarketCashNeeded)}
-              </p>
+
+            {/* Footer Ringkasan Total menyatu di bawah ledger */}
+            <div className="grid grid-cols-1 gap-2 border-t border-rule bg-paper-2/55 px-4 py-3 sm:grid-cols-2">
+              <div>
+                <span className="text-xs text-ink-2">Total Modal Bahan (HPP)</span>
+                <p className="nr-tabular tabular-nums text-lg font-bold text-ink">
+                  {formatRupiah(after.totalHppBahan)}{" "}
+                  <span className="text-xs font-normal text-ink-2">
+                    ({formatRupiah(after.hppPerBox)}/box)
+                  </span>
+                </p>
+              </div>
+              <div className="sm:text-right">
+                <span className="text-xs text-ink-2">Uang Belanja Pasar (di luar stok rumah)</span>
+                <p className="nr-tabular tabular-nums text-lg font-bold text-accent">
+                  {formatRupiah(after.totalMarketCashNeeded)}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -1208,11 +1221,9 @@ export function StepReviewMargin({
         {(!dateValidation.ok || !timeValidation.ok) && (
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-2xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm text-[var(--color-danger-ink)] shadow-sm"
+            className="flex items-start gap-2.5 rounded-lg border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm text-[var(--color-danger-ink)]"
           >
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card text-[var(--color-danger-ink)]">
-              <AlertCircle className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <div className="space-y-1">
               <p className="font-semibold">Jadwal kirim belum valid: dokumen belum dapat terbit</p>
               {!dateValidation.ok && <p className="text-xs text-ink">{dateValidation.message}</p>}
@@ -1224,11 +1235,9 @@ export function StepReviewMargin({
         {unresolvedReviewFlags.length > 0 ? (
           <div
             role="status"
-            className="flex items-start gap-3 rounded-2xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)] shadow-sm"
+            className="flex items-start gap-2.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 p-3.5 text-sm text-[var(--color-warn-ink)]"
           >
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-warn-bg)] text-[var(--color-warn)]">
-              <Lock className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
             <div className="min-w-0 flex-1 space-y-2">
               <p className="font-semibold">
                 Tombol terbit masih terkunci ({unresolvedReviewFlags.length} item Perlu Dicek)
@@ -1240,17 +1249,17 @@ export function StepReviewMargin({
                 {unresolvedReviewFlags.map((flag) => (
                   <li
                     key={flag.key}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-card/85 px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-warn-rule)] bg-card px-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
                       <strong>{flag.label}</strong>: {flag.reason}
                     </div>
                     {flag.blocking ? (
-                      <span className="inline-flex shrink-0 items-center rounded-lg bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger-ink)] border border-[var(--color-danger-rule)]">
+                      <span className="inline-flex shrink-0 items-center rounded bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger-ink)] border border-[var(--color-danger-rule)]">
                         Perbaiki di form atas
                       </span>
                     ) : (
-                      <label className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-3 font-semibold text-[var(--color-warn-ink)] cursor-pointer hover:bg-[var(--color-warn-bg)]/80 active:scale-[0.97]">
+                      <label className="inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center gap-2 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-3 font-semibold text-[var(--color-warn-ink)] cursor-pointer transition-colors duration-150 hover:bg-[var(--color-warn-bg)]/80">
                         <input
                           type="checkbox"
                           checked={confirmedKeys.includes(flag.key)}
@@ -1266,15 +1275,13 @@ export function StepReviewMargin({
             </div>
           </div>
         ) : requiresPostEditCheck && !postEditConfirmed ? (
-          <div className="flex items-start gap-3 rounded-2xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)] shadow-sm">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-warn-bg)] text-[var(--color-warn)]">
-              <Lock className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div className="space-y-2">
+          <div className="flex items-start gap-2.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 p-3.5 text-sm text-[var(--color-warn-ink)]">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
+            <div className="space-y-1.5">
               <p className="font-semibold">
                 Angka baru saja diubah: konfirmasi ulang sebelum dokumen terbit
               </p>
-              <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-ink cursor-pointer">
+              <label className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 font-semibold text-ink cursor-pointer">
                 <input
                   type="checkbox"
                   checked={postEditConfirmed}
@@ -1286,10 +1293,8 @@ export function StepReviewMargin({
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-3 rounded-2xl border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] p-3.5 text-sm font-medium text-[var(--color-ok-ink)] shadow-sm">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card text-[var(--color-ok-ink)]">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            </span>
+          <div className="flex items-center gap-2.5 rounded-lg border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] p-3.5 text-sm font-medium text-[var(--color-ok-ink)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               Semua rincian &amp; item estimasi sudah dikonfirmasi pemilik. Siap
               menerbitkan 3 dokumen sekaligus.
@@ -1301,7 +1306,7 @@ export function StepReviewMargin({
           <button
             type="button"
             onClick={onBackToInput}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-rule bg-card px-4 text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-rule bg-card px-4 text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Kembali ke input</span>
@@ -1311,7 +1316,7 @@ export function StepReviewMargin({
             type="button"
             disabled={!canPublish}
             onClick={onPublish}
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2 text-center text-sm font-semibold text-accent-ink shadow-sm transition-all sm:w-auto duration-150 hover:bg-[var(--color-accent-hover)] active:scale-[0.97] disabled:opacity-55 disabled:cursor-not-allowed disabled:active:scale-100"
+            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2 text-center text-sm font-semibold text-accent-ink transition-colors sm:w-auto duration-150 hover:bg-[var(--color-accent-hover)] disabled:opacity-55 disabled:cursor-not-allowed"
           >
             <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Saya Sudah Cek &amp; Setuju → Terbitkan 3 Dokumen</span>

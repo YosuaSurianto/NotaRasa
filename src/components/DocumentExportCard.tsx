@@ -308,7 +308,7 @@ export function DocumentExportCard({
             type="button"
             disabled={isExportingPng}
             onClick={handleDownloadPng}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-xs sm:text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97] disabled:opacity-55"
+            className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-1.5 rounded-lg bg-accent px-3 text-xs sm:text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)] disabled:opacity-55"
           >
             {isExportingPng ? (
               <>
@@ -326,7 +326,7 @@ export function DocumentExportCard({
           <button
             type="button"
             onClick={handleCopyWa}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
+            className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
           >
             {copiedWa ? (
               <>
@@ -346,7 +346,7 @@ export function DocumentExportCard({
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
+              className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
             >
               <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>WhatsApp</span>
@@ -356,7 +356,7 @@ export function DocumentExportCard({
               type="button"
               onClick={handleCopyWa}
               title="Teks panjang (>1.000 karakter): salin teks lalu tempel di WhatsApp agar tidak terpotong."
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 px-3 text-xs sm:text-sm font-medium text-[var(--color-warn-ink)] whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-warn-bg)] active:scale-[0.97]"
+              className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 px-3 text-xs sm:text-sm font-medium text-[var(--color-warn-ink)] whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-warn-bg)]"
             >
               <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Salin untuk WA</span>
@@ -367,7 +367,7 @@ export function DocumentExportCard({
             type="button"
             onClick={handlePrintPdf}
             aria-label="Cetak atau simpan PDF"
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
+            className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
           >
             <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Cetak / PDF</span>
@@ -386,7 +386,7 @@ export function DocumentExportCard({
       {exportError && (
         <div
           role="alert"
-          className="no-print no-export flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-ink)] shadow-sm"
+          className="no-print no-export flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-ink)]"
         >
           <div className="flex items-start gap-2 min-w-0">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -395,7 +395,7 @@ export function DocumentExportCard({
           <button
             type="button"
             onClick={handleCopyWa}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--color-danger-rule)] bg-card px-3 text-xs font-semibold text-ink hover:bg-paper-2 active:scale-[0.97]"
+            className="inline-flex min-h-[44px] sm:min-h-[40px] shrink-0 items-center gap-1.5 rounded-md border border-[var(--color-danger-rule)] bg-card px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-paper-2"
           >
             <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{copiedWa ? "Teks WA Tersalin!" : "Salin Teks WA"}</span>
@@ -414,7 +414,7 @@ export function DocumentExportCard({
         ref={cardRef}
         role="tabpanel"
         aria-label={panelLabel}
-        className="print-card rounded-2xl border p-4 sm:p-5 space-y-4 shadow-sm"
+        className="print-card rounded-lg border p-5 space-y-4"
         style={{
           backgroundColor: EXPORT_COLORS.paper,
           color: EXPORT_COLORS.ink,

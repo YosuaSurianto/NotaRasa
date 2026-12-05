@@ -241,374 +241,375 @@ function BelanjaWorkspaceInner({
   return (
     <div className="space-y-6">
       {/* Header Halaman Belanja Gabungan */}
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-ink">
+      <div className="no-print flex flex-wrap items-start justify-between gap-3 border-b border-rule pb-4">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
             Rekap Belanja Gabungan
           </h1>
-          <p className="mt-1 text-base text-ink-2 max-w-[60ch]">
+          <p className="mt-0.5 text-sm text-ink-2 max-w-[64ch]">
             Centang 2 atau lebih pesanan dengan tanggal kirim sama untuk menggabungkan
             seluruh takaran bahan per lapak pasar tanpa duplikat.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleSeedSampleBatch}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-rule bg-card px-3.5 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
+            className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-lg border border-rule bg-card px-3 text-xs font-semibold text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
           >
-            <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <PlusCircle className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
             <span>Muat 2 Contoh Pesanan Tanggal Sama</span>
           </button>
           <Link
             href="/pesan"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97]"
+            className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)]"
           >
             <span>+ Catat Pesanan</span>
           </Link>
         </div>
       </div>
 
-      {/* Daftar Pesanan Tersimpan */}
-      <section aria-label="Pilih pesanan untuk digabung" className="no-print space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-bold text-ink">
-            Pesanan Disetujui ({orders.length})
-          </h2>
-
-          {uniqueDates.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              {uniqueDates.map(([dateIso, count]) => (
-                <button
-                  key={dateIso}
-                  type="button"
-                  onClick={() => selectAllByDate(dateIso)}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-medium text-ink shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
-                >
-                  <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    Pilih tgl {formatDateId(dateIso)} ({count})
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {orders.length === 0 ? (
-          <div className="rounded-2xl border border-rule bg-card p-5 shadow-sm text-sm text-ink-2 space-y-3">
-            <div className="flex items-start gap-3">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper-2 text-ink">
-                <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="space-y-1">
-                <p className="font-semibold text-ink">Belum ada pesanan yang diterbitkan</p>
-                <p>
-                  Terbitkan minimal 2 pesanan bertanggal kirim sama untuk menggabungkan rekap belanja
-                  pasar, atau muat 2 contoh pesanan langsung.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Link
-                href="/pesan"
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97]"
-              >
-                <span>Buka Halaman Pesanan</span>
-              </Link>
-              <button
-                type="button"
-                onClick={handleSeedSampleBatch}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-rule bg-paper-2 px-4 text-sm font-medium text-ink whitespace-nowrap transition-all hover:bg-paper-3 active:scale-[0.97]"
-              >
-                <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Muat 2 Contoh</span>
-              </button>
+      {/* Layout Split 2 Kolom Desktop saat ada pesanan, atau Empty Ledger rapi */}
+      {orders.length === 0 ? (
+        <div className="no-print rounded-lg border border-rule bg-card p-6 text-sm text-ink-2 space-y-4">
+          <div className="flex items-start gap-3">
+            <ShoppingBasket className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-bold text-ink">Belum ada pesanan yang diterbitkan</p>
+              <p className="max-w-[60ch]">
+                Terbitkan minimal 2 pesanan bertanggal kirim sama di halaman Pesanan untuk
+                menggabungkan daftar belanja pasar per lapak, atau muat 2 contoh pesanan langsung.
+              </p>
             </div>
           </div>
-        ) : (
-          <div className="space-y-2.5">
-            {orders.map((order) => {
-              const isSelected = selectedOrderIds.includes(order.orderId);
-              return (
-                <div
-                  key={order.orderId}
-                  className={[
-                    "rounded-2xl border p-3.5 shadow-sm transition-colors",
-                    isSelected
-                      ? "border-accent bg-[var(--color-accent-soft)]/45"
-                      : "border-rule bg-card",
-                  ].join(" ")}
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <label className="flex min-w-0 min-h-[44px] flex-1 items-start gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={(e) => toggleSelectedOrder(order.orderId, e.target.checked)}
-                        className="mt-1 h-5 w-5 shrink-0 accent-[var(--color-accent)]"
-                      />
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-ink">
-                            {order.orderId}
-                          </span>
-                          <span className="text-sm font-bold text-ink">
-                            {order.extraction.menuName.value}
-                          </span>
-                          <span className="nr-tabular tabular-nums rounded-lg bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink">
-                            {order.quantity ?? order.extraction.quantity.value} box
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/pesan"
+              className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)]"
+            >
+              <span>Buka Halaman Pesanan</span>
+            </Link>
+            <button
+              type="button"
+              onClick={handleSeedSampleBatch}
+              className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-2 rounded-lg border border-rule bg-paper px-4 text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
+            >
+              <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Muat 2 Contoh</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(420px,0.95fr)] xl:items-start">
+          {/* Kolom Kiri: Daftar Pesanan Tersimpan dalam 1 Ledger Terpadu */}
+          <section aria-label="Pilih pesanan untuk digabung" className="no-print space-y-3 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-ink">
+                Pesanan Disetujui ({orders.length})
+              </h2>
+
+              {uniqueDates.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {uniqueDates.map(([dateIso, count]) => (
+                    <button
+                      key={dateIso}
+                      type="button"
+                      onClick={() => selectAllByDate(dateIso)}
+                      className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-md border border-rule bg-card px-2.5 text-xs font-medium text-ink transition-colors duration-150 hover:bg-paper-2"
+                    >
+                      <Calendar className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+                      <span>
+                        Pilih {formatDateId(dateIso)} ({count})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-lg border border-rule bg-card divide-y divide-rule overflow-hidden">
+              {orders.map((order) => {
+                const isSelected = selectedOrderIds.includes(order.orderId);
+                return (
+                  <div
+                    key={order.orderId}
+                    className={[
+                      "p-3.5 transition-colors duration-150",
+                      isSelected ? "bg-[var(--color-accent-soft)]/50" : "bg-card hover:bg-paper/45",
+                    ].join(" ")}
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <label className="flex min-w-0 flex-1 items-start gap-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={(e) => toggleSelectedOrder(order.orderId, e.target.checked)}
+                          className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
+                        />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-ink">
+                              {order.orderId}
+                            </span>
+                            <span className="text-sm font-bold text-ink">
+                              {order.extraction.menuName.value}
+                            </span>
+                            <span className="nr-tabular tabular-nums rounded bg-paper-2 px-1.5 py-0.5 font-mono text-xs font-semibold text-ink">
+                              {order.quantity ?? order.extraction.quantity.value} box
+                            </span>
+                          </div>
+                          <p className="text-xs text-ink-2">
+                            Pemesan: {order.extraction.customerName.value || "Pelanggan"} · Kirim:{" "}
+                            <strong className="text-ink">
+                              {formatDateId(order.extraction.deliveryDate.value)}
+                            </strong>{" "}
+                            ({order.extraction.deliveryTime.value})
+                          </p>
+                          <p className="nr-tabular tabular-nums text-xs text-ink-2">
+                            Modal Bahan:{" "}
+                            <strong className="text-ink">{formatRupiah(order.totalHppBahan)}</strong>{" "}
+                            · Uang Belanja:{" "}
+                            <strong className="text-ink">
+                              {formatRupiah(order.totalMarketCashNeeded)}
+                            </strong>
+                          </p>
+                        </div>
+                      </label>
+
+                      <div className="flex items-center justify-between gap-2 sm:justify-end sm:shrink-0">
+                        <select
+                          aria-label={`Status pesanan ${order.orderId}`}
+                          value={order.status}
+                          onChange={(e) =>
+                            handleStatusChange(order.orderId, e.target.value as OrderStatus)
+                          }
+                          className="nr-input py-1 text-base sm:text-sm min-h-[44px] sm:min-h-[38px] flex-1 sm:w-40 sm:flex-none"
+                        >
+                          {(Object.keys(ORDER_STATUS_LABEL) as OrderStatus[]).map((st) => (
+                            <option key={st} value={st}>
+                              {ORDER_STATUS_LABEL[st]}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteOrder(order.orderId)}
+                          aria-label={`Hapus pesanan ${order.orderId}`}
+                          className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] items-center justify-center rounded-md border border-rule bg-card text-ink-2 transition-colors duration-150 hover:bg-paper-2 hover:text-[var(--color-danger-ink)]"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Kolom Kanan: Validasi Penggabungan & Daftar Belanja Gabungan */}
+          <section
+            aria-label="Hasil rekap belanja gabungan"
+            className="space-y-4 min-w-0 xl:border-l xl:border-rule xl:pl-6"
+          >
+            {!batchCheck.ok ? (
+              <div
+                role="status"
+                className="no-print flex items-start gap-2.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 p-4 text-sm text-[var(--color-warn-ink)]"
+              >
+                {selectedOrders.length >= 2 ? (
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
+                ) : (
+                  <ShoppingBasket className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
+                )}
+                <span>
+                  {batchCheck.reason} ({selectedOrders.length} pesanan dipilih)
+                </span>
+              </div>
+            ) : aggregated ? (
+              <DocumentExportCard
+                fileName={`rekap-belanja-${aggregated.deliveryDate}.png`}
+                panelLabel="Rekap Belanja Gabungan"
+                waText={waText}
+                waHref={waHref}
+              >
+                <div className="space-y-4">
+                  <div
+                    className="flex flex-wrap items-start justify-between gap-3 pb-3"
+                    style={{ borderBottom: `1px solid ${EXPORT_COLORS.rule}` }}
+                  >
+                    <div>
+                      <p
+                        className="text-xs font-semibold uppercase tracking-wider"
+                        style={{ color: EXPORT_COLORS.muted }}
+                      >
+                        Rekap Belanja Gabungan ({aggregated.orderIds.length} Pesanan)
+                      </p>
+                      <h2
+                        className="font-display text-2xl font-bold"
+                        style={{ color: EXPORT_COLORS.ink }}
+                      >
+                        {formatDateId(aggregated.deliveryDate)}
+                      </h2>
+                      <p className="text-xs font-mono" style={{ color: EXPORT_COLORS.ink2 }}>
+                        Pesanan: {aggregated.orderIds.join(", ")}
+                      </p>
+                    </div>
+                    <div className="sm:text-right">
+                      <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
+                        Total Item Unik
+                      </p>
+                      <p
+                        className="nr-tabular tabular-nums text-lg font-bold"
+                        style={{ color: EXPORT_COLORS.ink }}
+                      >
+                        {aggregated.lines.length} bahan
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Kelompok per 5 Lapak Pasar */}
+                  <div className="space-y-3">
+                    {aggregated.groups.map((group) => (
+                      <div
+                        key={group.stall}
+                        className="rounded-md border overflow-hidden"
+                        style={{
+                          backgroundColor: EXPORT_COLORS.paper2,
+                          borderColor: EXPORT_COLORS.rule,
+                        }}
+                      >
+                        <div
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                          style={{
+                            backgroundColor: EXPORT_COLORS.paper3,
+                            borderBottom: `1px solid ${EXPORT_COLORS.rule}`,
+                          }}
+                        >
+                          <h3 className="text-sm font-bold" style={{ color: EXPORT_COLORS.ink }}>
+                            {group.label}
+                          </h3>
+                          <span
+                            className="nr-tabular tabular-nums text-xs font-semibold"
+                            style={{ color: EXPORT_COLORS.ink2 }}
+                          >
+                            Belanja lapak:{" "}
+                            <strong style={{ color: EXPORT_COLORS.ink }}>
+                              {formatRupiah(group.cashSubtotal)}
+                            </strong>
+                            {group.cashSubtotal !== group.subtotal
+                              ? ` (Modal: ${formatRupiah(group.subtotal)})`
+                              : ""}
                           </span>
                         </div>
-                        <p className="text-xs text-ink-2">
-                          Pemesan: {order.extraction.customerName.value || "Pelanggan"} · Kirim:{" "}
-                          <strong className="text-ink">
-                            {formatDateId(order.extraction.deliveryDate.value)}
-                          </strong>{" "}
-                          ({order.extraction.deliveryTime.value})
-                        </p>
-                        <p className="nr-tabular tabular-nums text-xs text-ink-2">
-                          Modal Bahan: <strong className="text-ink">{formatRupiah(order.totalHppBahan)}</strong>{" "}
-                          · Uang Belanja:{" "}
-                          <strong className="text-ink">
-                            {formatRupiah(order.totalMarketCashNeeded)}
-                          </strong>
-                        </p>
-                      </div>
-                    </label>
 
-                    <div className="flex items-center justify-between gap-2 sm:justify-end sm:shrink-0">
-                      <select
-                        aria-label={`Status pesanan ${order.orderId}`}
-                        value={order.status}
-                        onChange={(e) =>
-                          handleStatusChange(order.orderId, e.target.value as OrderStatus)
-                        }
-                        className="nr-input py-1 text-base flex-1 sm:w-44 sm:flex-none"
-                      >
-                        {(Object.keys(ORDER_STATUS_LABEL) as OrderStatus[]).map((st) => (
-                          <option key={st} value={st}>
-                            {ORDER_STATUS_LABEL[st]}
-                          </option>
-                        ))}
-                      </select>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteOrder(order.orderId)}
-                        aria-label={`Hapus pesanan ${order.orderId}`}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-rule bg-card text-ink-2 hover:bg-paper-2 hover:text-[var(--color-danger-ink)] active:scale-[0.97] transition-all"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Validasi Penggabungan & Daftar Belanja Gabungan */}
-      {orders.length > 0 && (
-        <section aria-label="Hasil rekap belanja gabungan" className="space-y-4">
-          {!batchCheck.ok ? (
-            <div
-              role="status"
-              className="no-print flex items-start gap-2.5 rounded-2xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)] shadow-sm"
-            >
-              {selectedOrders.length >= 2 ? (
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
-              ) : (
-                <ShoppingBasket className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
-              )}
-              <span>
-                {batchCheck.reason} ({selectedOrders.length} pesanan dipilih)
-              </span>
-            </div>
-          ) : aggregated ? (
-          <DocumentExportCard
-            fileName={`rekap-belanja-${aggregated.deliveryDate}.png`}
-            panelLabel="Rekap Belanja Gabungan"
-            waText={waText}
-            waHref={waHref}
-          >
-            <div className="space-y-4">
-              <div
-                className="flex flex-wrap items-start justify-between gap-3 pb-3"
-                style={{ borderBottom: `1px solid ${EXPORT_COLORS.rule}` }}
-              >
-                <div>
-                  <p
-                    className="text-xs font-semibold uppercase tracking-wider"
-                    style={{ color: EXPORT_COLORS.muted }}
-                  >
-                    Rekap Belanja Gabungan ({aggregated.orderIds.length} Pesanan)
-                  </p>
-                  <h2
-                    className="font-display text-2xl font-bold"
-                    style={{ color: EXPORT_COLORS.ink }}
-                  >
-                    {formatDateId(aggregated.deliveryDate)}
-                  </h2>
-                  <p className="text-xs font-mono" style={{ color: EXPORT_COLORS.ink2 }}>
-                    Pesanan: {aggregated.orderIds.join(", ")}
-                  </p>
-                </div>
-                <div className="sm:text-right">
-                  <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
-                    Total Item Unik
-                  </p>
-                  <p
-                    className="nr-tabular tabular-nums text-lg font-bold"
-                    style={{ color: EXPORT_COLORS.ink }}
-                  >
-                    {aggregated.lines.length} bahan
-                  </p>
-                </div>
-              </div>
-
-              {/* Kelompok per 5 Lapak Pasar */}
-              <div className="space-y-3">
-                {aggregated.groups.map((group) => (
-                  <div
-                    key={group.stall}
-                    className="rounded-md border overflow-hidden"
-                    style={{
-                      backgroundColor: EXPORT_COLORS.paper2,
-                      borderColor: EXPORT_COLORS.rule,
-                    }}
-                  >
-                    <div
-                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-                      style={{
-                        backgroundColor: EXPORT_COLORS.paper3,
-                        borderBottom: `1px solid ${EXPORT_COLORS.rule}`,
-                      }}
-                    >
-                      <h3 className="text-sm font-bold" style={{ color: EXPORT_COLORS.ink }}>
-                        {group.label}
-                      </h3>
-                      <span
-                        className="nr-tabular tabular-nums text-xs font-semibold"
-                        style={{ color: EXPORT_COLORS.ink2 }}
-                      >
-                        Belanja lapak:{" "}
-                        <strong style={{ color: EXPORT_COLORS.ink }}>
-                          {formatRupiah(group.cashSubtotal)}
-                        </strong>
-                        {group.cashSubtotal !== group.subtotal
-                          ? ` (Modal: ${formatRupiah(group.subtotal)})`
-                          : ""}
-                      </span>
-                    </div>
-
-                    <ul style={{ backgroundColor: EXPORT_COLORS.paper }}>
-                      {group.items.map((rawItem, idx) => {
-                        const item = rawItem as AggregatedShoppingLine;
-                        const allInStock = item.cashSubtotal === 0;
-                        const partialInStock =
-                          item.cashSubtotal > 0 && item.cashSubtotal < item.subtotal;
-                        return (
-                          <li
-                            key={`${item.ingredientId}-${item.baseUnit}`}
-                            className="px-3 py-2 space-y-0.5"
-                            style={{
-                              borderTop:
-                                idx > 0 ? `1px solid ${EXPORT_COLORS.rule}` : undefined,
-                            }}
-                          >
-                            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                              <div>
-                                <span
-                                  className={[
-                                    "text-sm font-semibold",
-                                    allInStock ? "line-through" : "",
-                                  ].join(" ")}
-                                  style={{
-                                    color: allInStock
-                                      ? EXPORT_COLORS.muted
-                                      : EXPORT_COLORS.ink,
-                                  }}
-                                >
-                                  {item.name}
-                                </span>{" "}
-                                <span
-                                  className="nr-tabular tabular-nums text-sm font-bold"
-                                  style={{
-                                    color: allInStock
-                                      ? EXPORT_COLORS.muted
-                                      : EXPORT_COLORS.accent,
-                                  }}
-                                >
-                                  {item.displayQty}
-                                </span>
-                              </div>
-                              <span
-                                className={[
-                                  "nr-tabular tabular-nums text-sm font-bold",
-                                  allInStock ? "line-through" : "",
-                                ].join(" ")}
+                        <ul style={{ backgroundColor: EXPORT_COLORS.paper }}>
+                          {group.items.map((rawItem, idx) => {
+                            const item = rawItem as AggregatedShoppingLine;
+                            const allInStock = item.cashSubtotal === 0;
+                            const partialInStock =
+                              item.cashSubtotal > 0 && item.cashSubtotal < item.subtotal;
+                            return (
+                              <li
+                                key={`${item.ingredientId}-${item.baseUnit}`}
+                                className="px-3 py-2 space-y-0.5"
                                 style={{
-                                  color: allInStock
-                                    ? EXPORT_COLORS.muted
-                                    : EXPORT_COLORS.ink,
+                                  borderTop:
+                                    idx > 0 ? `1px solid ${EXPORT_COLORS.rule}` : undefined,
                                 }}
                               >
-                                {formatRupiah(item.subtotal)}
-                              </span>
-                            </div>
-                            <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
-                              {item.sourceLabel} · dari {item.orderIds.join(", ")}
-                              {allInStock
-                                ? " · sudah ada di rumah"
-                                : partialInStock
-                                  ? ` · sebagian ada di rumah (beli ${formatRupiah(item.cashSubtotal)})`
-                                  : ""}
-                            </p>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                  <div>
+                                    <span
+                                      className={[
+                                        "text-sm font-semibold",
+                                        allInStock ? "line-through" : "",
+                                      ].join(" ")}
+                                      style={{
+                                        color: allInStock
+                                          ? EXPORT_COLORS.muted
+                                          : EXPORT_COLORS.ink,
+                                      }}
+                                    >
+                                      {item.name}
+                                    </span>{" "}
+                                    <span
+                                      className="nr-tabular tabular-nums text-sm font-bold"
+                                      style={{
+                                        color: allInStock
+                                          ? EXPORT_COLORS.muted
+                                          : EXPORT_COLORS.accent,
+                                      }}
+                                    >
+                                      {item.displayQty}
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={[
+                                      "nr-tabular tabular-nums text-sm font-bold",
+                                      allInStock ? "line-through" : "",
+                                    ].join(" ")}
+                                    style={{
+                                      color: allInStock
+                                        ? EXPORT_COLORS.muted
+                                        : EXPORT_COLORS.ink,
+                                    }}
+                                  >
+                                    {formatRupiah(item.subtotal)}
+                                  </span>
+                                </div>
+                                <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
+                                  {item.sourceLabel} · dari {item.orderIds.join(", ")}
+                                  {allInStock
+                                    ? " · sudah ada di rumah"
+                                    : partialInStock
+                                      ? ` · sebagian ada di rumah (beli ${formatRupiah(item.cashSubtotal)})`
+                                      : ""}
+                                </p>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
 
-              <div
-                className="grid grid-cols-1 gap-3 rounded-md border p-3.5 sm:grid-cols-2"
-                style={{
-                  backgroundColor: EXPORT_COLORS.paper2,
-                  borderColor: EXPORT_COLORS.rule2,
-                }}
-              >
-                <div>
-                  <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
-                    Uang Belanja Pasar Gabungan
-                  </p>
-                  <p
-                    className="nr-tabular tabular-nums text-xl font-bold"
-                    style={{ color: EXPORT_COLORS.accent }}
+                  <div
+                    className="grid grid-cols-1 gap-3 rounded-md border p-3.5 sm:grid-cols-2"
+                    style={{
+                      backgroundColor: EXPORT_COLORS.paper2,
+                      borderColor: EXPORT_COLORS.rule2,
+                    }}
                   >
-                    {formatRupiah(aggregated.totalMarketCashNeeded)}
-                  </p>
+                    <div>
+                      <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
+                        Uang Belanja Pasar Gabungan
+                      </p>
+                      <p
+                        className="nr-tabular tabular-nums text-xl font-bold"
+                        style={{ color: EXPORT_COLORS.accent }}
+                      >
+                        {formatRupiah(aggregated.totalMarketCashNeeded)}
+                      </p>
+                    </div>
+                    <div className="sm:text-right">
+                      <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
+                        Total Modal Bahan (HPP)
+                      </p>
+                      <p
+                        className="nr-tabular tabular-nums text-xl font-bold"
+                        style={{ color: EXPORT_COLORS.ink }}
+                      >
+                        {formatRupiah(aggregated.totalHppBahan)}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <div className="sm:text-right">
-                  <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
-                    Total Modal Bahan (HPP)
-                  </p>
-                  <p
-                    className="nr-tabular tabular-nums text-xl font-bold"
-                    style={{ color: EXPORT_COLORS.ink }}
-                  >
-                    {formatRupiah(aggregated.totalHppBahan)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </DocumentExportCard>
-          ) : null}
-        </section>
+              </DocumentExportCard>
+            ) : null}
+          </section>
+        </div>
       )}
     </div>
   );
