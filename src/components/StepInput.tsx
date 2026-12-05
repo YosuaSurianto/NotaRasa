@@ -18,12 +18,16 @@ import {
   formatFileSize,
   type OutputImageMimeType,
 } from "@/lib/imageCompressor";
+import { type StoredAIExtraction } from "@/lib/storage";
 import {
-  STORAGE_KEYS,
-  readStorageJson,
-  writeStorageJson,
-  type StoredAIExtraction,
-} from "@/lib/storage";
+  DEMO_INPUT_PRESETS,
+  clearClientExtractCache,
+  computeCanonicalInputHash,
+  getCachedExtraction,
+  lookupPresetCache,
+  setCachedExtraction,
+  type DemoPresetEntry,
+} from "@/lib/ai/cache";
 import { extractDateTimeHintsFromChat } from "@/lib/dateTimeParser";
 
 export const MAX_SCREENSHOT_COUNT = 3;
@@ -64,14 +68,9 @@ export interface UploadedAudioAttachment {
   file: File;
 }
 
-export interface DemoPresetItem {
-  id: string;
-  label: string;
-  shortLabel: string;
-  description: string;
-  chatText: string;
-  extraction: StoredAIExtraction;
-}
+export type DemoPresetItem = DemoPresetEntry;
+
+export const INPUT_DEMO_PRESETS: readonly DemoPresetItem[] = DEMO_INPUT_PRESETS;
 
 export interface StepInputSubmitPayload {
   rawChat: string;
@@ -94,155 +93,11 @@ export interface StepInputProps {
   onResetDemo: () => void;
 }
 
-/**
- * 2 contoh preset dari data kontrak Dev 1 (demoPresets.ts).
- * Saat integrasi (SCRUM-30), dapat langsung diimpor dari `@/data/demoPresets`.
- */
-export const INPUT_DEMO_PRESETS: readonly DemoPresetItem[] = [
-  {
-    id: "demo-ayam-bakar-50-box",
-    label: "Contoh 1: Ayam Bakar 50 box",
-    shortLabel: "Contoh 1: 50 Box Ayam Bakar",
-    description: "Chat campur Jawa, revisi 30 -> 60 -> 50 box, box premium, tambah lalapan.",
-    chatText: [
-      "Bu Rina: Bu, saya mau pesan nasi ayam bakar sambal bawang 30 box ya, buat acara kantor Sabtu depan",
-      "Penjual: Siap bu, 30 box ya. Dikirim jam berapa?",
-      "Bu Rina: Jam 10 pagi bu. Eh nambah jadi 60 box wae ya",
-      "Bu Rina: Waduh sidane 50 box mawon bu, 60 kebanyakan",
-      "Penjual: Nggih bu, 50 box. Harga seperti biasa Rp18.000 per box ya",
-      "Bu Rina: Boxnya sing apik ya bu, dus kraft. Terus tambah lalapan. Sambal dipisah",
-      "Penjual: Siap bu, box premium + lalapan, sambal dipisah",
-      "Bu Rina: Oke fix. Kirim jam 10.00 ya bu, ojo kesiangan",
-    ].join("\n"),
-    extraction: {
-      customerName: { value: "Bu Rina", sourceQuote: "Bu Rina", needsReview: false },
-      matchedRecipeId: "nasi-ayam-bakar-sambal-bawang",
-      menuName: {
-        value: "Nasi Ayam Bakar Sambal Bawang",
-        sourceQuote: "nasi ayam bakar sambal bawang",
-        needsReview: false,
-      },
-      quantity: { value: 50, sourceQuote: "sidane 50 box mawon", needsReview: false },
-      deliveryDate: {
-        value: "2026-12-12",
-        sourceQuote: "Sabtu depan",
-        needsReview: true,
-        reviewReason: 'Tanggal dihitung dari "Sabtu depan". Cek ulang tanggal kirim.',
-      },
-      deliveryTime: {
-        value: "10.00 WIB",
-        sourceQuote: "Kirim jam 10.00 ya bu",
-        needsReview: false,
-      },
-      packagingType: {
-        value: "PREMIUM",
-        sourceQuote: "Boxnya sing apik ya bu, dus kraft",
-        needsReview: false,
-      },
-      packagingNote: { value: "Dus kraft", sourceQuote: "dus kraft", needsReview: false },
-      agreedUnitPrice: { value: 18000, sourceQuote: "Rp18.000 per box", needsReview: false },
-      addons: [
-        {
-          name: "Lalapan",
-          costType: "PER_BOX",
-          estimatedUnitCost: 0,
-          sourceQuote: "tambah lalapan",
-        },
-      ],
-      specialNotes: ["Sambal dipisah"],
-      cancelledRevisions: [
-        {
-          field: "Jumlah",
-          oldValue: "30 box",
-          newValue: "60 box",
-          sourceQuote: "nambah jadi 60 box wae",
-        },
-        {
-          field: "Jumlah",
-          oldValue: "60 box",
-          newValue: "50 box",
-          sourceQuote: "sidane 50 box mawon",
-        },
-      ],
-      ocrReceiptItems: [],
-      beforeRevisionBaseline: { quantity: 50, packagingType: "BIASA", hadAddons: false },
-    },
-  },
-  {
-    id: "demo-snack-box-75",
-    label: "Contoh 2: Snack Box 75 box",
-    shortLabel: "Contoh 2: 75 Snack Box",
-    description: "Chat singkat Jawa, revisi 60 -> 75 box, jam antar dimajukan.",
-    chatText: [
-      "Pak Budi: Mbak, snack box tradisional 60 box ya buat pengajian Minggu depan",
-      "Penjual: Siap pak. Jam berapa dikirim?",
-      "Pak Budi: Jadi 75 box wae mbak, kirim maju jam 8 esuk, kuenya ojo terlalu manis",
-      "Penjual: Nggih pak, 75 box jam 8 pagi",
-    ].join("\n"),
-    extraction: {
-      customerName: { value: "Pak Budi", sourceQuote: "Pak Budi", needsReview: false },
-      matchedRecipeId: "paket-snack-box-tradisional",
-      menuName: {
-        value: "Paket Snack Box Tradisional",
-        sourceQuote: "snack box tradisional",
-        needsReview: false,
-      },
-      quantity: { value: 75, sourceQuote: "Jadi 75 box wae", needsReview: false },
-      deliveryDate: {
-        value: "2026-12-13",
-        sourceQuote: "Minggu depan",
-        needsReview: true,
-        reviewReason: 'Tanggal dihitung dari "Minggu depan". Cek ulang tanggal kirim.',
-      },
-      deliveryTime: {
-        value: "08.00 WIB",
-        sourceQuote: "kirim maju jam 8 esuk",
-        needsReview: false,
-      },
-      packagingType: {
-        value: "BIASA",
-        sourceQuote: "",
-        needsReview: true,
-        reviewReason: "Kemasan tidak disebut di chat, dianggap biasa.",
-      },
-      packagingNote: { value: "", sourceQuote: "", needsReview: false },
-      agreedUnitPrice: {
-        value: null,
-        sourceQuote: "",
-        needsReview: true,
-        reviewReason: "Harga tidak disebut, pakai harga jual default resep.",
-      },
-      addons: [],
-      specialNotes: ["Kue jangan terlalu manis"],
-      cancelledRevisions: [
-        {
-          field: "Jumlah",
-          oldValue: "60 box",
-          newValue: "75 box",
-          sourceQuote: "Jadi 75 box wae",
-        },
-      ],
-      ocrReceiptItems: [],
-      beforeRevisionBaseline: { quantity: 60, packagingType: "BIASA", hadAddons: false },
-    },
-  },
-];
-
 const AI_PROGRESS_STAGES = [
   "Membaca chat WA & VN...",
   "Mencocokkan resep & harga Pasar Beringharjo...",
   "Menyiapkan dokumen & rincian modal bahan...",
 ] as const;
-
-const memoryExtractCache = new Map<string, StoredAIExtraction>();
-
-interface PersistedCacheMap {
-  [key: string]: StoredAIExtraction;
-}
-
-function isPersistedCacheMap(raw: unknown): raw is PersistedCacheMap {
-  return typeof raw === "object" && raw !== null && !Array.isArray(raw);
-}
 
 function isSupportedAudioFile(file: File): boolean {
   const mime = (file.type || "").toLowerCase();
@@ -257,74 +112,6 @@ function getUtf8ByteLength(text: string): number {
     return 0;
   }
   return new TextEncoder().encode(text).length;
-}
-
-/** Hitung sidik jari stabil untuk input teks + lampiran (sinkron cepat jika subtle tidak tersedia). */
-async function computeInputCacheKey(params: {
-  rawChat: string;
-  screenshots: UploadedImageAttachment[];
-  receiptPhoto: UploadedImageAttachment | null;
-  voiceNote: UploadedAudioAttachment | null;
-}): Promise<string> {
-  const parts = [
-    params.rawChat.trim(),
-    ...params.screenshots.map((s) => `ss:${s.name}:${s.compressedBytes}:${s.base64.slice(0, 48)}`),
-    params.receiptPhoto
-      ? `rc:${params.receiptPhoto.name}:${params.receiptPhoto.compressedBytes}:${params.receiptPhoto.base64.slice(0, 48)}`
-      : "rc:none",
-    params.voiceNote ? `vn:${params.voiceNote.name}:${params.voiceNote.sizeBytes}` : "vn:none",
-  ].join("|");
-
-  if (typeof crypto !== "undefined" && crypto.subtle) {
-    try {
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(parts));
-      const hex = Array.from(new Uint8Array(digest))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-      return `sha256:${hex}`;
-    } catch {
-      // Fallback ke hash deterministik ringan bila context non-HTTPS memblokir crypto.subtle.
-    }
-  }
-
-  let hash = 2166136261;
-  for (let i = 0; i < parts.length; i++) {
-    hash ^= parts.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `fnv1a:${(hash >>> 0).toString(16)}:${parts.length}`;
-}
-
-function readClientExtractionCache(cacheKey: string): StoredAIExtraction | null {
-  const inMemory = memoryExtractCache.get(cacheKey);
-  if (inMemory) {
-    return inMemory;
-  }
-  const persisted = readStorageJson<PersistedCacheMap>(
-    STORAGE_KEYS.extractCache,
-    isPersistedCacheMap,
-    {},
-  );
-  const hit = persisted[cacheKey];
-  if (hit) {
-    memoryExtractCache.set(cacheKey, hit);
-    return hit;
-  }
-  return null;
-}
-
-function writeClientExtractionCache(cacheKey: string, extraction: StoredAIExtraction): void {
-  memoryExtractCache.set(cacheKey, extraction);
-  const existing = readStorageJson<PersistedCacheMap>(
-    STORAGE_KEYS.extractCache,
-    isPersistedCacheMap,
-    {},
-  );
-  // Batasi 20 entri terbaru agar localStorage tetap ringan.
-  const entries = Object.entries(existing).filter(([k]) => k !== cacheKey);
-  const trimmed = entries.slice(-19);
-  const nextMap: PersistedCacheMap = Object.fromEntries([...trimmed, [cacheKey, extraction]]);
-  writeStorageJson(STORAGE_KEYS.extractCache, nextMap);
 }
 
 /** Susun draf manual aman saat AI gagal/timeout agar pemilik bisa mengisi langsung di Langkah 2. */
@@ -544,6 +331,7 @@ export function StepInput({
 
   function handleResetAll() {
     clearAttachments();
+    clearClientExtractCache();
     setErrorMessage(null);
     onResetDemo();
   }
@@ -727,9 +515,7 @@ export function StepInput({
         screenshots.length > 0 || receiptPhoto !== null || voiceNote !== null;
 
       // 1. Cek Preset Cache statis (< 200ms, 0 kuota API) bila teks contoh belum diubah juri.
-      const matchedPreset = !hasAttachments
-        ? INPUT_DEMO_PRESETS.find((p) => p.chatText.trim() === rawChat.trim())
-        : undefined;
+      const matchedPreset = lookupPresetCache({ rawChat, hasAttachments });
 
       if (matchedPreset) {
         const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
@@ -752,14 +538,15 @@ export function StepInput({
         return;
       }
 
-      // 2. Cek Client Cache lokal berdasarkan hash konten input (< 200ms).
-      const cacheKey = await computeInputCacheKey({
+      // 2. Cek Client Cache SHA-256 kanonik di memori + sessionStorage (< 200ms).
+      // Memakai file terkompresi via arrayBuffer(), bukan file mentah sebelum kompresi.
+      const cacheHash = await computeCanonicalInputHash({
         rawChat,
-        screenshots,
-        receiptPhoto,
-        voiceNote,
+        screenshots: screenshots.map((s) => s.file),
+        receiptPhoto: receiptPhoto?.file ?? null,
+        voiceNote: voiceNote?.file ?? null,
       });
-      const cachedExtraction = readClientExtractionCache(cacheKey);
+      const cachedExtraction = getCachedExtraction(cacheHash);
       if (cachedExtraction) {
         const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
         onExtractionComplete({
@@ -817,7 +604,7 @@ export function StepInput({
 
         if (response.ok && isValidExtractSuccess(parsedBody)) {
           const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
-          writeClientExtractionCache(cacheKey, parsedBody.data);
+          setCachedExtraction(cacheHash, parsedBody.data);
           onExtractionComplete({
             rawChat,
             activePresetId,

@@ -11,6 +11,7 @@ import {
 import { StepReviewMargin } from "@/components/StepReviewMargin";
 import { StepDocuments } from "@/components/StepDocuments";
 import { validateDeliveryDate, validateDeliveryTime } from "@/lib/dateTimeParser";
+import { clearClientExtractCache } from "@/lib/ai/cache";
 import {
   DEFAULT_RECIPES,
   DEFAULT_TARGET_MARGIN_PCT,
@@ -27,6 +28,7 @@ import {
   type OwnerPrice,
 } from "@/lib/reviewCalculator";
 import {
+  clearAllNotaRasaStorage,
   clearDraft,
   generateNextOrderId,
   loadDraft,
@@ -388,8 +390,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
     setStep(2);
   }
 
-  function resetDemo() {
-    clearDraft();
+  function clearActiveOrderState() {
     setRawChat("");
     setActivePresetId(null);
     setExtraction(null);
@@ -409,6 +410,19 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
     setPublishedChatSnapshot(null);
     setResetSignal((prev) => prev + 1);
     setStep(1);
+  }
+
+  /** Reset Demo membersihkan BOTH sessionStorage (cache) dan localStorage (workspace) sesuai Audit U-05. */
+  function resetDemo() {
+    clearClientExtractCache();
+    clearAllNotaRasaStorage();
+    clearActiveOrderState();
+  }
+
+  /** Catat Pesanan Baru hanya membersihkan draf aktif agar riwayat pesanan tersimpan tetap aman. */
+  function startNewOrder() {
+    clearDraft();
+    clearActiveOrderState();
   }
 
   function handleSelectRecipe(recipeId: string) {
@@ -695,7 +709,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
             recipe={selectedRecipe}
             onToggleInStock={handleToggleInStock}
             onBackToReview={() => setStep(2)}
-            onStartNewOrder={resetDemo}
+            onStartNewOrder={startNewOrder}
           />
         )}
       </section>

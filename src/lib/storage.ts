@@ -203,6 +203,20 @@ function resolveStorage(customStorage?: StorageLike | null): StorageLike | null 
   }
 }
 
+export function resolveSessionStorage(customStorage?: StorageLike | null): StorageLike | null {
+  if (customStorage) {
+    return customStorage;
+  }
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 function isQuotaError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return false;
@@ -333,6 +347,63 @@ export function removeStorageKey(key: string, customStorage?: StorageLike | null
     storage.removeItem(key);
   } catch {
     // Abaikan jika browser memblokir akses storage.
+  }
+}
+
+export function readSessionJson<T>(
+  key: string,
+  validator: (raw: unknown) => raw is T,
+  fallback: T,
+  customSessionStorage?: StorageLike | null,
+): T {
+  const session = resolveSessionStorage(customSessionStorage);
+  if (!session) {
+    return fallback;
+  }
+  return readStorageJson(key, validator, fallback, session);
+}
+
+export function writeSessionJson(
+  key: string,
+  value: unknown,
+  customSessionStorage?: StorageLike | null,
+): StorageWriteResult {
+  const session = resolveSessionStorage(customSessionStorage);
+  if (!session) {
+    return {
+      ok: false,
+      reason: 'UNAVAILABLE',
+      message: 'Penyimpanan sesi browser tidak tersedia.',
+    };
+  }
+  return writeStorageJson(key, value, session);
+}
+
+export function removeSessionKey(key: string, customSessionStorage?: StorageLike | null): void {
+  const session = resolveSessionStorage(customSessionStorage);
+  if (!session) {
+    return;
+  }
+  removeStorageKey(key, session);
+}
+
+function removePrefixedKeys(storage: StorageLike | null): void {
+  if (!storage || typeof storage.length !== 'number' || typeof storage.key !== 'function') {
+    return;
+  }
+  const keysToDelete: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && k.startsWith(STORAGE_PREFIX)) {
+      keysToDelete.push(k);
+    }
+  }
+  for (const k of keysToDelete) {
+    try {
+      storage.removeItem(k);
+    } catch {
+      // Abaikan jika storage memblokir penghapusan.
+    }
   }
 }
 
@@ -662,13 +733,16 @@ export function clearDraft(customStorage?: StorageLike | null): void {
   removeStorageKey(STORAGE_KEYS.draft, customStorage);
 }
 
-/** Bersihkan data demo/workspace aktif, dengan opsi mempertahankan resep dan harga pasar kustom. */
+/** Bersihkan data demo/workspace aktif di localStorage dan cache ekstraksi di sessionStorage (Audit fix U-05). */
 export function resetWorkspace(
   options: ResetWorkspaceOptions = {},
   customStorage?: StorageLike | null,
+  customSessionStorage?: StorageLike | null,
 ): void {
   removeStorageKey(STORAGE_KEYS.draft, customStorage);
   removeStorageKey(STORAGE_KEYS.orders, customStorage);
+  // Bersihkan juga kunci cache lama di localStorage bila masih tersisa.
+  removeStorageKey(STORAGE_KEYS.extractCache, customStorage);
 
   if (options.includeCustomRecipes) {
     removeStorageKey(STORAGE_KEYS.recipes, customStorage);
@@ -676,9 +750,27 @@ export function resetWorkspace(
   if (options.includeCustomMarketPrices) {
     removeStorageKey(STORAGE_KEYS.marketPrices, customStorage);
   }
-  if (options.includeExtractCache) {
-    removeStorageKey(STORAGE_KEYS.extractCache, customStorage);
+  if (options.includeExtractCache ?? true) {
+    removeSessionKey(STORAGE_KEYS.extractCache, customSessionStorage);
   }
+}
+
+/** Hapus seluruh kunci NotaRasa dari localStorage maupun sessionStorage (untuk Reset Demo). */
+export function clearAllNotaRasaStorage(
+  customStorage?: StorageLike | null,
+  customSessionStorage?: StorageLike | null,
+): void {
+  resetWorkspace(
+    {
+      includeCustomRecipes: true,
+      includeCustomMarketPrices: true,
+      includeExtractCache: true,
+    },
+    customStorage,
+    customSessionStorage,
+  );
+  removePrefixedKeys(resolveStorage(customStorage));
+  removePrefixedKeys(resolveSessionStorage(customSessionStorage));
 }
 
 /** Dengarkan perubahan storage lintas tab (misal /harga-pasar atau /resep ke halaman utama). */
