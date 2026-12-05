@@ -605,36 +605,75 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
   const activeCalc = beforeAfter?.after ?? null;
   const cancelledRevisionCount = extraction?.cancelledRevisions.length ?? 0;
 
+  const stepHeader =
+    step === 1
+      ? {
+          title: "Catat pesanan dari chat WA",
+          subtitle: "Tempel chat atau unggah foto nota untuk hitung modal bahan otomatis.",
+        }
+      : step === 2
+        ? {
+            title: "Periksa rincian & modal bahan",
+            subtitle: "Ubah angka langsung; modal bahan dan margin terhitung instan.",
+          }
+        : {
+            title: "Dokumen siap dibagikan",
+            subtitle: "Faktur DP, SPK Dapur, dan Daftar Belanja tersinkron dari angka yang sama.",
+          };
+
+  const gatePendingCount =
+    unresolvedReviewFlags.length > 0
+      ? unresolvedReviewFlags.length
+      : !dateValidation.ok || !timeValidation.ok || (requiresPostEditCheck && !postEditConfirmed)
+        ? 1
+        : 0;
+
+  function scrollToConfirmationGate() {
+    if (typeof document === "undefined") return;
+    document.getElementById("gerbang-konfirmasi")?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }
+
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start">
+    <div
+      className={[
+        "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start",
+        step === 2 && extraction ? "pb-20 lg:pb-0" : "",
+      ].join(" ")}
+    >
       {/* Kolom Kiri: Alur Kerja Utama */}
-      <section aria-label="Alur pencatatan pesanan" className="min-w-0 space-y-6">
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-ink">
-              Catat pesanan dari chat WA
+      <section aria-label="Alur pencatatan pesanan" className="min-w-0 space-y-4">
+        <div className="no-print flex items-start justify-between gap-3 border-b border-rule pb-3">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-ink">
+              {stepHeader.title}
             </h1>
-            <p className="mt-1 text-base text-ink-2 max-w-[60ch]">
-              Tempel obrolan revisi atau foto nota, periksa angka modal bahan,
-              lalu terbitkan faktur, SPK dapur, dan daftar belanja sekaligus.
+            <p
+              className={[
+                "mt-0.5 text-sm text-ink-2 max-w-[60ch]",
+                step !== 1 ? "hidden sm:block" : "",
+              ].join(" ")}
+            >
+              {stepHeader.subtitle}
             </p>
           </div>
-          {step !== 1 && (
-            <button
-              type="button"
-              onClick={resetDemo}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-rule-2 bg-paper px-3 text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2 active:translate-y-px"
-            >
-              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Reset demo</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={resetDemo}
+            aria-label="Reset demo"
+            title="Reset demo"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-rule bg-card text-ink-2 shadow-sm transition-all duration-150 hover:bg-paper-2 hover:text-ink active:scale-[0.97]"
+          >
+            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
         </div>
 
         {/* Stepper 3 Langkah: Langkah 1 selalu bisa diakses kembali */}
         <ol
           aria-label="Tahapan pengerjaan"
-          className="no-print grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2 border-b border-rule pb-3"
+          className="no-print grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2"
         >
           {STEPS.map((item) => {
             const active = step === item.id;
@@ -655,11 +694,11 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
                   }}
                   aria-current={active ? "step" : undefined}
                   className={[
-                    "flex min-h-[44px] w-full items-center justify-center rounded-md border px-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors duration-150",
+                    "flex min-h-[44px] w-full items-center justify-center rounded-xl border px-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-150 active:scale-[0.97]",
                     active
-                      ? "border-accent bg-accent text-accent-ink"
-                      : "border-rule bg-paper-2 text-ink-2 hover:bg-paper-3",
-                    locked ? "opacity-55 cursor-not-allowed" : "",
+                      ? "border-accent bg-accent text-accent-ink shadow-sm"
+                      : "border-rule bg-card text-ink-2 hover:bg-paper-2 hover:text-ink",
+                    locked ? "opacity-55 cursor-not-allowed active:scale-100" : "",
                   ].join(" ")}
                 >
                   {item.label}
@@ -670,7 +709,10 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
         </ol>
 
         {/* Langkah 1: Input Multimodal + Preset (tetap terpasang agar lampiran tidak hilang saat kembali) */}
-        <div className={step === 1 ? "no-print" : "hidden no-print"} aria-hidden={step !== 1}>
+        <div
+          className={step === 1 ? "no-print animate-step-enter" : "hidden no-print"}
+          aria-hidden={step !== 1}
+        >
           <StepInput
             key={resetSignal}
             rawChat={rawChat}
@@ -684,125 +726,203 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
 
         {/* Langkah 2: Review Revisi, Modal Bahan 3 Lapis & Gerbang Manusia */}
         {step === 2 && extraction && beforeAfter && (
-          <StepReviewMargin
-            extraction={extraction}
-            recipes={recipes}
-            selectedRecipe={selectedRecipe}
-            beforeAfter={beforeAfter}
-            sellPricePerBox={sellPricePerBox}
-            targetMarginPct={targetMarginPct}
-            overheadEnabled={overheadEnabled}
-            overheadOptional={overheadOptional}
-            ownerPrices={ownerPrices}
-            ownerAddonCosts={ownerAddonCosts}
-            confirmedKeys={confirmedKeys}
-            inStockIds={inStockIds}
-            unresolvedReviewFlags={unresolvedReviewFlags}
-            dateValidation={dateValidation}
-            timeValidation={timeValidation}
-            canPublish={canPublish}
-            requiresPostEditCheck={requiresPostEditCheck}
-            postEditConfirmed={postEditConfirmed}
-            fallbackNotice={fallbackNotice}
-            onUpdateExtraction={(updater) =>
-              setExtraction((prev) => (prev ? updater(prev) : prev))
-            }
-            onSelectRecipe={handleSelectRecipe}
-            onQuantityChange={handleQuantityChange}
-            onPackagingChange={handlePackagingChange}
-            onSellPriceChange={handleSellPriceChange}
-            onTargetMarginChange={handleTargetMarginChange}
-            onToggleOverhead={handleToggleOverhead}
-            onOverheadAmountChange={handleOverheadAmountChange}
-            onIngredientPriceChange={handleIngredientPriceChange}
-            onToggleInStock={handleToggleInStock}
-            onToggleConfirmedKey={handleToggleConfirmedKey}
-            onTogglePostEditConfirmed={setPostEditConfirmed}
-            onBackToInput={() => setStep(1)}
-            onPublish={handlePublish}
-          />
+          <div key="step-2" className="no-print animate-step-enter">
+            <StepReviewMargin
+              extraction={extraction}
+              recipes={recipes}
+              selectedRecipe={selectedRecipe}
+              beforeAfter={beforeAfter}
+              sellPricePerBox={sellPricePerBox}
+              targetMarginPct={targetMarginPct}
+              overheadEnabled={overheadEnabled}
+              overheadOptional={overheadOptional}
+              ownerPrices={ownerPrices}
+              ownerAddonCosts={ownerAddonCosts}
+              confirmedKeys={confirmedKeys}
+              inStockIds={inStockIds}
+              unresolvedReviewFlags={unresolvedReviewFlags}
+              dateValidation={dateValidation}
+              timeValidation={timeValidation}
+              canPublish={canPublish}
+              requiresPostEditCheck={requiresPostEditCheck}
+              postEditConfirmed={postEditConfirmed}
+              fallbackNotice={fallbackNotice}
+              onUpdateExtraction={(updater) =>
+                setExtraction((prev) => (prev ? updater(prev) : prev))
+              }
+              onSelectRecipe={handleSelectRecipe}
+              onQuantityChange={handleQuantityChange}
+              onPackagingChange={handlePackagingChange}
+              onSellPriceChange={handleSellPriceChange}
+              onTargetMarginChange={handleTargetMarginChange}
+              onToggleOverhead={handleToggleOverhead}
+              onOverheadAmountChange={handleOverheadAmountChange}
+              onIngredientPriceChange={handleIngredientPriceChange}
+              onToggleInStock={handleToggleInStock}
+              onToggleConfirmedKey={handleToggleConfirmedKey}
+              onTogglePostEditConfirmed={setPostEditConfirmed}
+              onBackToInput={() => setStep(1)}
+              onPublish={handlePublish}
+            />
+          </div>
         )}
 
         {/* Langkah 3: 3 Dokumen Sinkron (Faktur DP, SPK Dapur, Daftar Belanja) */}
         {step === 3 && publishedOrder && (
-          <StepDocuments
-            order={publishedOrder}
-            recipe={selectedRecipe}
-            onToggleInStock={handleToggleInStock}
-            onBackToReview={() => setStep(2)}
-            onStartNewOrder={startNewOrder}
-          />
+          <div key="step-3" className="animate-step-enter">
+            <StepDocuments
+              order={publishedOrder}
+              recipe={selectedRecipe}
+              onToggleInStock={handleToggleInStock}
+              onBackToReview={() => setStep(2)}
+              onStartNewOrder={startNewOrder}
+            />
+          </div>
         )}
       </section>
 
-      {/* Kolom Kanan (Desktop) / Panel Bawah (HP): Ringkasan Angka Real-Time */}
-      <aside
-        aria-label="Ringkasan modal bahan"
-        className="no-print min-w-0 border-t border-rule pt-5 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0 space-y-4"
-      >
-        <h2 className="text-lg font-bold text-ink">Ringkasan angka pesanan</h2>
-        <dl className="divide-y divide-rule border-y border-rule text-sm">
-          <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-ink-2">Nomor nota</dt>
-            <dd className="font-mono font-medium text-ink">
-              {publishedOrder?.orderId ?? draftOrderId ?? "Draf (belum terbit)"}
-            </dd>
+      {/* Kolom Kanan (Desktop Sticky) / Panel Bawah (HP): Ringkasan Angka Real-Time */}
+      {extraction === null ? (
+        <aside
+          aria-label="Info ringkasan modal bahan"
+          className="no-print min-w-0 rounded-2xl border border-rule bg-card px-4 py-3 text-sm text-ink-2 shadow-sm lg:sticky lg:top-5 lg:self-start"
+        >
+          Ringkasan modal bahan, margin kotor, dan uang belanja pasar akan muncul otomatis setelah
+          pesanan diproses.
+        </aside>
+      ) : (
+        <aside
+          aria-label="Ringkasan modal bahan"
+          className="no-print min-w-0 animate-step-enter rounded-2xl border border-rule bg-card p-4 sm:p-5 shadow-sm space-y-3 lg:sticky lg:top-5 lg:self-start"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base sm:text-lg font-bold text-ink">Ringkasan angka pesanan</h2>
+            <span className="font-mono text-xs font-semibold text-ink-2">
+              {publishedOrder?.orderId ?? draftOrderId ?? "Draf"}
+            </span>
           </div>
-          <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-ink-2">Modal Bahan</dt>
-            <dd className="nr-tabular font-semibold text-ink">
-              {activeCalc
-                ? `${formatRupiah(activeCalc.totalHppBahan)} (${formatRupiah(activeCalc.hppPerBox)}/box)`
-                : "Menunggu input"}
-            </dd>
+          <dl className="divide-y divide-rule border-y border-rule text-sm">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-ink-2">Modal Bahan</dt>
+              <dd
+                key={`hpp-${activeCalc?.totalHppBahan ?? 0}`}
+                className="nr-tabular tabular-nums font-semibold text-ink animate-num-flash px-1 -mr-1 text-right"
+              >
+                {activeCalc
+                  ? `${formatRupiah(activeCalc.totalHppBahan)} (${formatRupiah(activeCalc.hppPerBox)}/box)`
+                  : "-"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-ink-2">Margin Kotor</dt>
+              <dd
+                key={`margin-${activeCalc?.grossMarginPct ?? 0}`}
+                className={[
+                  "nr-tabular tabular-nums font-semibold animate-num-flash px-1 -mr-1",
+                  activeCalc?.marginStatus === "PERINGATAN"
+                    ? "text-[var(--color-danger-ink)]"
+                    : "text-[var(--color-ok-ink)]",
+                ].join(" ")}
+              >
+                {activeCalc
+                  ? `${formatPercent(activeCalc.grossMarginPct)} (${activeCalc.marginStatus === "AMAN" ? "Aman" : "Di bawah target"})`
+                  : "-"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-ink-2">Uang Belanja Pasar</dt>
+              <dd
+                key={`cash-${activeCalc?.totalMarketCashNeeded ?? 0}`}
+                className="nr-tabular tabular-nums font-semibold text-ink animate-num-flash px-1 -mr-1"
+              >
+                {activeCalc ? formatRupiah(activeCalc.totalMarketCashNeeded) : "-"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-ink-2">Perlu Dicek</dt>
+              <dd className="nr-tabular tabular-nums font-medium text-ink">
+                {`${unresolvedReviewFlags.length} item tersisa`}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-ink-2">Revisi Batal</dt>
+              <dd className="nr-tabular tabular-nums font-medium text-ink">
+                {`${cancelledRevisionCount} revisi`}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="text-ink-2">Sumber baca</dt>
+              <dd className="nr-tabular tabular-nums text-xs font-medium text-ink-2">
+                {sourceBadgeLabel(extractMeta)}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-xs text-ink-2">
+            Perhitungan harga, konversi gram/ml, dan margin kotor dijalankan otomatis di browser
+            tanpa memanggil AI.
+          </p>
+        </aside>
+      )}
+
+      {/* Mobile Sticky Mini Summary Bar khusus Langkah 2 (menempel di atas MobileBottomNav) */}
+      {step === 2 && extraction && beforeAfter && (
+        <div
+          role="region"
+          aria-label="Ringkasan cepat modal dan margin"
+          className="no-print fixed inset-x-0 bottom-[calc(54px+env(safe-area-inset-bottom))] md:bottom-0 z-[var(--z-sticky)] border-t border-rule bg-card/95 backdrop-blur-sm px-3 py-2 shadow-sm lg:hidden"
+        >
+          <div className="mx-auto flex max-w-md items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                key={`m-hpp-${beforeAfter.after.totalHppBahan}`}
+                className="min-w-0 animate-num-flash px-1 -ml-1"
+              >
+                <span className="block text-xs text-ink-2 leading-tight">Modal Bahan</span>
+                <strong className="nr-tabular tabular-nums block text-sm font-bold text-ink truncate">
+                  {formatRupiah(beforeAfter.after.totalHppBahan)}
+                </strong>
+              </div>
+              <span className="h-7 w-px bg-rule shrink-0" aria-hidden="true" />
+              <div
+                key={`m-margin-${beforeAfter.after.grossMarginPct}`}
+                className="min-w-0 animate-num-flash px-1"
+              >
+                <span className="block text-xs text-ink-2 leading-tight">Margin</span>
+                <strong
+                  className={[
+                    "nr-tabular tabular-nums block text-sm font-bold",
+                    beforeAfter.after.marginStatus === "PERINGATAN"
+                      ? "text-[var(--color-danger-ink)]"
+                      : "text-[var(--color-ok-ink)]",
+                  ].join(" ")}
+                >
+                  {formatPercent(beforeAfter.after.grossMarginPct)}
+                </strong>
+              </div>
+            </div>
+
+            {canPublish ? (
+              <button
+                type="button"
+                onClick={handlePublish}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-accent-hover active:scale-[0.97]"
+              >
+                Terbitkan
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={scrollToConfirmationGate}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-3 text-xs font-semibold text-[var(--color-warn-ink)] whitespace-nowrap transition-all active:scale-[0.97]"
+              >
+                {gatePendingCount > 0
+                  ? `${unresolvedReviewFlags.length > 0 ? `Cek ${unresolvedReviewFlags.length} item` : "Periksa & Cek"}`
+                  : "Lanjut Terbit"}
+              </button>
+            )}
           </div>
-          <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-ink-2">Margin Kotor</dt>
-            <dd
-              className={[
-                "nr-tabular font-semibold",
-                activeCalc?.marginStatus === "PERINGATAN"
-                  ? "text-[var(--color-danger-ink)]"
-                  : activeCalc
-                    ? "text-[var(--color-ok-ink)]"
-                    : "text-ink",
-              ].join(" ")}
-            >
-              {activeCalc
-                ? `${formatPercent(activeCalc.grossMarginPct)} (${activeCalc.marginStatus === "AMAN" ? "Aman" : "Di bawah target"})`
-                : "-"}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-ink-2">Uang Belanja Pasar</dt>
-            <dd className="nr-tabular font-semibold text-ink">
-              {activeCalc ? formatRupiah(activeCalc.totalMarketCashNeeded) : "-"}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-ink-2">Perlu Dicek</dt>
-            <dd className="nr-tabular font-medium text-ink">
-              {extraction ? `${unresolvedReviewFlags.length} item tersisa` : "-"}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-ink-2">Revisi Batal</dt>
-            <dd className="nr-tabular font-medium text-ink">
-              {extraction ? `${cancelledRevisionCount} revisi` : "-"}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-4 py-3">
-            <dt className="text-ink-2">Sumber baca</dt>
-            <dd className="nr-tabular text-xs font-medium text-ink-2">
-              {sourceBadgeLabel(extractMeta)}
-            </dd>
-          </div>
-        </dl>
-        <p className="text-sm text-ink-2">
-          Perhitungan harga, konversi gram/ml, dan margin kotor dijalankan
-          otomatis di browser tanpa memanggil AI.
-        </p>
-      </aside>
+        </div>
+      )}
     </div>
   );
 }

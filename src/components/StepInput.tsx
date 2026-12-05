@@ -1,17 +1,27 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   AlertCircle,
   Camera,
+  Check,
   CheckCircle2,
   FileAudio,
   ImagePlus,
   Loader2,
   PencilLine,
-  RotateCcw,
   Sparkles,
   Trash2,
+  type LucideIcon,
 } from "lucide-react";
 import {
   compressImageToUnder200KB,
@@ -22,7 +32,6 @@ import { loadRecipes, type StoredAIExtraction } from "@/lib/storage";
 import { DEFAULT_RECIPES } from "@/lib/reviewCalculator";
 import {
   DEMO_INPUT_PRESETS,
-  clearClientExtractCache,
   computeCanonicalInputHash,
   getCachedExtraction,
   lookupPresetCache,
@@ -92,13 +101,13 @@ export interface StepInputProps {
   activePresetId: string | null;
   onActivePresetIdChange: (presetId: string | null) => void;
   onExtractionComplete: (payload: StepInputSubmitPayload) => void;
-  onResetDemo: () => void;
+  onResetDemo?: () => void;
 }
 
 const AI_PROGRESS_STAGES = [
-  "Membaca chat WA & VN...",
-  "Mencocokkan resep & harga Pasar Beringharjo...",
-  "Menyiapkan dokumen & rincian modal bahan...",
+  "Membaca revisi chat...",
+  "Mencocokkan harga Beringharjo...",
+  "Menghitung modal & margin...",
 ] as const;
 
 function isSupportedAudioFile(file: File): boolean {
@@ -212,7 +221,7 @@ function ImageAttachmentRow({
         />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink">{attachment.name}</p>
-          <p className="nr-tabular text-xs text-ink-2">
+          <p className="nr-tabular tabular-nums text-xs text-ink-2">
             {badge} · {formatFileSize(attachment.compressedBytes)}
             {attachment.originalBytes > attachment.compressedBytes
               ? ` (dari ${formatFileSize(attachment.originalBytes)})`
@@ -235,13 +244,108 @@ function ImageAttachmentRow({
   );
 }
 
+interface UploadSlotCardProps {
+  inputId: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  icon: LucideIcon;
+  label: ReactNode;
+  countText: string;
+  actionText: string;
+  uploaded: boolean;
+  disabled: boolean;
+  accept: string;
+  multiple?: boolean;
+  capture?: "environment";
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+}
+
+function UploadSlotCard({
+  inputId,
+  inputRef,
+  icon: Icon,
+  label,
+  countText,
+  actionText,
+  uploaded,
+  disabled,
+  accept,
+  multiple,
+  capture,
+  onChange,
+}: UploadSlotCardProps) {
+  return (
+    <>
+      <label
+        htmlFor={inputId}
+        className={[
+          "flex min-h-[84px] min-w-0 cursor-pointer flex-col justify-between gap-2.5 rounded-2xl border p-3 shadow-sm transition-all active:scale-[0.97]",
+          uploaded
+            ? "border-[#2D5A27] bg-[#ECF5EB]/55 hover:bg-[#ECF5EB]/80"
+            : "border-rule bg-card hover:border-[#9A3412]/40 hover:bg-[#FAF3EB]",
+          disabled ? "opacity-55 pointer-events-none" : "",
+        ].join(" ")}
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span
+            className={[
+              "relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+              uploaded
+                ? "bg-[#2D5A27]/15 text-[#2D5A27]"
+                : "bg-[#9A3412]/10 text-[#9A3412]",
+            ].join(" ")}
+          >
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {uploaded && (
+              <span className="absolute -bottom-0.5 -right-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#2D5A27] text-[#FFFDF9] ring-1 ring-[#FFFDF9]">
+                <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden="true" />
+              </span>
+            )}
+          </span>
+          <span
+            className={[
+              "nr-tabular tabular-nums rounded-full px-2 py-0.5 text-xs font-semibold",
+              uploaded ? "bg-[#2D5A27]/15 text-[#2D5A27]" : "bg-paper-2 text-ink-2",
+            ].join(" ")}
+          >
+            {countText}
+          </span>
+        </div>
+
+        <div className="min-w-0 space-y-0.5">
+          <span className="block text-xs font-semibold text-ink whitespace-nowrap truncate">
+            {label}
+          </span>
+          <span
+            className={[
+              "block text-xs font-medium truncate",
+              uploaded ? "text-[#2D5A27]" : "text-[#9A3412]",
+            ].join(" ")}
+          >
+            {actionText}
+          </span>
+        </div>
+      </label>
+      <input
+        ref={inputRef}
+        id={inputId}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        capture={capture}
+        disabled={disabled}
+        onChange={onChange}
+        className="sr-only text-base"
+      />
+    </>
+  );
+}
+
 export function StepInput({
   rawChat,
   onRawChatChange,
   activePresetId,
   onActivePresetIdChange,
   onExtractionComplete,
-  onResetDemo,
 }: StepInputProps) {
   const textareaId = useId();
   const screenshotInputId = useId();
@@ -329,13 +433,6 @@ export function StepInput({
     }
     onActivePresetIdChange(null);
     textareaRef.current?.focus();
-  }
-
-  function handleResetAll() {
-    clearAttachments();
-    clearClientExtractCache();
-    setErrorMessage(null);
-    onResetDemo();
   }
 
   async function handleScreenshotsChange(event: ChangeEvent<HTMLInputElement>) {
@@ -685,13 +782,13 @@ export function StepInput({
   }
 
   return (
-    <div className="space-y-5">
-      {/* Bar Preset Demo (Editable oleh juri) + Input Bebas + Reset Demo */}
-      <div className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">
+    <div className="space-y-4">
+      {/* Bar Preset Demo (1 baris horizontal scrollable tanpa wrap & tanpa Reset duplikat) */}
+      <div className="space-y-1.5">
+        <p className="text-xs font-semibold text-ink-2">
           Contoh cepat (teks bisa langsung diedit)
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
           {INPUT_DEMO_PRESETS.map((preset) => {
             const isSelected = activePresetId === preset.id;
             return (
@@ -701,10 +798,10 @@ export function StepInput({
                 disabled={isSubmitting}
                 onClick={() => handleSelectPreset(preset)}
                 className={[
-                  "min-h-[44px] rounded-md border px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150 active:translate-y-px disabled:opacity-55",
+                  "inline-flex min-h-[44px] shrink-0 items-center rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-55",
                   isSelected
-                    ? "border-accent bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]"
-                    : "border-rule-2 bg-paper-2 text-ink hover:bg-paper-3",
+                    ? "border-accent bg-[var(--color-accent-soft)] text-accent font-semibold shadow-sm"
+                    : "border-rule bg-card text-ink hover:bg-paper-2",
                 ].join(" ")}
               >
                 {preset.label}
@@ -717,24 +814,14 @@ export function StepInput({
             disabled={isSubmitting}
             onClick={handleFreeInput}
             className={[
-              "inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150 active:translate-y-px disabled:opacity-55",
+              "inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-sm font-medium whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-55",
               activePresetId === null
-                ? "border-ink-2 bg-paper-3 text-ink"
-                : "border-rule-2 bg-paper text-ink-2 hover:bg-paper-2",
+                ? "border-accent bg-[var(--color-accent-soft)] text-accent font-semibold shadow-sm"
+                : "border-rule bg-card text-ink-2 hover:bg-paper-2 hover:text-ink",
             ].join(" ")}
           >
             <PencilLine className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Input Bebas</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isSubmitting}
-            onClick={handleResetAll}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-rule-2 bg-paper px-3 text-sm font-medium text-ink-2 whitespace-nowrap transition-colors duration-150 hover:bg-paper-2 hover:text-ink active:translate-y-px disabled:opacity-55"
-          >
-            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Reset Demo</span>
           </button>
         </div>
       </div>
@@ -747,7 +834,7 @@ export function StepInput({
         <textarea
           ref={textareaRef}
           id={textareaId}
-          rows={5}
+          rows={4}
           value={rawChat}
           disabled={isSubmitting}
           onChange={(e) => {
@@ -761,137 +848,80 @@ export function StepInput({
             }
           }}
           placeholder="Contoh: Bu pesan 50 box ayam bakar sambal bawang buat Sabtu jam 10.00 WIB, dus sing apik, tambah lalapan..."
-          className="nr-input text-base resize-y min-h-[8rem]"
+          className="nr-input text-base resize-y min-h-[6.5rem]"
         />
-        <p className="nr-helper mt-1 text-ink-2">
-          Revisi terbaru di bagian bawah obrolan akan dipakai; perubahan lama ditandai sebagai{" "}
-          <span className="font-medium text-ink">Revisi Batal</span>.
+        <p className="mt-1 text-xs text-ink-2">
+          Revisi terbaru di bawah obrolan otomatis dipakai; perubahan lama ditandai sebagai{" "}
+          <span className="font-semibold text-ink">Revisi Batal</span>.
         </p>
       </div>
 
-      {/* Grid Upload Multimodal: Screenshot WA (1-3), Foto Nota (1 kamera), Voice Note (1) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {/* 1. Screenshot Chat WA (1-3) */}
-        <div className="rounded-md border border-rule bg-paper-2 p-3 flex flex-col justify-between gap-2">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-ink">Screenshot WA</span>
-              <span className="nr-tabular text-xs font-medium text-muted">
-                {screenshots.length}/{MAX_SCREENSHOT_COUNT}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-ink-2">
-              Maks. 3 gambar, otomatis diperkecil &lt;200 KB.
-            </p>
-          </div>
-
-          <label
-            htmlFor={screenshotInputId}
-            className={[
-              "inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-rule-2 bg-paper px-3 text-sm font-medium text-ink transition-colors hover:bg-paper-3",
+      {/* Grid Upload Multimodal Ringkas: Screenshot WA (1-3), Foto Nota (1), Voice Note (1) */}
+      <div className="space-y-1.5">
+        <p className="text-xs text-[#6E5F55]">
+          Lampiran opsional (ketuk untuk unggah)
+        </p>
+        <div className="grid grid-cols-3 gap-2.5">
+          <UploadSlotCard
+            inputId={screenshotInputId}
+            inputRef={screenshotInputRef}
+            icon={ImagePlus}
+            label={
+              <>
+                Screenshot<span className="hidden sm:inline"> WA</span>
+              </>
+            }
+            countText={`${screenshots.length}/${MAX_SCREENSHOT_COUNT}`}
+            actionText={
+              screenshots.length > 0 ? `${screenshots.length} foto siap` : "+ Pilih foto"
+            }
+            uploaded={screenshots.length > 0}
+            disabled={
               screenshots.length >= MAX_SCREENSHOT_COUNT || isSubmitting || isCompressing
-                ? "opacity-55 pointer-events-none"
-                : "",
-            ].join(" ")}
-          >
-            <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Pilih Screenshot</span>
-          </label>
-          <input
-            ref={screenshotInputRef}
-            id={screenshotInputId}
-            type="file"
+            }
             accept="image/*"
             multiple
-            disabled={screenshots.length >= MAX_SCREENSHOT_COUNT || isSubmitting || isCompressing}
             onChange={handleScreenshotsChange}
-            className="sr-only text-base"
           />
-        </div>
-
-        {/* 2. Foto Nota Belanja (1, capture environment) */}
-        <div className="rounded-md border border-rule bg-paper-2 p-3 flex flex-col justify-between gap-2">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-ink">Foto Nota Pasar</span>
-              <span className="nr-tabular text-xs font-medium text-muted">
-                {receiptPhoto ? "1/1" : "0/1"}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-ink-2">
-              Buka kamera belakang untuk foto struk supplier.
-            </p>
-          </div>
-
-          <label
-            htmlFor={receiptInputId}
-            className={[
-              "inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-rule-2 bg-paper px-3 text-sm font-medium text-ink transition-colors hover:bg-paper-3",
-              isSubmitting || isCompressing ? "opacity-55 pointer-events-none" : "",
-            ].join(" ")}
-          >
-            <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{receiptPhoto ? "Ganti Foto Nota" : "Foto / Unggah Nota"}</span>
-          </label>
-          <input
-            ref={receiptInputRef}
-            id={receiptInputId}
-            type="file"
+          <UploadSlotCard
+            inputId={receiptInputId}
+            inputRef={receiptInputRef}
+            icon={Camera}
+            label="Foto Nota"
+            countText={receiptPhoto ? "1/1" : "0/1"}
+            actionText={receiptPhoto ? receiptPhoto.name : "+ Unggah nota"}
+            uploaded={receiptPhoto !== null}
+            disabled={isSubmitting || isCompressing}
             accept="image/*"
             capture="environment"
-            disabled={isSubmitting || isCompressing}
             onChange={handleReceiptChange}
-            className="sr-only text-base"
           />
-        </div>
-
-        {/* 3. Voice Note WA (opsional) */}
-        <div className="rounded-md border border-rule bg-paper-2 p-3 flex flex-col justify-between gap-2">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-ink">Voice Note (VN)</span>
-              <span className="nr-tabular text-xs font-medium text-muted">
-                {voiceNote ? "1/1" : "Opsional"}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-ink-2">
-              Rekaman .ogg, .mp3, atau .wav (maks. 1,5 MB).
-            </p>
-          </div>
-
-          <label
-            htmlFor={voiceInputId}
-            className={[
-              "inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-rule-2 bg-paper px-3 text-sm font-medium text-ink transition-colors hover:bg-paper-3",
-              isSubmitting || isCompressing ? "opacity-55 pointer-events-none" : "",
-            ].join(" ")}
-          >
-            <FileAudio className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{voiceNote ? "Ganti File VN" : "Unggah Audio VN"}</span>
-          </label>
-          <input
-            ref={voiceInputRef}
-            id={voiceInputId}
-            type="file"
-            accept="audio/*,.ogg,.mp3,.wav"
+          <UploadSlotCard
+            inputId={voiceInputId}
+            inputRef={voiceInputRef}
+            icon={FileAudio}
+            label="Voice Note"
+            countText={voiceNote ? "1/1" : "0/1"}
+            actionText={voiceNote ? voiceNote.name : "+ Pilih audio"}
+            uploaded={voiceNote !== null}
             disabled={isSubmitting || isCompressing}
+            accept="audio/*,.ogg,.mp3,.wav"
             onChange={handleVoiceChange}
-            className="sr-only text-base"
           />
         </div>
       </div>
 
       {/* Daftar Thumbnail + Nama + Ukuran + Hapus per File */}
       {(screenshots.length > 0 || receiptPhoto !== null || voiceNote !== null || isCompressing) && (
-        <div className="space-y-2 rounded-md border border-rule bg-paper p-3">
+        <div className="space-y-2 rounded-2xl border border-rule bg-card p-3 shadow-sm">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+            <span className="text-xs font-semibold text-ink-2">
               Lampiran siap diproses
             </span>
             {isCompressing && (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-2">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                Memperkecil foto di bawah 200 KB…
+                Memperkecil foto &lt;200 KB…
               </span>
             )}
           </div>
@@ -921,12 +951,12 @@ export function StepInput({
             {voiceNote && (
               <li className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-rule bg-paper-2 text-ink-2">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-rule bg-paper-2 text-ink-2">
                     <FileAudio className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="truncate text-sm font-medium text-ink">{voiceNote.name}</p>
-                    <p className="nr-tabular text-xs text-ink-2">
+                    <p className="nr-tabular tabular-nums text-xs text-ink-2">
                       Audio VN · {formatFileSize(voiceNote.sizeBytes)}
                     </p>
                     <audio controls src={voiceNote.previewUrl} className="h-8 w-full max-w-xs" />
@@ -937,7 +967,7 @@ export function StepInput({
                   disabled={isSubmitting}
                   onClick={() => setVoiceNote(null)}
                   aria-label={`Hapus audio VN ${voiceNote.name}`}
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-md border border-rule-2 px-2.5 text-xs font-medium text-ink-2 hover:bg-paper-2 hover:text-[var(--color-danger-ink)] disabled:opacity-55"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-xl border border-rule bg-card px-2.5 text-xs font-medium text-ink-2 hover:bg-paper-2 hover:text-[var(--color-danger-ink)] active:scale-[0.97] disabled:opacity-55"
                 >
                   <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">Hapus</span>
@@ -948,67 +978,74 @@ export function StepInput({
         </div>
       )}
 
-      {/* Live Size Meter Total 3,5 MB */}
-      <div className="rounded-md border border-rule bg-paper-2 px-3 py-2.5 space-y-1.5">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-ink-2">Total ukuran data (maks. 3,5 MB)</span>
-          <span
-            className={[
-              "nr-tabular font-semibold",
-              sizeSummary.isOverLimit
-                ? "text-[var(--color-danger-ink)]"
-                : sizeSummary.isNearLimit
-                  ? "text-[var(--color-warn-ink)]"
-                  : "text-ink",
-            ].join(" ")}
-          >
-            {formatFileSize(sizeSummary.totalBytes)} / 3,5 MB ({sizeSummary.pct}%)
-          </span>
-        </div>
-        <div
-          role="progressbar"
-          aria-label="Total ukuran lampiran terhadap batas 3,5 MB"
-          aria-valuemin={0}
-          aria-valuemax={MAX_TOTAL_PAYLOAD_BYTES}
-          aria-valuenow={Math.min(sizeSummary.totalBytes, MAX_TOTAL_PAYLOAD_BYTES)}
-          className="h-2 w-full overflow-hidden rounded-full bg-paper-3"
-        >
+      {/* Live Size Meter Total 3,5 MB (tampil saat ada lampiran atau mendekati batas) */}
+      {(screenshots.length > 0 || receiptPhoto !== null || voiceNote !== null || sizeSummary.pct > 0) && (
+        <div className="rounded-2xl border border-rule bg-card px-3.5 py-2.5 shadow-sm space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-ink-2">Total ukuran data (maks. 3,5 MB)</span>
+            <span
+              className={[
+                "nr-tabular tabular-nums font-semibold",
+                sizeSummary.isOverLimit
+                  ? "text-[var(--color-danger-ink)]"
+                  : sizeSummary.isNearLimit
+                    ? "text-[var(--color-warn-ink)]"
+                    : "text-ink",
+              ].join(" ")}
+            >
+              {formatFileSize(sizeSummary.totalBytes)} / 3,5 MB ({sizeSummary.pct}%)
+            </span>
+          </div>
           <div
-            className={[
-              "h-full transition-[width] duration-150",
-              sizeSummary.isOverLimit
-                ? "bg-[var(--color-danger-ink)]"
-                : sizeSummary.isNearLimit
-                  ? "bg-[var(--color-warn-ink)]"
-                  : "bg-accent",
-            ].join(" ")}
-            style={{ width: `${sizeSummary.pct}%` }}
-          />
+            role="progressbar"
+            aria-label="Total ukuran lampiran terhadap batas 3,5 MB"
+            aria-valuemin={0}
+            aria-valuemax={MAX_TOTAL_PAYLOAD_BYTES}
+            aria-valuenow={Math.min(sizeSummary.totalBytes, MAX_TOTAL_PAYLOAD_BYTES)}
+            className="h-2 w-full overflow-hidden rounded-full bg-paper-2"
+          >
+            <div
+              className={[
+                "h-full transition-[width] duration-150",
+                sizeSummary.isOverLimit
+                  ? "bg-[var(--color-danger-ink)]"
+                  : sizeSummary.isNearLimit
+                    ? "bg-[var(--color-warn)]"
+                    : "bg-accent",
+              ].join(" ")}
+              style={{ width: `${sizeSummary.pct}%` }}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Pesan Validasi Lokal (sebelum kirim) */}
       {errorMessage && (
         <div
           role="alert"
           aria-live="polite"
-          className="flex items-start gap-2.5 rounded-md border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger-ink)]"
+          className="flex items-start gap-2.5 rounded-2xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm text-[var(--color-danger-ink)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{errorMessage}</span>
         </div>
       )}
 
-      {/* Progress 3 Tahap Saat AI Memproses */}
+      {/* Progress Shimmer 3 Tahap Saat AI Memproses */}
       {isSubmitting && (
         <div
           role="status"
           aria-live="polite"
-          className="rounded-md border border-rule-2 bg-paper-2 p-3.5 space-y-2.5"
+          className="rounded-2xl border border-rule bg-card p-4 shadow-sm space-y-3 animate-step-enter"
         >
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-2">
-            Sedang memproses pesanan…
-          </p>
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold text-ink-2">
+              Sedang memproses pesanan…
+            </p>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-paper-2">
+              <div className="h-full w-full animate-shimmer rounded-full" />
+            </div>
+          </div>
           <ol className="space-y-2">
             {AI_PROGRESS_STAGES.map((label, index) => {
               const isDone = index < progressStageIndex;
@@ -1043,19 +1080,13 @@ export function StepInput({
         </div>
       )}
 
-      {/* Tombol Aksi Utama */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
-        <p className="text-xs text-ink-2 max-w-[44ch]">
-          Semua angka <span className="font-medium text-ink">Modal Bahan</span> &amp;{" "}
-          <span className="font-medium text-ink">Uang Belanja Pasar</span> dihitung di kode
-          memakai acuan Pasar Beringharjo, bukan ditebak AI.
-        </p>
-
+      {/* Tombol Aksi Utama Full-Width (terlihat di atas lipatan mobile & desktop) */}
+      <div className="space-y-2 pt-1">
         <button
           type="button"
           disabled={isSubmitting || isCompressing || sizeSummary.isOverLimit}
           onClick={handleSubmit}
-          className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md bg-accent px-5 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-55 disabled:cursor-not-allowed"
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-base font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all duration-150 hover:bg-[var(--color-accent-hover)] active:scale-[0.97] disabled:opacity-55 disabled:cursor-not-allowed disabled:active:scale-100"
         >
           {isSubmitting ? (
             <>
@@ -1069,6 +1100,12 @@ export function StepInput({
             </>
           )}
         </button>
+
+        <p className="text-xs text-ink-2 text-center sm:text-left">
+          Semua angka <span className="font-semibold text-ink">Modal Bahan</span> &amp;{" "}
+          <span className="font-semibold text-ink">Uang Belanja Pasar</span> dihitung deterministik
+          memakai acuan Pasar Beringharjo, bukan ditebak AI.
+        </p>
       </div>
     </div>
   );
