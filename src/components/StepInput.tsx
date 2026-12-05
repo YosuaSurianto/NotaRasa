@@ -578,12 +578,12 @@ export function StepInput({
 
       try {
         const formData = new FormData();
-        formData.append("chatText", rawChat);
+        formData.append("chat", rawChat);
         for (const ss of screenshots) {
           formData.append("screenshots", ss.file, ss.name);
         }
         if (receiptPhoto) {
-          formData.append("receiptPhoto", receiptPhoto.file, receiptPhoto.name);
+          formData.append("receipt", receiptPhoto.file, receiptPhoto.name);
         }
         if (voiceNote) {
           formData.append("voiceNote", voiceNote.file, voiceNote.name);
@@ -638,7 +638,7 @@ export function StepInput({
             attempts: [],
           },
           fallbackNotice:
-            "Pembaca otomatis sedang sibuk atau belum terhubung. Silakan isi & cek rincian pesanan secara manual — perhitungan modal bahan tetap berjalan otomatis.",
+            "Pembaca otomatis sedang sibuk atau belum terhubung. Silakan isi & cek rincian pesanan secara manual, perhitungan modal bahan tetap berjalan otomatis.",
         });
       } catch {
         const latencyMs = Math.max(1, Math.round(performance.now() - startTime));
