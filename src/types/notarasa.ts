@@ -321,7 +321,20 @@ export interface ExtractMeta {
   latencyMs: number;
   /** Model yang dilewati dan alasannya, untuk log dan debug. */
   attempts: Array<{ model: string; outcome: 'OK' | 'TIMEOUT' | 'RATE_LIMIT' | 'OVERLOADED' | 'ERROR' }>;
+  /** Hanya ada bila ok:false. Kode mesin yang stabil untuk UI dan log, bukan pesan error mentah. */
+  errorCode?: ExtractErrorCode;
 }
+
+/** Alasan /api/extract tidak mengembalikan hasil AI. */
+export type ExtractErrorCode =
+  | 'NO_API_KEY'
+  | 'AUTH'
+  | 'ALL_MODELS_FAILED'
+  | 'PROVIDER_NOT_CONFIGURED'
+  | 'INVALID_INPUT'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'UNSUPPORTED_MEDIA'
+  | 'INTERNAL';
 
 export type ExtractResponse =
   | { ok: true; data: AIExtractionResult; meta: ExtractMeta }

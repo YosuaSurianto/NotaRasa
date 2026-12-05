@@ -6,6 +6,9 @@ import { isRealDate } from '../engine/validation';
 import { applyGuards } from './grounding';
 import type { AiPart, GenerateRequest } from './provider';
 
+/** Prompt hanya butuh id dan nama resep (untuk matchedRecipeId). */
+export type RecipeRef = Pick<Recipe, 'id' | 'name'>;
+
 /**
  * Prompt ekstraksi pesanan (SCRUM-16): kamus Jawa, aturan last-wins, anti-halusinasi.
  *
@@ -229,8 +232,10 @@ function oneLine(s: string): string {
   return s.replace(/[\r\n#`]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function recipeListText(recipes: readonly Recipe[]): string {
-  return recipes.map((r) => `- id "${oneLine(r.id)}": ${oneLine(r.name)}`).join('\n');
+function recipeListText(recipes: readonly RecipeRef[]): string {
+  // Tanda kutip dalam id atau nama diganti agar tidak menutup kutipan id dan menyisipkan teks
+  const safe = (s: string) => oneLine(s).replace(/"/g, "'");
+  return recipes.map((r) => `- id "${safe(r.id)}": ${safe(r.name)}`).join('\n');
 }
 
 function examplesText(): string {
@@ -241,7 +246,7 @@ function examplesText(): string {
 }
 
 /** System instruction lengkap. Daftar resep disuntik supaya matchedRecipeId hanya dari id yang valid. */
-export function buildSystemInstruction(recipes: readonly Recipe[] = DEFAULT_RECIPES): string {
+export function buildSystemInstruction(recipes: readonly RecipeRef[] = DEFAULT_RECIPES): string {
   return `Kamu adalah pembaca pesanan untuk usaha katering rumahan di Yogyakarta. Tugasmu HANYA mengekstrak fakta pesanan dari chat WhatsApp (teks, screenshot, voice note) dan membaca foto nota belanja, lalu mengisi JSON sesuai skema.
 
 ## Batas tugas
@@ -303,7 +308,7 @@ export interface ExtractInput {
   receipts?: MediaInput[];
   /** Voice note WhatsApp. */
   voiceNote?: MediaInput;
-  recipes?: readonly Recipe[];
+  recipes?: readonly RecipeRef[];
 }
 
 /**
