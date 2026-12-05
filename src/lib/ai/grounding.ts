@@ -109,19 +109,34 @@ const NUMBER_WORDS: ReadonlyArray<readonly [string, number]> = [
   ['seratus', 100],
 ];
 
-/** Ubah kata bilangan Jawa atau Indonesia di teks pendek (contoh "seket box") menjadi digit ("50 box"). */
+/**
+ * Ubah nilai berupa SATU kata bilangan Jawa atau Indonesia plus satuan opsional
+ * ("seket box" menjadi "50 box"). Bilangan majemuk ("satus seket", "rong puluh lima")
+ * dibiarkan apa adanya: mengganti sebagian kata menghasilkan angka salah ("100 50").
+ */
 export function numberWordsToDigits(text: string): string {
-  let out = text;
-  const words = [...NUMBER_WORDS].sort((x, y) => y[0].length - x[0].length);
-  for (const [word, v] of words) {
-    out = out.replace(new RegExp(`(^|[^\\p{L}])${word}(?![\\p{L}])`, 'giu'), (_m, pre: string) => `${pre}${v}`);
-  }
-  return out;
+  const tokens = text.trim().toLowerCase().split(/\s+/);
+  const unit = QUANTITY_UNITS.has(tokens[tokens.length - 1]) ? tokens.pop() : undefined;
+  const hit = NUMBER_WORDS.find(([w]) => w === tokens.join(' '));
+  if (!hit) return text;
+  return unit ? `${hit[1]} ${unit}` : String(hit[1]);
+}
+
+const QUANTITY_UNITS: ReadonlySet<string | undefined> = new Set(['box', 'dus', 'porsi', 'pcs', 'bungkus', 'buah']);
+
+/** Field revisi yang memuat JUMLAH pesanan (bukan "Jumlah Lalapan" atau yang lain). */
+const isQuantityField = (field: string): boolean => /^\s*jumlah\s*$/i.test(field);
+
+/** Angka pertama di teks, dengan pemisah ribuan ("1.200" menjadi 1200). */
+function firstNumber(text: string): number | null {
+  const m = text.match(/\d+(?:[.,]\d{3})*/);
+  return m ? Number(m[0].replace(/[.,]/g, '')) : null;
 }
 
 /** Apakah kutipan memuat angka n (digit atau kata bilangan Jawa atau Indonesia). */
 function quoteMentionsNumber(quoteNorm: string, n: number): boolean {
-  const digits = quoteNorm.match(/\d+/g) ?? [];
+  // Angka polos dan angka dengan pemisah ribuan ("1.200" dibaca 1200, bukan 1 dan 200)
+  const digits = [...(quoteNorm.match(/\d+/g) ?? []), ...(quoteNorm.match(/\d+(?:[.,]\d{3})+/g) ?? []).map((d) => d.replace(/[.,]/g, ''))];
   if (digits.some((d) => Number(d) === n)) return true;
   return NUMBER_WORDS.some(([word, v]) => v === n && new RegExp(`(^|[^a-z])${word}([^a-z]|$)`).test(quoteNorm));
 }
@@ -227,8 +242,22 @@ export function applyGuards(data: AIExtractionResult, ctx: GroundingContext): AI
 
   // --- Revisi jumlah: kata bilangan Jawa jadi digit supaya SPK dan tampilan Sebelum vs Sesudah konsisten ---
   out.cancelledRevisions = out.cancelledRevisions.map((r) =>
-    /jumlah/i.test(r.field) ? { ...r, oldValue: numberWordsToDigits(r.oldValue), newValue: numberWordsToDigits(r.newValue) } : r,
+    isQuantityField(r.field) ? { ...r, oldValue: numberWordsToDigits(r.oldValue), newValue: numberWordsToDigits(r.newValue) } : r,
   );
+
+  // --- Konsistensi rantai revisi: nilai akhir revisi Jumlah harus sama dengan jumlah aktif ---
+  const lastQty = [...out.cancelledRevisions].reverse().find((r) => isQuantityField(r.field));
+  const chainEnd = lastQty ? firstNumber(lastQty.newValue) : null;
+  if (chainEnd !== null && isValidQuantity(qty) && chainEnd !== qty) {
+    const msg = `Revisi jumlah terakhir di chat berakhir di ${chainEnd}, tetapi jumlah aktif ${qty}. Cek urutan pesan.`;
+    const existing = out.quantity.reviewReason?.trim();
+    // Alasan dari model dipertahankan, alasan penjaga ditambahkan (jangan hilang diam-diam)
+    out.quantity = {
+      ...out.quantity,
+      needsReview: true,
+      reviewReason: existing ? `${existing} ${msg}` : msg,
+    };
+  }
 
   // --- Harga ---
   const price = out.agreedUnitPrice.value;

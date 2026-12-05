@@ -107,7 +107,10 @@ describe('penjaga: jumlah dan harga', () => {
     const noNumber = withField('quantity', { value: 75, sourceQuote: 'pesan nasi kuning tumpeng mini', needsReview: false });
     expect(applyGuards(noNumber, ctx({ chatText: 'pesan nasi kuning tumpeng mini 75 box' })).quantity.reviewReason).toMatch(/angka jumlah/);
     const word = (q: string, v: number, chat: string) =>
-      applyGuards(withField('quantity', { value: v, sourceQuote: q, needsReview: false }), ctx({ chatText: chat })).quantity.needsReview;
+      applyGuards(
+        { ...withField('quantity', { value: v, sourceQuote: q, needsReview: false }), cancelledRevisions: [] },
+        ctx({ chatText: chat }),
+      ).quantity.needsReview;
     expect(word('seket box', 50, 'seket box')).toBe(false);
     expect(word('sewidak box', 60, 'sewidak box')).toBe(false);
     expect(word('swidak box', 60, 'swidak box')).toBe(false);
@@ -312,5 +315,74 @@ describe('penjaga: kata bilangan di revisi jumlah (hasil uji model nyata)', () =
     const out = applyGuards(data, ctx());
     expect(out.cancelledRevisions[0]).toMatchObject({ oldValue: '50 box', newValue: '100 box', sourceQuote: 'sidane satus box' });
     expect(out.cancelledRevisions[1].oldValue).toBe('seket');
+  });
+});
+
+describe('penjaga: konsistensi rantai revisi jumlah', () => {
+  it('revisi terakhir berakhir di angka lain dari jumlah aktif: quantity ditandai perlu dicek', () => {
+    const data = clone();
+    data.cancelledRevisions = [
+      ...data.cancelledRevisions,
+      { field: 'Jumlah', oldValue: '50 box', newValue: '40 box', sourceQuote: 'sidane 40 box' },
+    ];
+    const out = applyGuards(data, ctx());
+    expect(out.quantity.needsReview).toBe(true);
+    expect(out.quantity.reviewReason).toContain('berakhir di 40');
+    expect(out.quantity.reviewReason).toContain('jumlah aktif');
+  });
+
+  it('rantai yang konsisten (berakhir di jumlah aktif) tidak ditandai', () => {
+    const out = applyGuards(clone(), ctx());
+    const last = [...out.cancelledRevisions].reverse().find((r) => /jumlah/i.test(r.field));
+    expect(last).toBeDefined();
+    expect(out.quantity.needsReview).toBe(false);
+  });
+
+  it('kata bilangan di revisi dinormalkan dulu, sehingga tidak salah tandai', () => {
+    const data = clone();
+    data.cancelledRevisions = [{ field: 'Jumlah', oldValue: 'seket box', newValue: 'satus box', sourceQuote: 'sidane satus box' }];
+    data.quantity = { value: 100, sourceQuote: 'sidane satus box', needsReview: false };
+    expect(applyGuards(data, ctx()).quantity.needsReview).toBe(false);
+  });
+
+  it('tanpa revisi jumlah, atau revisi bukan angka: tidak berpengaruh', () => {
+    const data = clone();
+    data.cancelledRevisions = [{ field: 'Jam Antar', oldValue: '09.00 WIB', newValue: '07.00 WIB', sourceQuote: 'maju jam 7' }];
+    expect(applyGuards(data, ctx()).quantity.needsReview).toBe(false);
+  });
+});
+
+describe('penjaga: bilangan majemuk dan nama field (temuan QA)', () => {
+  it('bilangan majemuk dibiarkan apa adanya, tidak dirusak jadi angka salah', () => {
+    for (const s of ['satus seket box', 'seratus lima puluh box', 'rong puluh lima box', 'selawe lima']) {
+      expect(numberWordsToDigits(s), s).toBe(s);
+    }
+  });
+
+  it('hanya field "Jumlah" yang dinormalkan dan dihitung sebagai rantai jumlah', () => {
+    const data = clone();
+    data.cancelledRevisions = [
+      { field: 'Jumlah Lalapan', oldValue: 'seket porsi', newValue: 'satus porsi', sourceQuote: 'x' },
+      { field: 'Jumlah Dus', oldValue: '5', newValue: '7', sourceQuote: 'y' },
+    ];
+    const out = applyGuards(data, ctx());
+    expect(out.cancelledRevisions[0].oldValue).toBe('seket porsi'); // tidak diubah
+    expect(out.quantity.needsReview).toBe(false); // bukan rantai jumlah pesanan
+  });
+
+  it('pemisah ribuan dibaca benar: revisi berakhir 1.200 dan jumlah aktif 1200 tidak ditandai', () => {
+    const data = clone();
+    data.quantity = { value: 1200, sourceQuote: 'sidane 1.200 box', needsReview: false };
+    data.cancelledRevisions = [{ field: 'Jumlah', oldValue: '50 box', newValue: '1.200 box', sourceQuote: 'sidane 1.200 box' }];
+    expect(applyGuards(data, ctx({ chatText: 'sidane 1.200 box' })).quantity.needsReview).toBe(false);
+  });
+
+  it('alasan dari model dipertahankan dan alasan penjaga ditambahkan, bukan dibuang', () => {
+    const data = clone();
+    data.quantity = { ...data.quantity, needsReview: true, reviewReason: 'Model ragu.' };
+    data.cancelledRevisions = [{ field: 'Jumlah', oldValue: '100 box', newValue: '40 box', sourceQuote: 'sidane 40' }];
+    const out = applyGuards(data, ctx());
+    expect(out.quantity.reviewReason).toContain('Model ragu.');
+    expect(out.quantity.reviewReason).toContain('berakhir di 40');
   });
 });
