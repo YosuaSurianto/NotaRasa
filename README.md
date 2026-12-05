@@ -13,8 +13,9 @@ Aplikasi web mobile-first untuk pemilik katering rumahan di Yogyakarta (Jogja AI
 
 ## Halaman Tersedia
 
-- `/` - Workspace utama 3 langkah
-- `/resep` - 4 Master Resep Jogja + CRUD lokal (`localStorage`) + AI Recipe Onboarding (`/api/parse-recipe`)
+- `/` - Landing page 3D scrollytelling (pengenalan produk & pintu masuk ke ruang kerja)
+- `/pesan` - Workspace utama 3 langkah (Input -> Periksa & Gerbang Manusia -> 3 Dokumen)
+- `/resep` - 4 Master Resep Jogja + CRUD lokal (`localStorage`) + AI Recipe Onboarding (`/api/parse-recipe`, teks santai atau foto catatan resep)
 - `/belanja` - Rekap Belanja Gabungan Harian (gabung 2+ pesanan pada tanggal kirim sama dengan normalisasi satuan `g/ml/pcs`)
 - `/harga-pasar` - Snapshot harga pasar Jogja (Beringharjo, Prawirotaman, PIHPS BI rata-rata DIY) + simulasi lonjakan harga (+10% / +25%)
 
@@ -92,17 +93,17 @@ Audit kode dilakukan langsung terhadap `package.json`, struktur route `src/app/`
 | 3 | **Tanpa Bot WA Live / Webhook** | 0 SDK bot WA (`baileys`, `whatsapp-web.js`, `twilio`), 0 route `/api/webhook`, 0 panggilan `graph.facebook.com`. Tautan `wa.me` murni pasif sisi klien. | LULUS |
 | 4 | **Tanpa Auto-Reply WA Negosiasi / Marketing** | Endpoint `src/app/api/` hanya `extract/route.ts` dan `parse-recipe/route.ts`. Tidak ada generator balasan otomatis. | LULUS |
 | 5 | **Tanpa Addendum Revisi Pasca-DP** | 0 route/modul `addendum`. `StepDocuments.tsx` mengunci dokumen terbit pasca-DP dan mengarahkan perubahan pasca-DP ke pesanan baru. | LULUS |
-| 6 | **Tanpa Laporan Akuntansi / Neraca Penuh** | Halaman `src/app/` hanya 4 route resmi (`/`, `/resep`, `/belanja`, `/harga-pasar`). 0 modul neraca, buku besar, jurnal umum, atau arus kas. | LULUS |
+| 6 | **Tanpa Laporan Akuntansi / Neraca Penuh** | Halaman `src/app/` hanya 5 route resmi (`/`, `/pesan`, `/resep`, `/belanja`, `/harga-pasar`). 0 modul neraca, buku besar, jurnal umum, atau arus kas. | LULUS |
 | 7 | **Tanpa Model Gemini Usang** | 0 referensi `gemini-2.5`, `gemini-2.0`, atau `gemini-1.5` di seluruh `src/`. | LULUS |
 | 8 | **Tanpa Hardcoded Secret / API Key** | 0 pola key (`AIza...`, `sk-...`) di `src/`, `public/`, dan `.env.example`. `.gitignore` mengabaikan `.env*` dan hanya melacak `.env.example`. | LULUS |
 | 9 | **Tanpa Eksekusi Dinamis Berbahaya** | 0 pemakaian `eval()`, `new Function()`, dan `dangerouslySetInnerHTML` di seluruh `src/`. | LULUS |
-| 10 | **Pembatasan Endpoint Klien** | Satu-satunya `fetch()` di `src/` hanya ke `/api/extract` same-origin; tidak ada tracker atau panggilan pihak ketiga tersembunyi. | LULUS |
+| 10 | **Pembatasan Endpoint Klien** | Pemanggilan `fetch()` di `src/` hanya ke `/api/extract` dan `/api/parse-recipe` same-origin; tidak ada tracker atau panggilan pihak ketiga tersembunyi. | LULUS |
 
 ## Deploy Vercel & Pisah Key Dev vs Demo (Audit Fix U-06)
 
 - **Production URL:** `https://notarasa.vercel.app/`
-- **Verifikasi Live (2026-12-05, 360px mobile):**
-  - 4 halaman publik (`/`, `/resep`, `/belanja`, `/harga-pasar`): HTTP 200 tanpa login wall, **0 horizontal scroll (`360/360px`)**, **0 console error/warning**.
+- **Verifikasi Live (2026-12-06, 360px mobile):**
+  - 5 halaman publik (`/`, `/pesan`, `/resep`, `/belanja`, `/harga-pasar`): HTTP 200 tanpa login wall, **0 horizontal scroll (`360/360px`)**, **0 console error/warning**.
   - Alur penuh Step 1 -> Step 2 (`Rp485.050` & `Rp410.050`) -> Step 3 (Faktur DP, SPK Dapur, Daftar Belanja): **0 horizontal scroll (`360/360px`)**.
   - Live `POST https://notarasa.vercel.app/api/extract`: HTTP 200 (`gemini-3.5-flash-lite`, `source: "AI"`, ~3,9 dtk).
 

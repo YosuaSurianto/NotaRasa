@@ -28,7 +28,8 @@ export default function AppWorkspaceLayout({
             </Link>
             <span className="hidden sm:inline-block h-4 w-px bg-rule" aria-hidden="true" />
             <p className="text-xs sm:text-sm text-ink-2 truncate">
-              Acuan Pasar Beringharjo, 2 Des 2026
+              <span className="sm:hidden">Beringharjo, 2 Des 2026</span>
+              <span className="hidden sm:inline">Acuan Pasar Beringharjo, 2 Des 2026</span>
             </p>
           </div>
 

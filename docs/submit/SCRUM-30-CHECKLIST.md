@@ -1,4 +1,4 @@
-# Checklist Aset Submit & Dukungan Demo — SCRUM-30
+# Checklist Aset Submit & Dukungan Demo (SCRUM-30)
 
 > Mengacu pada **Audit fix (U-02)**: penulisan `README.md` dimiliki oleh **Dev 1**, video backup (maks. 2 menit) dimiliki oleh **Pitcher**, dan kartu ini menjadi **checklist aset submit + dukungan deck 5 menit & demo operator** oleh **Dev 2**.
 
@@ -19,9 +19,9 @@
 Jalankan semua pemeriksaan berikut di jendela **Chrome / Edge Incognito** (dan 1 kali di browser HP fisik):
 
 - [ ] Buka link repo GitHub di Incognito -> halaman kode & `README.md` terbuka penuh, diagram Mermaid ter-render.
-- [ ] Buka `https://notarasa.vercel.app/` di Incognito -> langsung masuk halaman utama (`/`) tanpa login.
-- [ ] Klik **Reset Demo** (ikon panah melingkar di kanan atas) agar `localStorage` & `sessionStorage` bersih sebelum demo dimulai.
-- [ ] Uji 4 rute (`/`, `/resep`, `/belanja`, `/harga-pasar`) di Incognito -> HTTP 200, 0 error console.
+- [ ] Buka `https://notarasa.vercel.app/` di Incognito -> Landing Page 3D terbuka mulus tanpa login, lalu klik **Mulai catat pesanan** untuk masuk ke `/pesan`.
+- [ ] Di `/pesan`, klik **Reset Demo** (ikon panah melingkar di kanan atas) agar `localStorage` & `sessionStorage` bersih sebelum demo dimulai.
+- [ ] Uji 5 rute (`/`, `/pesan`, `/resep`, `/belanja`, `/harga-pasar`) di Incognito -> HTTP 200, 0 error console.
 - [ ] Scan QR Code [qr-notarasa-live.png](qr-notarasa-live.png) menggunakan kamera HP -> mengarah tepat ke `https://notarasa.vercel.app/`.
 - [ ] Buka link video backup Pitcher di Incognito -> video dapat diputar sampai selesai, durasi `<= 02:00`.
 - [ ] Buka link deck (jika pakai link cloud) di Incognito -> tepat **5 slide**, speaker notes ada, tidak ada `[NAMA PITCHER]` yang belum diisi.
@@ -40,19 +40,19 @@ Jalankan semua pemeriksaan berikut di jendela **Chrome / Edge Incognito** (dan 1
 | Dampak & Penutup | `4:35 – 5:00` (25 dtk) | Slide 5 | Ringkasan nilai, kesiapan adopsi lokal, QR Live Web, undangan Q&A. |
 
 ### B. Cue Sheet Demo Operator (2 Menit 30 Detik)
-1. **Persiapan sebelum naik panggung:** Buka tab Incognito `https://notarasa.vercel.app/`, klik **Reset Demo**, pastikan tab `/belanja` & `/harga-pasar` tidak terkunci error. Siapkan tab cadangan video backup di desktop (hanya jika internet venue putus total).
-2. **`1:30 – 1:55` (Langkah 1 — Input):** Klik **Preset 1 (Ayam Bakar 50 box)** -> tunjukkan teks chat penuh revisi Jawa (`30 -> 60 -> 50 box`, `dus kraft`, `lalapan`, `sambal dipisah`) -> klik **Baca Pesanan** (`<200ms` dari Preset Cache, 0 kuota API).
-3. **`1:55 – 2:35` (Langkah 2 — Periksa, Revisi & Margin):**
+1. **Persiapan sebelum naik panggung:** Buka tab Incognito `https://notarasa.vercel.app/` (tampilkan Hero Landing Page 3D sekilas, lalu klik **Mulai catat pesanan** ke `/pesan`), klik **Reset Demo**, pastikan tab `/resep`, `/belanja`, & `/harga-pasar` bersih. Siapkan tab cadangan video backup di desktop (hanya jika internet venue putus total).
+2. **`1:30 - 1:55` (Langkah 1 - Input di `/pesan`):** Klik **Contoh 1: Ayam Bakar 50 box** -> tunjukkan teks chat penuh revisi Jawa (`30 -> 60 -> 50 box`, `dus kraft`, `lalapan`, `sambal dipisah`) dan 2 opsi Foto Nota (galeri & kamera langsung) -> klik **Hitung Modal Bahan** (`<200ms` dari Preset Cache, 0 kuota API).
+3. **`1:55 - 2:35` (Langkah 2 - Periksa, Revisi & Margin):**
    - Tunjukkan **Jejak Revisi Chat** (Merah coret `30 box`, `60 box` -> Hijau `50 box`) + **Kutipan WA** di tiap field.
    - Tunjukkan **Sebelum Revisi `Rp410.050` (54,4% Aman)** vs **Sesudah Revisi `Rp485.050` (46,1% Merah)**.
    - Klik tombol **Pakai Rp19.500/box** -> margin langsung kembali **50,3% (Aman)** dalam `0 ms`.
    - Centang **Sudah Ada di Rumah** pada **Beras (`Rp70.000`)** -> **Uang Belanja Pasar turun jadi `Rp415.050`**, sedangkan **Modal Bahan (HPP) tetap `Rp485.050`**.
-4. **`2:35 – 3:20` (Gerbang Manusia & Langkah 3 — 3 Dokumen Sinkron):**
+4. **`2:35 - 3:20` (Gerbang Manusia & Langkah 3 - 3 Dokumen Sinkron):**
    - Tunjukkan tombol terbit **masih terkunci** karena ada item kuning (`Tanggal kirim`, `Box kraft premium`, `Paket bumbu dan gas`, `Lalapan`).
    - Centang semua item kuning -> tombol terbuka -> klik **Terbitkan 3 Dokumen**.
    - Klik cepat 3 tab: **Faktur DP** (`Rp900.000` / `Rp975.000`, DP 50%), **SPK Dapur** (perhatikan **0 angka harga/margin**, ada kotak merah revisi & jam antar), **Daftar Belanja** (dikelompokkan per lapak pasar).
-5. **`3:20 – 4:00` (Tur Singkat `/resep`, `/belanja`, `/harga-pasar`):**
-   - Buka **`/resep`**: tunjukkan 4 resep master & tombol tambah/edit langsung.
+5. **`3:20 - 4:00` (Tur Singkat `/resep`, `/belanja`, `/harga-pasar`):**
+   - Buka **`/resep`**: tunjukkan 4 resep master, tombol edit langsung, dan panel **Pindai Catatan / Foto Resep (AI)** (`/api/parse-recipe`).
    - Buka **`/belanja`**: klik **Muat 2 Contoh Pesanan Tanggal Sama** (atau pilih 2 pesanan) -> tunjukkan bahan seperti **Beras** tergabung jadi 1 baris per lapak tanpa duplikat.
    - Buka **`/harga-pasar`**: buka panel opsional **Simulasi Lonjakan Harga**, klik **+25%** pada Ayam -> tunjukkan HPP dan margin langsung berubah instan tanpa mengubah data asli.
 

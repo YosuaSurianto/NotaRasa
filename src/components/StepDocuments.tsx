@@ -111,15 +111,17 @@ export function StepDocuments({
 
   const activeWaText = useMemo(() => {
     if (activeTab === "faktur") return fakturToWhatsApp(faktur);
-    if (activeTab === "spk") return spkToWhatsApp(spk);
+    if (activeTab === "spk") {
+      return spkToWhatsApp({ ...spk, highlights: spkDisplayHighlights });
+    }
     return shoppingToWhatsApp(shoppingDoc, "DAFTAR BELANJA PASAR", {
       orderId: order.orderId,
       menuName: order.extraction.menuName.value,
-      quantity: order.extraction.quantity.value,
+      quantity: order.quantity ?? order.extraction.quantity.value,
       deliveryDate: order.extraction.deliveryDate.value,
       deliveryTime: order.extraction.deliveryTime.value,
     });
-  }, [activeTab, faktur, spk, shoppingDoc, order]);
+  }, [activeTab, faktur, spk, spkDisplayHighlights, shoppingDoc, order]);
 
   const activeWaHref = useMemo(() => waLink(activeWaText), [activeWaText]);
   const activeTabMeta = DOC_TABS.find((t) => t.id === activeTab) ?? DOC_TABS[0];
@@ -582,7 +584,7 @@ export function StepDocuments({
                   className="font-display text-xl sm:text-2xl font-bold"
                   style={{ color: EXPORT_COLORS.ink }}
                 >
-                  {order.extraction.menuName.value} ({order.extraction.quantity.value} box)
+                  {order.extraction.menuName.value} ({order.quantity ?? order.extraction.quantity.value} box)
                 </h2>
                 <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
                   Antar {formatDateId(order.extraction.deliveryDate.value)} ·{" "}

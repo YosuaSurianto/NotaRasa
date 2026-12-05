@@ -57,8 +57,8 @@ const STEPS: ReadonlyArray<{ id: Step; label: string }> = [
   { id: 3, label: "3. Dokumen" },
 ];
 
-function sourceBadgeLabel(meta: ExtractMeta | null): string {
-  if (!meta) return "Belum diproses";
+function sourceBadgeLabel(meta: ExtractMeta | null, hasRestoredExtraction: boolean): string {
+  if (!meta) return hasRestoredExtraction ? "Tersimpan lokal" : "Belum diproses";
   if (meta.source === "PRESET_CACHE") return `Contoh cepat (${meta.latencyMs} ms)`;
   if (meta.source === "CLIENT_CACHE") return `Cache lokal (${meta.latencyMs} ms)`;
   if (meta.source === "MANUAL_FALLBACK") return "Mode isi manual";
@@ -371,7 +371,7 @@ function WorkspaceWorkbench({
     [extraction?.deliveryTime.value],
   );
 
-  const requiresPostEditCheck = hasEditedNumbers && reviewFlags.length === 0;
+  const requiresPostEditCheck = hasEditedNumbers && unresolvedReviewFlags.length === 0;
   const canPublish =
     extraction !== null &&
     beforeAfter !== null &&
@@ -381,7 +381,9 @@ function WorkspaceWorkbench({
     (!requiresPostEditCheck || postEditConfirmed);
 
   function lockGateAfterNumberEdit() {
-    setConfirmedKeys([]);
+    // Pertahankan centang OCR nota (Lapis 2) dan field yang sudah dicek pemilik agar
+    // edit harga jual/margin/overhead tidak menghapus harga nota Lapis 2 dari HPP;
+    // gerbang tetap terkunci ulang lewat postEditConfirmed sampai pemilik konfirmasi.
     setHasEditedNumbers(true);
     setPostEditConfirmed(false);
     setPublishedOrder(null);
@@ -900,7 +902,7 @@ function WorkspaceWorkbench({
             <div className="flex items-center justify-between gap-4 py-2.5">
               <dt className="text-ink-2">Sumber baca</dt>
               <dd className="nr-tabular tabular-nums text-xs font-medium text-ink-2">
-                {sourceBadgeLabel(extractMeta)}
+                {sourceBadgeLabel(extractMeta, extraction !== null)}
               </dd>
             </div>
           </dl>

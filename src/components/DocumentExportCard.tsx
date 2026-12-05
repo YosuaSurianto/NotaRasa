@@ -11,6 +11,7 @@ import {
   Loader2,
   Printer,
 } from "lucide-react";
+import { isWaLinkSafe } from "@/lib/reviewCalculator";
 
 export const EXPORT_CARD_WIDTH = 400;
 export const EXPORT_PIXEL_RATIO = 2;
@@ -248,6 +249,7 @@ export function DocumentExportCard({
   const [exportError, setExportError] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   const isIos = useSyncExternalStore(emptySubscribe, getIsIosSnapshot, () => false);
+  const waLinkSafe = isWaLinkSafe(waText);
 
   async function handleCopyWa() {
     setCopyError(null);
@@ -339,15 +341,27 @@ export function DocumentExportCard({
             )}
           </button>
 
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
-          >
-            <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>WhatsApp</span>
-          </a>
+          {waLinkSafe ? (
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>WhatsApp</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={handleCopyWa}
+              title="Teks panjang (>1.000 karakter): salin teks lalu tempel di WhatsApp agar tidak terpotong."
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 px-3 text-xs sm:text-sm font-medium text-[var(--color-warn-ink)] whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-warn-bg)] active:scale-[0.97]"
+            >
+              <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Salin untuk WA</span>
+            </button>
+          )}
 
           <button
             type="button"

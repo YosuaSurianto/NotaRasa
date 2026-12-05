@@ -372,11 +372,13 @@ export function StepInput({
   const textareaId = useId();
   const screenshotInputId = useId();
   const receiptInputId = useId();
+  const receiptCameraInputId = useId();
   const voiceInputId = useId();
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const screenshotInputRef = useRef<HTMLInputElement | null>(null);
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
+  const receiptCameraInputRef = useRef<HTMLInputElement | null>(null);
   const voiceInputRef = useRef<HTMLInputElement | null>(null);
 
   const [screenshots, setScreenshots] = useState<UploadedImageAttachment[]>([]);
@@ -415,6 +417,7 @@ export function StepInput({
     setVoiceNote(null);
     if (screenshotInputRef.current) screenshotInputRef.current.value = "";
     if (receiptInputRef.current) receiptInputRef.current.value = "";
+    if (receiptCameraInputRef.current) receiptCameraInputRef.current.value = "";
     if (voiceInputRef.current) voiceInputRef.current.value = "";
   }
 
@@ -941,11 +944,10 @@ export function StepInput({
             icon={Camera}
             label="Foto Nota"
             countText={receiptPhoto ? "1/1" : "0/1"}
-            actionText={receiptPhoto ? receiptPhoto.name : "+ Unggah nota"}
+            actionText={receiptPhoto ? receiptPhoto.name : "+ Dari galeri"}
             uploaded={receiptPhoto !== null}
             disabled={isSubmitting || isCompressing}
             accept="image/*"
-            capture="environment"
             onChange={handleReceiptChange}
           />
           <UploadSlotCard
@@ -959,6 +961,30 @@ export function StepInput({
             disabled={isSubmitting || isCompressing}
             accept="audio/*,.ogg,.mp3,.wav"
             onChange={handleVoiceChange}
+          />
+        </div>
+
+        {/* Opsi kedua khusus Foto Nota: jepret langsung kamera belakang di HP tanpa memblokir galeri */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <label
+            htmlFor={receiptCameraInputId}
+            className={[
+              "inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-medium text-ink shadow-sm transition-all hover:border-[#9A3412]/40 hover:bg-[#FAF3EB] active:scale-[0.97]",
+              isSubmitting || isCompressing ? "opacity-55 pointer-events-none" : "",
+            ].join(" ")}
+          >
+            <Camera className="h-3.5 w-3.5 shrink-0 text-[#9A3412]" aria-hidden="true" />
+            <span>Jepret foto nota langsung pakai kamera</span>
+          </label>
+          <input
+            ref={receiptCameraInputRef}
+            id={receiptCameraInputId}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            disabled={isSubmitting || isCompressing}
+            onChange={handleReceiptChange}
+            className="sr-only text-base"
           />
         </div>
       </div>
@@ -1155,8 +1181,8 @@ export function StepInput({
 
         <p className="text-xs text-ink-2 text-center sm:text-left">
           Semua angka <span className="font-semibold text-ink">Modal Bahan</span> &amp;{" "}
-          <span className="font-semibold text-ink">Uang Belanja Pasar</span> dihitung deterministik
-          memakai acuan Pasar Beringharjo, bukan ditebak AI.
+          <span className="font-semibold text-ink">Uang Belanja Pasar</span> dihitung otomatis oleh
+          sistem memakai acuan Pasar Beringharjo, bukan ditebak AI.
         </p>
       </div>
     </div>

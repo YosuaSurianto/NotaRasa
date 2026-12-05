@@ -1,18 +1,29 @@
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import {
+  AlertTriangle,
+  Camera,
   Check,
   ChefHat,
   ChevronDown,
   ChevronUp,
+  ImagePlus,
+  Loader2,
   Pencil,
   Plus,
   RotateCcw,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import { NumericInput } from "@/components/NumericInput";
+import { compressImageToUnder200KB, formatFileSize } from "@/lib/imageCompressor";
+import type {
+  ParseRecipeData,
+  ParseRecipeResponse,
+  ParsedRecipeIngredientNote,
+} from "@/types/notarasa";
 import {
   DEFAULT_RECIPES,
   MARKET_PRICES_JOGJA,
@@ -41,6 +52,24 @@ import {
 } from "@/lib/storage";
 
 const UNITS: readonly UnitType[] = ["kg", "ons", "gram", "liter", "ml", "pcs", "paket"];
+const PARSE_RECIPE_TIMEOUT_MS = 55_000;
+const SAMPLE_AI_RECIPE_TEXT =
+  "Nasi Liwet Ayam Suwir untuk 40 box, harga jual 22 ewu per box. Bahannya: beras 4 kg, ayam karkas 4 kg, santan 2 liter, bawang merah 4 ons, bawang putih 2 ons, minyak goreng 1 liter, box mika biasa 40 pcs, garam secukupnya.";
+
+interface AiDraftPhoto {
+  name: string;
+  dataUrl: string;
+  compressedBytes: number;
+  file: File;
+}
+
+interface AiDraftFeedback {
+  warnings: string[];
+  skipped: ParseRecipeData["skipped"];
+  notesById: Record<string, ParsedRecipeIngredientNote>;
+  needsReview: boolean;
+  latencyMs: number;
+}
 
 const DEFAULT_STALL_BY_INGREDIENT: ReadonlyMap<string, MarketStall> = (() => {
   const map = new Map<string, MarketStall>();
@@ -125,6 +154,17 @@ function ResepWorkspaceInner({
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [expandedRecipeIds, setExpandedRecipeIds] = useState<Record<string, boolean>>({});
 
+  // State AI Recipe Onboarding (/api/parse-recipe)
+  const [isAiPanelOpen, setIsAiPanelOpen] = useState<boolean>(false);
+  const [aiRecipeText, setAiRecipeText] = useState<string>("");
+  const [aiPhoto, setAiPhoto] = useState<AiDraftPhoto | null>(null);
+  const [isCompressingPhoto, setIsCompressingPhoto] = useState<boolean>(false);
+  const [isParsingRecipe, setIsParsingRecipe] = useState<boolean>(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiDraftFeedback, setAiDraftFeedback] = useState<AiDraftFeedback | null>(null);
+  const aiGalleryInputRef = useRef<HTMLInputElement | null>(null);
+  const aiCameraInputRef = useRef<HTMLInputElement | null>(null);
+
   function allocateRowKey(): string {
     nextRowSeqRef.current += 1;
     return `ing-row-${nextRowSeqRef.current}`;
@@ -195,6 +235,7 @@ function ResepWorkspaceInner({
   function openNewRecipeEditor() {
     setFormError(null);
     setStatusNotice(null);
+    setAiDraftFeedback(null);
     setEditingId(null);
     setDraftName("");
     setDraftPortions(50);
@@ -219,6 +260,7 @@ function ResepWorkspaceInner({
   function openEditRecipeEditor(recipe: StoredRecipe) {
     setFormError(null);
     setStatusNotice(null);
+    setAiDraftFeedback(null);
     setEditingId(recipe.id);
     setDraftName(recipe.name);
     setDraftPortions(recipe.basePortions);
@@ -232,6 +274,126 @@ function ResepWorkspaceInner({
     );
     setIsEditorOpen(true);
     scrollEditorIntoView();
+  }
+
+  async function handleAiPhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setAiError(null);
+    setIsCompressingPhoto(true);
+    try {
+      const compressed = await compressImageToUnder200KB(file);
+      setAiPhoto({
+        name: compressed.file.name,
+        dataUrl: compressed.dataUrl,
+        compressedBytes: compressed.compressedBytes,
+        file: compressed.file,
+      });
+    } catch (err) {
+      setAiError(
+        err instanceof Error
+          ? err.message
+          : "Gagal memproses foto catatan resep. Gunakan JPG, PNG, atau WebP.",
+      );
+    } finally {
+      setIsCompressingPhoto(false);
+    }
+  }
+
+  function clearAiPhoto() {
+    setAiPhoto(null);
+    if (aiGalleryInputRef.current) aiGalleryInputRef.current.value = "";
+    if (aiCameraInputRef.current) aiCameraInputRef.current.value = "";
+  }
+
+  async function handleParseRecipeWithAi() {
+    if (isParsingRecipe || isCompressingPhoto) return;
+    setAiError(null);
+    setStatusNotice(null);
+
+    if (aiRecipeText.trim() === "" && !aiPhoto) {
+      setAiError("Tulis kalimat resep santai atau unggah foto catatan resep terlebih dahulu.");
+      return;
+    }
+
+    setIsParsingRecipe(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), PARSE_RECIPE_TIMEOUT_MS);
+
+    try {
+      const formData = new FormData();
+      if (aiRecipeText.trim()) {
+        formData.append("text", aiRecipeText.trim());
+      }
+      if (aiPhoto) {
+        formData.append("photo", aiPhoto.file, aiPhoto.name);
+      }
+      const existingIds = recipes
+        .map((r) => r.id)
+        .filter((id) => /^[A-Za-z0-9_-]{1,80}$/.test(id))
+        .slice(0, 30);
+      if (existingIds.length > 0) {
+        formData.append("existingIds", JSON.stringify(existingIds));
+      }
+
+      const response = await fetch("/api/parse-recipe", {
+        method: "POST",
+        body: formData,
+        signal: controller.signal,
+      });
+
+      let parsedBody: ParseRecipeResponse | null = null;
+      try {
+        parsedBody = (await response.json()) as ParseRecipeResponse;
+      } catch {
+        parsedBody = null;
+      }
+
+      if (response.ok && parsedBody && parsedBody.ok) {
+        const { recipe, notes, skipped, warnings, needsReview } = parsedBody.data;
+        const notesById: Record<string, ParsedRecipeIngredientNote> = {};
+        for (const note of notes) {
+          notesById[note.ingredientId] = note;
+        }
+        setEditingId(null);
+        setDraftName(recipe.name);
+        setDraftPortions(recipe.basePortions);
+        setDraftSellPrice(recipe.defaultSellPrice);
+        setDraftIngredients(
+          recipe.ingredients.map((ing) => ({
+            ...ing,
+            rowKey: allocateRowKey(),
+            isCustom: !marketPriceMap.has(ing.ingredientId),
+          })),
+        );
+        setAiDraftFeedback({
+          warnings,
+          skipped,
+          notesById,
+          needsReview,
+          latencyMs: parsedBody.meta.latencyMs,
+        });
+        setFormError(null);
+        setIsEditorOpen(true);
+        setIsAiPanelOpen(false);
+        scrollEditorIntoView();
+        return;
+      }
+
+      const fallbackReason =
+        parsedBody && !parsedBody.ok && parsedBody.reason
+          ? parsedBody.reason
+          : "Pembaca resep AI sedang sibuk. Silakan isi resep secara manual lewat tombol Tambah Resep Baru.";
+      setAiError(fallbackReason);
+    } catch {
+      setAiError(
+        "Koneksi ke pembaca resep AI terputus atau melewati batas waktu. Anda tetap bisa mengisi resep secara manual.",
+      );
+    } finally {
+      window.clearTimeout(timeoutId);
+      setIsParsingRecipe(false);
+    }
   }
 
   function handleSaveRecipe() {
@@ -313,6 +475,7 @@ function ResepWorkspaceInner({
     }
 
     setIsEditorOpen(false);
+    setAiDraftFeedback(null);
     setStatusNotice(`Resep "${nextRecipe.name}" tersimpan lokal di browser.`);
   }
 
@@ -389,6 +552,200 @@ function ResepWorkspaceInner({
         </div>
       )}
 
+      {/* Panel AI Recipe Onboarding (/api/parse-recipe): teks santai atau foto catatan resep */}
+      <section
+        aria-label="Pindai resep baru pakai AI"
+        className="rounded-2xl border border-rule bg-card shadow-sm overflow-hidden"
+      >
+        <button
+          type="button"
+          aria-expanded={isAiPanelOpen}
+          onClick={() => setIsAiPanelOpen((prev) => !prev)}
+          className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-paper-2/60 active:scale-[0.99]"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-accent border border-accent/20">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <span className="block text-sm font-bold text-ink">
+                Pindai Catatan / Foto Resep (AI)
+              </span>
+              <span className="block text-xs text-ink-2">
+                Ketik kalimat resep santai atau unggah foto buku resep, AI pecah ke draf tabel siap cek
+              </span>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent whitespace-nowrap shrink-0">
+            <span>{isAiPanelOpen ? "Tutup" : "Buka"}</span>
+            {isAiPanelOpen ? (
+              <ChevronUp className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            )}
+          </span>
+        </button>
+
+        {isAiPanelOpen && (
+          <div className="border-t border-rule bg-paper-2/35 p-4 space-y-3.5 animate-step-enter">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="ai-recipe-text" className="text-xs font-semibold text-ink">
+                  Tulis resep santai (sebutkan jumlah porsi/box)
+                </label>
+                <button
+                  type="button"
+                  disabled={isParsingRecipe}
+                  onClick={() => {
+                    setAiError(null);
+                    setAiRecipeText(SAMPLE_AI_RECIPE_TEXT);
+                  }}
+                  className="inline-flex min-h-[36px] items-center rounded-lg border border-rule bg-card px-2.5 text-xs font-medium text-accent hover:bg-paper-2 active:scale-[0.97] disabled:opacity-55"
+                >
+                  Isi contoh cepat
+                </button>
+              </div>
+              <textarea
+                id="ai-recipe-text"
+                rows={3}
+                disabled={isParsingRecipe}
+                value={aiRecipeText}
+                onChange={(e) => setAiRecipeText(e.target.value)}
+                placeholder="Contoh: Nasi Liwet 40 box, jual 22 ewu/box. Beras 4 kg, ayam karkas 4 kg, santan 2 liter, bawang merah 4 ons..."
+                className="nr-input text-base resize-y min-h-[5.5rem]"
+              />
+            </div>
+
+            {/* 2 opsi foto catatan resep: Galeri atau Kamera langsung */}
+            <div className="space-y-2">
+              <span className="block text-xs font-semibold text-ink">
+                Atau unggah foto catatan buku resep (opsional, dikompres &lt;200 KB)
+              </span>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label
+                  htmlFor="ai-recipe-photo-gallery"
+                  className={[
+                    "inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-rule bg-card px-3.5 text-xs sm:text-sm font-medium text-ink shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]",
+                    isParsingRecipe || isCompressingPhoto ? "opacity-55 pointer-events-none" : "",
+                  ].join(" ")}
+                >
+                  <ImagePlus className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                  <span>Pilih Foto dari Galeri</span>
+                </label>
+                <input
+                  ref={aiGalleryInputRef}
+                  id="ai-recipe-photo-gallery"
+                  type="file"
+                  accept="image/*"
+                  disabled={isParsingRecipe || isCompressingPhoto}
+                  onChange={handleAiPhotoChange}
+                  className="sr-only"
+                />
+
+                <label
+                  htmlFor="ai-recipe-photo-camera"
+                  className={[
+                    "inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-rule bg-card px-3.5 text-xs sm:text-sm font-medium text-ink shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]",
+                    isParsingRecipe || isCompressingPhoto ? "opacity-55 pointer-events-none" : "",
+                  ].join(" ")}
+                >
+                  <Camera className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                  <span>Jepret Foto Catatan</span>
+                </label>
+                <input
+                  ref={aiCameraInputRef}
+                  id="ai-recipe-photo-camera"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  disabled={isParsingRecipe || isCompressingPhoto}
+                  onChange={handleAiPhotoChange}
+                  className="sr-only"
+                />
+              </div>
+
+              {isCompressingPhoto && (
+                <p className="inline-flex items-center gap-1.5 text-xs text-ink-2">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Memperkecil foto &lt;200 KB...</span>
+                </p>
+              )}
+
+              {aiPhoto && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-rule bg-card p-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- Pratinjau data URL lokal hasil kompresi */}
+                    <img
+                      src={aiPhoto.dataUrl}
+                      alt={`Foto catatan resep: ${aiPhoto.name}`}
+                      className="h-11 w-11 shrink-0 rounded-lg border border-rule object-cover"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-ink">{aiPhoto.name}</p>
+                      <p className="nr-tabular tabular-nums text-xs text-ink-2">
+                        {formatFileSize(aiPhoto.compressedBytes)} siap dipindai
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isParsingRecipe}
+                    onClick={clearAiPhoto}
+                    aria-label="Hapus foto catatan resep"
+                    className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-rule bg-paper-2 text-ink-2 hover:text-[var(--color-danger-ink)] active:scale-[0.97]"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {aiError && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-2.5 text-xs text-[var(--color-warn-ink)]"
+              >
+                <span className="flex items-start gap-2 min-w-0 flex-1">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
+                  <span>{aiError}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={openNewRecipeEditor}
+                  className="inline-flex min-h-[36px] shrink-0 items-center rounded-lg border border-[var(--color-warn-rule)] bg-card px-2.5 font-semibold text-ink hover:bg-paper-2"
+                >
+                  Isi manual saja
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <p className="text-xs text-ink-2">
+                Hasil pindai masuk sebagai <strong>draf</strong> dulu untuk dicek pemilik sebelum disimpan.
+              </p>
+              <button
+                type="button"
+                disabled={isParsingRecipe || isCompressingPhoto}
+                onClick={handleParseRecipeWithAi}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap shadow-sm transition-all hover:bg-[var(--color-accent-hover)] active:scale-[0.97] disabled:opacity-55"
+              >
+                {isParsingRecipe ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                    <span>Membaca resep...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Pecah Jadi Tabel Resep</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Panel Tambah / Edit Resep Langsung di UI */}
       {isEditorOpen && (
         <section
@@ -398,17 +755,49 @@ function ResepWorkspaceInner({
         >
           <div className="flex items-center justify-between gap-2 border-b border-rule pb-3">
             <h2 className="text-lg font-bold text-ink">
-              {editingId ? "Edit Resep" : "Tambah Resep Baru"}
+              {editingId ? "Edit Resep" : aiDraftFeedback ? "Draf Resep Hasil Pindai AI" : "Tambah Resep Baru"}
             </h2>
             <button
               type="button"
-              onClick={() => setIsEditorOpen(false)}
+              onClick={() => {
+                setIsEditorOpen(false);
+                setAiDraftFeedback(null);
+              }}
               aria-label="Tutup editor resep"
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-rule bg-paper-2 text-ink-2 hover:bg-paper-3 active:scale-[0.97]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
+
+          {aiDraftFeedback && (
+            <div
+              role="status"
+              className="rounded-xl border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3 text-xs text-[var(--color-warn-ink)] space-y-2"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
+                <div className="space-y-1">
+                  <p className="font-semibold text-ink">
+                    Draf siap diperiksa ({aiDraftFeedback.latencyMs} ms). Cek takaran dan satuan sebelum menekan Simpan Resep.
+                  </p>
+                  {aiDraftFeedback.warnings.length > 0 && (
+                    <ul className="list-disc pl-4 space-y-0.5 text-ink">
+                      {aiDraftFeedback.warnings.map((w, idx) => (
+                        <li key={`warn-${idx}`}>{w}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {aiDraftFeedback.skipped.length > 0 && (
+                    <p className="text-ink-2">
+                      <strong>Bahan dilewati (tanpa takaran pasti):</strong>{" "}
+                      {aiDraftFeedback.skipped.map((s) => `${s.name} (${s.reason})`).join("; ")}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="sm:col-span-3">
@@ -489,11 +878,37 @@ function ResepWorkspaceInner({
             </div>
 
             <div className="space-y-2.5">
-              {draftIngredients.map((ing, idx) => (
+              {draftIngredients.map((ing, idx) => {
+                const aiNote = aiDraftFeedback?.notesById[ing.ingredientId];
+                return (
                 <div
                   key={ing.rowKey}
-                  className="rounded-xl border border-rule bg-paper-2/50 p-3 space-y-2.5"
+                  className={[
+                    "rounded-xl border p-3 space-y-2.5",
+                    aiNote?.needsReview || aiNote?.priceSource === "MANUAL"
+                      ? "border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/45"
+                      : "border-rule bg-paper-2/50",
+                  ].join(" ")}
                 >
+                  {aiNote && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-ink-2">
+                        Kutipan: &ldquo;{aiNote.sourceQuote || ing.name}&rdquo;
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {aiNote.priceSource === "MANUAL" && (
+                          <span className="rounded-full border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2 py-0.5 font-medium text-[var(--color-warn-ink)]">
+                            Harga isi manual nanti
+                          </span>
+                        )}
+                        {aiNote.needsReview && (
+                          <span className="rounded-full border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2 py-0.5 font-semibold text-[var(--color-warn-ink)]">
+                            Perlu dicek{aiNote.reviewReason ? `: ${aiNote.reviewReason}` : ""}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1.5fr_0.8fr_0.8fr_1fr]">
                     <div className="min-w-0">
                       <label
@@ -642,7 +1057,8 @@ function ResepWorkspaceInner({
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 

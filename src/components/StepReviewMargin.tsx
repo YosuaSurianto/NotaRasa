@@ -20,10 +20,12 @@ import {
 import {
   MARKET_PRICES_JOGJA,
   PACKAGING_OPTIONS,
+  formatDateId,
   formatDecimal,
   formatPercent,
   formatRupiah,
   isSameFamily,
+  todayWibIso,
   type BeforeAfter,
   type OwnerPrice,
   type ReviewFlag,
@@ -236,6 +238,11 @@ export function StepReviewMargin({
   onPublish,
 }: StepReviewMarginProps) {
   const { before, after, deltaHpp, deltaGrossMarginPts } = beforeAfter;
+
+  const todayShortLabel = useMemo(
+    () => formatDateId(todayWibIso(new Date())).replace(/^[^,]+,\s*/, ""),
+    [],
+  );
 
   const isRecipeFlagged = extraction.matchedRecipeId === null;
   const isRecipeChecked = confirmedKeys.includes("recipe");
@@ -862,8 +869,9 @@ export function StepReviewMargin({
                   {formatRupiah(before.totalHppBahan)}
                 </p>
                 <p className="nr-tabular tabular-nums text-xs text-ink-2">
-                  {formatRupiah(before.hppPerBox)}/box · {before.quantity} box (kemasan biasa, tanpa
-                  tambahan)
+                  {formatRupiah(before.hppPerBox)}/box · {before.quantity} box (
+                  {before.packagingType === "PREMIUM" ? "kemasan premium" : "kemasan biasa"},{" "}
+                  {extraction.beforeRevisionBaseline?.hadAddons ? "dengan tambahan" : "tanpa tambahan"})
                 </p>
               </div>
 
@@ -1057,7 +1065,7 @@ export function StepReviewMargin({
 
           <div className="space-y-2">
             {after.shoppingItems.map((item) => {
-              const isYellow = item.priceLayer === "ESTIMASI" && item.needsConfirmation;
+              const isYellow = item.needsConfirmation;
               const isItemConfirmed = confirmedKeys.includes(`item:${item.ingredientId}`);
               const hasOwnerEdit =
                 ownerPrices[item.ingredientId] !== undefined ||
@@ -1096,7 +1104,7 @@ export function StepReviewMargin({
                         Sumber:{" "}
                         <strong className="text-ink">
                           {hasOwnerEdit && !/\d{4}/.test(item.sourceLabel)
-                            ? `${item.sourceLabel} (5 Des 2026)`
+                            ? `${item.sourceLabel} (${todayShortLabel})`
                             : item.sourceLabel}
                         </strong>
                         {hasOwnerEdit ? " · Diedit langsung" : ""}
@@ -1113,7 +1121,7 @@ export function StepReviewMargin({
                         </label>
                         <NumericInput
                           id={`price-${item.ingredientId}`}
-                          min={1}
+                          min={0}
                           step={100}
                           value={item.unitPrice}
                           onCommit={(nextPrice) => onIngredientPriceChange(item, nextPrice)}

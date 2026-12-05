@@ -105,12 +105,14 @@ export function SumbuGauge({
             </span>
           </button>
 
-          <Link
-            href="/pesan"
-            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-[#F5B84C] px-4 text-xs font-bold text-[#18110E] whitespace-nowrap transition-colors active:scale-[0.98] active:bg-[#FFFDF9]"
-          >
-            Coba sekarang
-          </Link>
+          {showDesktopFloatingCta && (
+            <Link
+              href="/pesan"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-[#F5B84C] px-4 text-xs font-bold text-[#18110E] whitespace-nowrap transition-colors active:scale-[0.98] active:bg-[#FFFDF9]"
+            >
+              Coba sekarang
+            </Link>
+          )}
         </div>
       </div>
 

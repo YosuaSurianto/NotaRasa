@@ -53,11 +53,11 @@
 
 ### Isi Slide
 - **Judul:** Live Demo: Dari Chat WA Penuh Revisi ke 3 Dokumen & Rekap Harian
-- **Panel Kiri — 4 Tahap Demo Langsung (Dipandu Operator):**
-  - **01 · Input (`0:25`)** — Preset 1 Ayam Bakar 50 box (`<200 ms`, 0 kuota) atau chat/foto nota/VN langsung.
-  - **02 · Periksa & Margin (`0:45`)** — Diff revisi batal merah->hijau, klik **Pakai Rp19.500/box** (`50,3%`), centang *Beras di rumah* (`Uang Belanja Rp415.050`, HPP tetap `Rp485.050`).
-  - **03 · Gerbang & 3 Dokumen (`0:40`)** — Centang item kuning -> terbitkan serentak **Faktur DP**, **SPK Dapur (tanpa harga)**, & **Daftar Belanja per Lapak**.
-  - **04 · Operasional Harian (`0:40`)** — `/resep` (CRUD 4+ resep), `/belanja` (gabung pesanan tanggal sama), `/harga-pasar` (simulasi lonjakan `+10% / +25%`).
+- **Panel Kiri - 4 Tahap Demo Langsung (Dipandu Operator):**
+  - **01 · Input di `/pesan` (`0:25`)** - Masuk dari Landing Page `/` -> klik **Mulai catat pesanan** -> pilih Contoh 1 Ayam Bakar 50 box (`<200 ms`, 0 kuota) atau chat/foto nota/VN langsung -> klik **Hitung Modal Bahan**.
+  - **02 · Periksa & Margin (`0:45`)** - Diff revisi batal merah->hijau, klik **Pakai Rp19.500/box** (`50,3%`), centang *Beras di rumah* (`Uang Belanja Rp415.050`, HPP tetap `Rp485.050`).
+  - **03 · Gerbang & 3 Dokumen (`0:40`)** - Centang item kuning -> terbitkan serentak **Faktur DP**, **SPK Dapur (tanpa harga)**, & **Daftar Belanja per Lapak**.
+  - **04 · Operasional Harian (`0:40`)** - `/resep` (CRUD 4+ resep + **Pindai Resep AI `/api/parse-recipe`**), `/belanja` (gabung pesanan tanggal sama), `/harga-pasar` (simulasi lonjakan `+10% / +25%`).
 - **Panel Kanan — QR Live Web:**
   - Gambar QR Code [qr-notarasa-live.png](qr-notarasa-live.png)
   - URL: **`https://notarasa.vercel.app/`**
@@ -66,25 +66,25 @@
 ### Speaker Notes (`1:30 – 4:00`, ~2 menit 30 detik — Cue Sheet Pitcher & Demo Operator)
 > *(Pitcher memberi isyarat ke Demo Operator; slide ini tetap tampil di belakang atau layar berpindah ke browser Incognito `https://notarasa.vercel.app/`)*
 >
-> - **[1:30–1:55 | Langkah 1 — Input]** "Silakan juri juga bisa scan QR di kanan untuk mencoba langsung tanpa login. Di layar, operator memilih contoh chat penuh revisi 50 box Ayam Bakar dan menekan **Baca Pesanan**. Hasil ekstraksi langsung muncul dalam milidetik."
+> - **[1:30-1:55 | Langkah 1 - Input]** "Silakan juri juga bisa scan QR di kanan untuk mencoba langsung tanpa login. Dari landing page Tugu Jogja, operator klik **Mulai catat pesanan** ke `/pesan`, memilih contoh chat penuh revisi 50 box Ayam Bakar dan menekan **Hitung Modal Bahan**. Hasil ekstraksi langsung muncul dalam milidetik."
 > - **[1:55–2:35 | Langkah 2 — Periksa & Margin]** "Terlihat jelas revisi batal `30 box` dan `60 box` dicoret merah, dan yang aktif `50 box` dengan kutipan sumbernya. Akibat pindah ke dus kraft dan tambah lalapan, modal bahan naik dari **Rp410.050** ke **Rp485.050**, membuat margin turun ke **46,1% merah**. Pemilik cukup klik **Pakai Rp19.500/box**, margin langsung kembali aman ke **50,3%** dalam 0 milidetik. Dan jika **Beras Rp70.000** sudah ada di rumah dan dicentang, uang belanja pasar turun ke **Rp415.050**, sementara HPP usaha tetap akurat di **Rp485.050**."
 > - **[2:35–3:20 | Langkah 3 — 3 Dokumen Sinkron]** "Selama item kuning belum dikonfirmasi, tombol terbit terkunci. Begitu pemilik centang semua item perlu dicek dan terbitkan, langsung lahir **3 dokumen dari satu sumber angka**: **Faktur DP** untuk pelanggan, **SPK Dapur** dengan kotak merah revisi & jam antar serta **nol angka harga/margin**, dan **Daftar Belanja** terkelompok per lapak pasar siap unduh PNG atau kirim WhatsApp."
-> - **[3:20–4:00 | Operasional Harian `/resep`, `/belanja`, `/harga-pasar`]** "Di menu **Resep**, pemilik dapat menambah atau mengedit takaran resep langsung dan memakainya sebagai acuan di Pesanan. Di menu **Belanja**, dua pesanan pada tanggal kirim sama digabung setelah normalisasi satuan `gram/kg` dan `ml/liter` menjadi satu daftar per lapak tanpa duplikat. Dan di **Harga Pasar**, pemilik bisa mengedit harga nota hari ini atau membuka simulasi lonjakan ayam & cabai **+10% / +25%** untuk melihat dampak instan ke HPP dan margin."
+> - **[3:20-4:00 | Operasional Harian `/resep`, `/belanja`, `/harga-pasar`]** "Di menu **Resep**, pemilik dapat menambah atau mengedit takaran resep langsung, atau memindai kalimat/foto catatan resep otomatis lewat AI (`/api/parse-recipe`) untuk dijadikan draf tabel. Di menu **Belanja**, dua pesanan pada tanggal kirim sama digabung setelah normalisasi satuan `gram/kg` dan `ml/liter` menjadi satu daftar per lapak tanpa duplikat. Dan di **Harga Pasar**, pemilik bisa mengedit harga nota hari ini atau membuka simulasi lonjakan ayam & cabai **+10% / +25%** untuk melihat dampak instan ke HPP dan margin."
 
 ---
 
 ## Slide 4 (`4:00 – 4:35`) — Kelengkapan Modul & Ketahanan Produksi
 
 ### Isi Slide
-- **Judul:** Siap Produksi: 4 Halaman Utuh, Tahan Kuota, & Lulus Guardrail
+- **Judul:** Siap Produksi: 5 Halaman Utuh, 8/8 Fitur PRD Aktif, & Lulus Guardrail
 - **4 Kartu Fakta Teknis (Sesuai Implementasi Kode):**
-  1. **4 Rute Publik Terpadu:** `/` (Pesanan 3 langkah), `/resep` (CRUD 4 resep master Jogja + resep kustom), `/belanja` (Rekap gabungan lintas pesanan tanggal sama), `/harga-pasar` (Acuan Jogja 2 Des 2026 + simulasi `+10% / +25%`).
+  1. **5 Rute Publik Terpadu:** `/` (Landing Page 3D scrollytelling), `/pesan` (Pesanan 3 langkah), `/resep` (CRUD 4 resep master Jogja + **AI Recipe Onboarding `/api/parse-recipe`**), `/belanja` (Rekap gabungan lintas pesanan tanggal sama), `/harga-pasar` (Acuan Jogja 2 Des 2026 + simulasi `+10% / +25%`).
   2. **Ketahanan Kuota Gemini & Kecepatan:** Mode produksi `AI_MODE=lite` memakai `gemini-3.5-flash-lite` (**500 RPD, 15 RPM** sesuai dashboard AI Studio) + fallback `gemini-3.6-flash` + Mode Isi Manual; ditambah Preset Cache (`<200 ms`), SHA-256 Client Cache (`sessionStorage`), dan kompresi foto `<200 KB`.
   3. **10/10 Lulus Audit Guardrail & 493 Unit Test:** Tanpa login/DB cloud (`localStorage`), tanpa bot WA live/webhook, tanpa kebocoran harga di SPK Dapur, tanpa model usang/hardcoded key.
   4. **Mobile-First 360px & Ekspor Tajam:** 0 horizontal scroll pada 360px, sticky summary bar di HP, serta ekspor PNG (`pixelRatio 2`, palet HEX aman Safari/iOS) dan cetak PDF A4.
 
 ### Speaker Notes (`4:00 – 4:35`, ~35 detik)
-> "Dari sisi kesiapan produksi, seluruh fitur inti maupun operasional (`/`, `/resep`, `/belanja`, `/harga-pasar`) sudah live di Vercel dan lulus uji 360px mobile dengan nol horizontal scroll.
+> "Dari sisi kesiapan produksi, seluruh 5 halaman publik (`/`, `/pesan`, `/resep`, `/belanja`, `/harga-pasar`) dan seluruh 8 fitur P0-P1 sudah live di Vercel dan lulus uji 360px mobile dengan nol horizontal scroll.
 >
 > Untuk ketahanan kuota demo, kami memakai model utama `gemini-3.5-flash-lite` berjatah 500 request per hari dengan fallback ke `gemini-3.6-flash` dan Mode Isi Manual, ditambah cache dua lapis dan kompresi gambar di bawah 200 KB agar aman dari batas payload Vercel Hobby."
 
@@ -97,7 +97,7 @@
 - **Panel Kiri — Nilai & Langkah Lanjut:**
   - **Hambatan Masuk Nol:** Langsung dibuka di browser HP tanpa instalasi, tanpa login, dan mendukung chat bahasa Indonesia–Jawa.
   - **Melindungi Margin Pemilik Katering:** Setiap revisi pesanan dan lonjakan bahan pokok langsung terlihat dampaknya sebelum kesepakatan DP.
-  - **Langkah Berikutnya:** Mengaktifkan alur UI *AI Recipe Onboarding* (endpoint `/api/parse-recipe` sudah siap) serta uji pemakaian langsung bersama komunitas UMKM katering di Yogyakarta.
+  - **Langkah Berikutnya:** Seluruh fitur P0 & P1 (termasuk Pindai Resep AI `/api/parse-recipe`) sudah aktif di produksi; tahap berikutnya uji pemakaian langsung bersama komunitas UMKM katering Yogyakarta & integrasi ekosistem Telkom AI Connect.
 - **Panel Kanan — QR & Kontak:**
   - QR Code [qr-notarasa-live.png](qr-notarasa-live.png)
   - **`https://notarasa.vercel.app/`**
