@@ -346,7 +346,7 @@ export function WorkspaceShell() {
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start">
       {/* Kolom Kiri: Alur Kerja Utama */}
       <section aria-label="Alur pencatatan pesanan" className="min-w-0 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-ink">
               Catat pesanan dari chat WA
@@ -369,7 +369,7 @@ export function WorkspaceShell() {
         {/* Stepper 3 Langkah (berurutan nyata, satu baris per tab) */}
         <ol
           aria-label="Tahapan pengerjaan"
-          className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2 border-b border-rule pb-3"
+          className="no-print grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2 border-b border-rule pb-3"
         >
           {STEPS.map((item) => {
             const active = step === item.id;
@@ -464,7 +464,7 @@ export function WorkspaceShell() {
       {/* Kolom Kanan (Desktop) / Panel Bawah (HP): Ringkasan Angka Real-Time */}
       <aside
         aria-label="Ringkasan modal bahan"
-        className="min-w-0 border-t border-rule pt-5 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0 space-y-4"
+        className="no-print min-w-0 border-t border-rule pt-5 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0 space-y-4"
       >
         <h2 className="text-lg font-bold text-ink">Ringkasan angka pesanan</h2>
         <dl className="divide-y divide-rule border-y border-rule text-sm">

@@ -156,11 +156,28 @@ h3,
   }
 }
 
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
+  html,
   body {
-    background: oklch(99% 0.002 95);
+    background: #ffffff !important;
+    color: #24221d !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .no-print {
     display: none !important;
+  }
+  .print-card {
+    border-color: #b2ac9c !important;
+    box-shadow: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
