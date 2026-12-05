@@ -341,6 +341,59 @@ a
     expect(res.status).toBe(400);
   });
 
+  it('boundary tanpa tanda kutip yang memuat huruf s, atau diawali s, dihitung penuh (bukan terpotong)', async () => {
+    const build = (boundary: string, parts: number): string => {
+      let body = '';
+      for (let i = 0; i < parts; i++) {
+        body += `--${boundary}\r\nContent-Disposition: form-data; name="f${i}"\r\n\r\na\r\n`;
+      }
+      body += `--${boundary}--\r\n`;
+      return body;
+    };
+    for (const boundary of ['WebKitFormBoundarysABCsDEF', 'sstart', 'AbcsXYZ']) {
+      const headers = { 'content-type': `multipart/form-data; boundary=${boundary}` };
+      const deps = { now: NOW, log: () => {} };
+      // Pembuktian: body CRLF yang sah dengan sedikit part DITERIMA, jadi penolakan di bawah memang karena hitungan
+      const ok = await handleExtract(post(build(boundary, 3) + '', headers), { ...deps, provider: okProvider() });
+      expect(ok.status, `${boundary} sah`).not.toBe(413);
+      const body = (await ok.json()) as ExtractResponse;
+      expect(body.ok === false && body.reason).not.toContain('Terlalu banyak');
+      // Terlalu banyak part ditolak dengan alasan hitungan
+      const res = await handleExtract(post(build(boundary, EXTRACT_LIMITS.maxParts + 6), headers), { ...deps, provider: neverCalled });
+      const bad = (await res.json()) as ExtractResponse;
+      expect(res.status, boundary).toBe(400);
+      expect(bad.ok === false && bad.reason, boundary).toContain('Terlalu banyak');
+    }
+  });
+
+  it('gagal tertutup: content-type bukan multipart, tanpa boundary, atau boundary ganda ditolak 400', async () => {
+    const body = '--x\r\nContent-Disposition: form-data; name="chat"\r\n\r\nhalo\r\n--x--\r\n';
+    for (const ct of [
+      'text/plain',
+      'multipart/form-data',
+      'multipart/form-data; boundary=x; boundary=y',
+      'application/json; boundary=x',
+      '',
+    ]) {
+      const res = await handleExtract(post(body, ct ? { 'content-type': ct } : {}), {
+        provider: neverCalled,
+        now: NOW,
+        log: () => {},
+      });
+      expect(res.status, ct).toBe(400);
+    }
+  });
+
+  it('boundary bertanda kutip diterima', async () => {
+    const body = '--qq\r\nContent-Disposition: form-data; name="chat"\r\n\r\npesan 5 box\r\n--qq--\r\n';
+    const res = await handleExtract(post(body, { 'content-type': 'multipart/form-data; boundary="qq"' }), {
+      provider: okProvider(),
+      now: NOW,
+      log: () => {},
+    });
+    expect(res.status).toBe(200);
+  });
+
   it('permintaan browser dari origin lain ditolak 403, origin sama dan tanpa Origin diizinkan', async () => {
     const make = (origin?: string) =>
       new Request('http://app.example/api/extract', {

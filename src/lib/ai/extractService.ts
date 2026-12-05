@@ -140,10 +140,15 @@ function isSameOrigin(request: Request): boolean {
   }
 }
 
-/** Ambil boundary dari header Content-Type multipart, atau null bila tidak ada. */
+/**
+ * Ambil boundary dari header Content-Type, atau null bila bukan multipart/form-data, boundary
+ * tidak ada, tidak terbaca, atau ganda (parser berbeda bisa memilih yang lain). Null = tolak.
+ */
 function boundaryOf(contentType: string | null): string | null {
-  const m = contentType?.match(/boundary=(?:"([^"]+)"|([^;s]+))/i);
-  return m ? (m[1] ?? m[2]) : null;
+  if (!contentType || !/^\s*multipart\/form-data\s*(;|$)/i.test(contentType)) return null;
+  const all = [...contentType.matchAll(/boundary=(?:"([^"]+)"|([^;\s]+))/gi)];
+  if (all.length !== 1) return null;
+  return all[0][1] ?? all[0][2] ?? null;
 }
 
 /**
@@ -151,9 +156,7 @@ function boundaryOf(contentType: string | null): string | null {
  * berhenti begitu melewati batas, sebelum parsing penuh. Pembatas penutup ikut terhitung, jadi
  * jumlah part = kemunculan - 1.
  */
-function countParts(bytes: Uint8Array, contentType: string | null): number {
-  const boundary = boundaryOf(contentType);
-  if (!boundary) return 0; // tanpa boundary formData() akan gagal sendiri dan jadi INVALID_INPUT
+function countParts(bytes: Uint8Array, boundary: string): number {
   const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const needle = `--${boundary}`;
   let count = 0;
@@ -263,7 +266,11 @@ export async function handleExtract(request: Request, deps: ExtractDeps = {}): P
     const bodyBytes = await readBodyLimited(request, EXTRACT_LIMITS.maxRequestBytes, deps.readTimeoutMs ?? EXTRACT_LIMITS.readTimeoutMs);
     if (bodyBytes === 'TOO_LARGE') return failure('PAYLOAD_TOO_LARGE', elapsed());
     if (bodyBytes === 'TIMEOUT') return failure('INVALID_INPUT', elapsed(), [], 'Upload terlalu lama, coba lagi dengan koneksi yang lebih stabil.');
-    if (countParts(bodyBytes, request.headers.get('content-type')) > EXTRACT_LIMITS.maxParts) {
+    // Gagal tertutup: tanpa boundary tunggal yang terbaca, jangan serahkan ke parser lain
+    const contentType = request.headers.get('content-type');
+    const boundary = boundaryOf(contentType);
+    if (!boundary) return failure('INVALID_INPUT', elapsed(), [], 'Kirim sebagai multipart/form-data dengan satu boundary.');
+    if (countParts(bodyBytes, boundary) > EXTRACT_LIMITS.maxParts) {
       return failure('INVALID_INPUT', elapsed(), [], 'Terlalu banyak bagian dalam form.');
     }
 
@@ -271,12 +278,16 @@ export async function handleExtract(request: Request, deps: ExtractDeps = {}): P
     try {
       const rebuilt = new Request(request.url, {
         method: 'POST',
-        headers: { 'content-type': request.headers.get('content-type') ?? '' },
+        headers: { 'content-type': contentType ?? '' },
         body: bodyBytes as BodyInit,
       });
       form = await rebuilt.formData();
     } catch {
       return failure('INVALID_INPUT', elapsed(), [], 'Kirim sebagai multipart/form-data.');
+    }
+    // Pertahanan berlapis: jumlah entri hasil parse runtime dicek lagi, apa pun hitungan boundary kita
+    if ([...form.keys()].length > EXTRACT_LIMITS.maxParts) {
+      return failure('INVALID_INPUT', elapsed(), [], 'Terlalu banyak bagian dalam form.');
     }
 
     const rawChat = form.get('chat');
