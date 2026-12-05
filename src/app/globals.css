@@ -87,8 +87,9 @@
   --color-danger-bg: var(--color-danger-bg);
   --color-danger-ink: var(--color-danger-ink);
   --color-danger-rule: var(--color-danger-rule);
-  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-satoshi), 'Satoshi', var(--font-plus-jakarta), sans-serif;
+  --font-body: var(--font-satoshi), 'Satoshi', var(--font-plus-jakarta), sans-serif;
+  --font-sans: var(--font-satoshi), 'Satoshi', var(--font-plus-jakarta), sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
@@ -97,7 +98,7 @@ body {
   overflow-x: clip;
   background-color: var(--color-paper);
   color: var(--color-ink);
-  font-family: var(--font-body);
+  font-family: var(--font-satoshi), 'Satoshi', var(--font-plus-jakarta), sans-serif;
   line-height: 1.55;
 }
 

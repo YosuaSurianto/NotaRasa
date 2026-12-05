@@ -337,7 +337,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
                   const v = Number.parseInt(e.target.value, 10);
                   setDraftPortions(Number.isFinite(v) && v > 0 ? v : 1);
                 }}
-                className="nr-input nr-tabular text-base"
+                className="nr-input nr-tabular tabular-nums text-base"
               />
             </div>
 
@@ -355,13 +355,13 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
                   const v = Number.parseInt(e.target.value, 10);
                   setDraftSellPrice(Number.isFinite(v) && v >= 0 ? v : 0);
                 }}
-                className="nr-input nr-tabular text-base"
+                className="nr-input nr-tabular tabular-nums text-base"
               />
             </div>
 
             <div className="rounded-xl border border-rule bg-paper-2/60 px-3 py-2 flex flex-col justify-center">
               <span className="text-xs text-ink-2">Pratinjau Modal Bahan</span>
-              <span className="nr-tabular text-sm font-bold text-ink">
+              <span className="nr-tabular tabular-nums text-sm font-bold text-ink">
                 {editorPreviewCalc
                   ? `${formatRupiah(editorPreviewCalc.totalHppBahan)} (${formatRupiah(editorPreviewCalc.hppPerBox)}/box · ${formatPercent(editorPreviewCalc.grossMarginPct)})`
                   : "-"}
@@ -443,7 +443,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
                               quantityPerBase: Number.isFinite(v) && v > 0 ? v : 0.1,
                             });
                           }}
-                          className="nr-input nr-tabular text-base"
+                          className="nr-input nr-tabular tabular-nums text-base"
                         />
                       </div>
 
@@ -583,7 +583,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
                   </div>
                   <div className="text-right shrink-0">
                     <span className="block text-xs text-ink-2">Harga jual</span>
-                    <span className="nr-tabular text-sm font-bold text-ink">
+                    <span className="nr-tabular tabular-nums text-sm font-bold text-ink">
                       {formatRupiah(recipe.defaultSellPrice)}/box
                     </span>
                   </div>
@@ -592,7 +592,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
                 <div className="grid grid-cols-2 gap-2 rounded-xl border border-rule bg-paper-2/60 px-3 py-2 text-xs">
                   <div>
                     <span className="text-ink-2 block">Modal Bahan ({recipe.basePortions} box)</span>
-                    <strong className="nr-tabular text-sm text-ink">
+                    <strong className="nr-tabular tabular-nums text-sm text-ink">
                       {formatRupiah(calc.totalHppBahan)} ({formatRupiah(calc.hppPerBox)}/box)
                     </strong>
                   </div>
@@ -600,7 +600,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
                     <span className="text-ink-2 block">Margin kotor</span>
                     <strong
                       className={[
-                        "nr-tabular text-sm",
+                        "nr-tabular tabular-nums text-sm",
                         calc.marginStatus === "PERINGATAN"
                           ? "text-[var(--color-danger-ink)]"
                           : "text-[var(--color-ok-ink)]",
@@ -627,7 +627,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
                             </span>
                           ) : null}
                         </span>
-                        <span className="nr-tabular font-semibold text-ink whitespace-nowrap">
+                        <span className="nr-tabular tabular-nums font-semibold text-ink whitespace-nowrap">
                           {formatDecimal(ing.quantityPerBase)} {ing.unit}
                         </span>
                       </li>

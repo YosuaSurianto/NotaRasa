@@ -322,7 +322,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                         const v = Number.parseInt(e.target.value, 10);
                         setSimQty(Number.isFinite(v) && v > 0 ? v : 1);
                       }}
-                      className="nr-input nr-tabular text-base"
+                      className="nr-input nr-tabular tabular-nums text-base"
                     />
                   </div>
                   <div>
@@ -339,7 +339,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                         const v = Number.parseInt(e.target.value, 10);
                         setSimSellPrice(Number.isFinite(v) && v >= 0 ? v : 0);
                       }}
-                      className="nr-input nr-tabular text-base"
+                      className="nr-input nr-tabular tabular-nums text-base"
                     />
                   </div>
                 </div>
@@ -362,7 +362,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                 <div className="rounded-xl border border-rule bg-paper-2/60 p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-ink">Daging Ayam Karkas</span>
-                    <span className="nr-tabular text-ink-2 whitespace-nowrap">
+                    <span className="nr-tabular tabular-nums text-ink-2 whitespace-nowrap">
                       {formatRupiah(Math.round(baseChickenPrice * chickenMult))}/kg
                     </span>
                   </div>
@@ -391,7 +391,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                 <div className="rounded-xl border border-rule bg-paper-2/60 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                     <span className="font-bold text-ink">Cabai Merah &amp; Rawit</span>
-                    <span className="nr-tabular text-ink-2 whitespace-nowrap">
+                    <span className="nr-tabular tabular-nums text-ink-2 whitespace-nowrap">
                       {formatRupiah(Math.round(baseCabaiBesarPrice * chiliMult))}/kg ·{" "}
                       {formatRupiah(Math.round(baseCabaiRawitPrice * chiliMult))}/kg
                     </span>
@@ -423,20 +423,20 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-rule bg-paper-2/60 p-3.5">
                 <div>
                   <span className="text-xs text-ink-2 block">Modal Bahan Normal</span>
-                  <p className="nr-tabular text-base font-bold text-ink">
+                  <p className="nr-tabular tabular-nums text-base font-bold text-ink">
                     {formatRupiah(simComparison.baseCalc.totalHppBahan)}
                   </p>
-                  <span className="nr-tabular text-xs text-ink-2">
+                  <span className="nr-tabular tabular-nums text-xs text-ink-2">
                     Margin {formatPercent(simComparison.baseCalc.grossMarginPct)}
                   </span>
                 </div>
 
                 <div>
                   <span className="text-xs text-ink-2 block">Modal Bahan Setelah Lonjakan</span>
-                  <p className="nr-tabular text-lg font-bold text-ink">
+                  <p className="nr-tabular tabular-nums text-lg font-bold text-ink">
                     {formatRupiah(simComparison.simCalc.totalHppBahan)}
                   </p>
-                  <span className="nr-tabular text-xs font-semibold text-[var(--color-danger-ink)]">
+                  <span className="nr-tabular tabular-nums text-xs font-semibold text-[var(--color-danger-ink)]">
                     {simComparison.deltaHpp > 0
                       ? `+${formatRupiah(simComparison.deltaHpp)}`
                       : simComparison.deltaHpp < 0
@@ -449,7 +449,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                   <span className="text-xs text-ink-2 block">Dampak Margin (Target 50%)</span>
                   <p
                     className={[
-                      "nr-tabular inline-flex items-center gap-1 text-lg font-bold",
+                      "nr-tabular tabular-nums inline-flex items-center gap-1 text-lg font-bold",
                       simComparison.simCalc.marginStatus === "PERINGATAN"
                         ? "text-[var(--color-danger-ink)]"
                         : "text-[var(--color-ok-ink)]",
@@ -462,7 +462,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                     )}
                     <span>{formatPercent(simComparison.simCalc.grossMarginPct)}</span>
                   </p>
-                  <span className="block nr-tabular text-xs text-ink-2">
+                  <span className="block nr-tabular tabular-nums text-xs text-ink-2">
                     {Math.abs(simComparison.deltaMarginPts) >= 0.05
                       ? `${simComparison.deltaMarginPts > 0 ? "+" : ""}${formatDecimal(simComparison.deltaMarginPts, 1)} poin · `
                       : ""}
@@ -595,7 +595,7 @@ function HargaPasarInner({ isClient }: { isClient: boolean }) {
                       );
                     }}
                     style={{ width: "7.5rem" }}
-                    className="nr-input nr-tabular text-base font-semibold"
+                    className="nr-input nr-tabular tabular-nums text-base font-semibold"
                   />
                   <span className="text-xs text-ink-2 whitespace-nowrap">/ {item.unit}</span>
                 </div>

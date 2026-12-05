@@ -322,7 +322,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                           <span className="text-sm font-bold text-ink">
                             {order.extraction.menuName.value}
                           </span>
-                          <span className="nr-tabular rounded-lg bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink">
+                          <span className="nr-tabular tabular-nums rounded-lg bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink">
                             {order.extraction.quantity.value} box
                           </span>
                         </div>
@@ -333,7 +333,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                           </strong>{" "}
                           ({order.extraction.deliveryTime.value})
                         </p>
-                        <p className="nr-tabular text-xs text-ink-2">
+                        <p className="nr-tabular tabular-nums text-xs text-ink-2">
                           Modal Bahan: <strong className="text-ink">{formatRupiah(order.totalHppBahan)}</strong>{" "}
                           · Uang Belanja:{" "}
                           <strong className="text-ink">
@@ -427,7 +427,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                     Total Item Unik
                   </p>
                   <p
-                    className="nr-tabular text-lg font-bold"
+                    className="nr-tabular tabular-nums text-lg font-bold"
                     style={{ color: EXPORT_COLORS.ink }}
                   >
                     {aggregated.lines.length} bahan
@@ -457,7 +457,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                         {group.label}
                       </h3>
                       <span
-                        className="nr-tabular text-xs font-semibold"
+                        className="nr-tabular tabular-nums text-xs font-semibold"
                         style={{ color: EXPORT_COLORS.ink2 }}
                       >
                         Belanja lapak:{" "}
@@ -488,14 +488,14 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                                   {item.name}
                                 </span>{" "}
                                 <span
-                                  className="nr-tabular text-sm font-bold"
+                                  className="nr-tabular tabular-nums text-sm font-bold"
                                   style={{ color: EXPORT_COLORS.accent }}
                                 >
                                   {item.displayQty}
                                 </span>
                               </div>
                               <span
-                                className="nr-tabular text-sm font-bold"
+                                className="nr-tabular tabular-nums text-sm font-bold"
                                 style={{ color: EXPORT_COLORS.ink }}
                               >
                                 {formatRupiah(item.subtotal)}
@@ -524,7 +524,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                     Uang Belanja Pasar Gabungan
                   </p>
                   <p
-                    className="nr-tabular text-xl font-bold"
+                    className="nr-tabular tabular-nums text-xl font-bold"
                     style={{ color: EXPORT_COLORS.accent }}
                   >
                     {formatRupiah(aggregated.totalMarketCashNeeded)}
@@ -535,7 +535,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                     Total Modal Bahan (HPP)
                   </p>
                   <p
-                    className="nr-tabular text-xl font-bold"
+                    className="nr-tabular tabular-nums text-xl font-bold"
                     style={{ color: EXPORT_COLORS.ink }}
                   >
                     {formatRupiah(aggregated.totalHppBahan)}

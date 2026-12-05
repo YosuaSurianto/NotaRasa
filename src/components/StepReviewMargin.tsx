@@ -237,7 +237,7 @@ function MarginBadge({
   return (
     <span
       className={[
-        "inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap nr-tabular",
+        "inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap nr-tabular tabular-nums",
         isOk
           ? "bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]"
           : "bg-[var(--color-danger-bg)] text-[var(--color-danger-ink)] border border-[var(--color-danger-rule)]",
@@ -516,7 +516,7 @@ export function StepReviewMargin({
               step={1}
               value={extraction.quantity.value}
               onCommit={onQuantityChange}
-              className="nr-input nr-tabular text-base font-semibold"
+              className="nr-input nr-tabular tabular-nums text-base font-semibold"
             />
             <FieldQuoteAndReview
               fieldKey="quantity"
@@ -537,7 +537,7 @@ export function StepReviewMargin({
               step={500}
               value={sellPricePerBox}
               onCommit={onSellPriceChange}
-              className="nr-input nr-tabular text-base font-semibold"
+              className="nr-input nr-tabular tabular-nums text-base font-semibold"
             />
             <FieldQuoteAndReview
               fieldKey="agreedUnitPrice"
@@ -657,7 +657,7 @@ export function StepReviewMargin({
                     type="button"
                     onClick={() => onPackagingChange(pkgType)}
                     className={[
-                      "min-h-[44px] rounded-xl border px-3 text-sm font-medium text-left transition-all active:scale-[0.97]",
+                      "min-h-[44px] rounded-xl border px-3 text-sm font-medium text-left tabular-nums transition-all active:scale-[0.97]",
                       active
                         ? "border-accent bg-[var(--color-accent-soft)] text-accent font-semibold"
                         : "border-rule bg-paper-2/60 text-ink-2 hover:bg-paper-2 hover:text-ink",
@@ -752,7 +752,7 @@ export function StepReviewMargin({
                     <div>
                       <p className="font-medium text-ink">
                         {ocr.rawName}:{" "}
-                        <span className="nr-tabular font-semibold">
+                        <span className="nr-tabular tabular-nums font-semibold">
                           {formatRupiah(ocr.unitPrice)}/{ocr.unit}
                         </span>
                       </p>
@@ -807,10 +807,10 @@ export function StepReviewMargin({
                   </span>
                   <MarginBadge status={before.marginStatus} marginPct={before.grossMarginPct} />
                 </div>
-                <p className="nr-tabular text-xl font-bold text-ink">
+                <p className="nr-tabular tabular-nums text-xl font-bold text-ink">
                   {formatRupiah(before.totalHppBahan)}
                 </p>
-                <p className="nr-tabular text-xs text-ink-2">
+                <p className="nr-tabular tabular-nums text-xs text-ink-2">
                   {formatRupiah(before.hppPerBox)}/box · {before.quantity} box (kemasan biasa, tanpa
                   tambahan)
                 </p>
@@ -832,11 +832,11 @@ export function StepReviewMargin({
                 </div>
                 <p
                   key={`after-hpp-${after.totalHppBahan}`}
-                  className="nr-tabular text-xl font-bold text-ink animate-num-flash inline-block px-1 -ml-1"
+                  className="nr-tabular tabular-nums text-xl font-bold text-ink animate-num-flash inline-block px-1 -ml-1"
                 >
                   {formatRupiah(after.totalHppBahan)}
                 </p>
-                <p className="nr-tabular text-xs text-ink-2">
+                <p className="nr-tabular tabular-nums text-xs text-ink-2">
                   {formatRupiah(after.hppPerBox)}/box · selisih{" "}
                   <strong className="text-ink">
                     {deltaHpp >= 0 ? `+${formatRupiah(deltaHpp)}` : formatRupiah(deltaHpp)}
@@ -851,13 +851,13 @@ export function StepReviewMargin({
               after.recommendedSellPricePerBox > after.sellPricePerBox && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm shadow-sm">
                   <div className="text-[var(--color-danger-ink)]">
-                    <p className="font-semibold">
+                    <p className="font-semibold tabular-nums">
                       Margin kotor ({formatPercent(after.grossMarginPct)}) di bawah target{" "}
                       {formatDecimal(targetMarginPct, 0)}%
                     </p>
                     <p className="text-xs text-ink">
                       Saran harga jual agar margin kembali aman:{" "}
-                      <strong className="nr-tabular">
+                      <strong className="nr-tabular tabular-nums">
                         {formatRupiah(after.recommendedSellPricePerBox)}/box
                       </strong>
                     </p>
@@ -865,7 +865,7 @@ export function StepReviewMargin({
                   <button
                     type="button"
                     onClick={() => onSellPriceChange(after.recommendedSellPricePerBox)}
-                    className="min-h-[44px] rounded-xl border border-[var(--color-danger-rule)] bg-card px-3.5 text-xs font-semibold text-[var(--color-danger-ink)] whitespace-nowrap hover:bg-paper-2 active:scale-[0.97] transition-all"
+                    className="min-h-[44px] rounded-xl border border-[var(--color-danger-rule)] bg-card px-3.5 text-xs font-semibold tabular-nums text-[var(--color-danger-ink)] whitespace-nowrap hover:bg-paper-2 active:scale-[0.97] transition-all"
                   >
                     Pakai {formatRupiah(after.recommendedSellPricePerBox)}/box
                   </button>
@@ -883,7 +883,7 @@ export function StepReviewMargin({
                 <label htmlFor="target-margin-input" className="text-xs font-semibold text-ink">
                   Target Margin Kotor (%)
                 </label>
-                <span className="nr-tabular text-xs font-semibold text-accent">
+                <span className="nr-tabular tabular-nums text-xs font-semibold text-accent">
                   Target: {formatDecimal(targetMarginPct, 0)}%
                 </span>
               </div>
@@ -913,7 +913,7 @@ export function StepReviewMargin({
                       onTargetMarginChange(Math.min(95, Math.max(5, parsed)));
                     }
                   }}
-                  className="nr-input nr-tabular w-24 text-base font-semibold"
+                  className="nr-input nr-tabular tabular-nums w-24 text-base font-semibold"
                 />
               </div>
             </div>
@@ -924,7 +924,7 @@ export function StepReviewMargin({
                 <span className="font-semibold text-ink-2">Margin Aktual Saat Ini</span>
                 <span
                   className={[
-                    "nr-tabular font-bold",
+                    "nr-tabular tabular-nums font-bold",
                     after.marginStatus === "PERINGATAN"
                       ? "text-[var(--color-danger-ink)]"
                       : "text-[var(--color-ok-ink)]",
@@ -974,9 +974,9 @@ export function StepReviewMargin({
                   value={overheadOptional}
                   onCommit={onOverheadAmountChange}
                   placeholder="Contoh: 200000"
-                  className="nr-input nr-tabular text-base"
+                  className="nr-input nr-tabular tabular-nums text-base"
                 />
-                <p className="nr-tabular text-xs text-ink-2">
+                <p className="nr-tabular tabular-nums text-xs text-ink-2">
                   Estimasi Laba Bersih:{" "}
                   <strong className="text-ink">
                     {formatRupiah(after.netProfit)} ({formatPercent(after.netMarginPct)})
@@ -1027,7 +1027,7 @@ export function StepReviewMargin({
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-sm text-ink">{item.name}</span>
-                        <span className="nr-tabular rounded-lg bg-paper-2 px-2 py-0.5 text-xs font-medium text-ink">
+                        <span className="nr-tabular tabular-nums rounded-lg bg-paper-2 px-2 py-0.5 text-xs font-medium text-ink">
                           {item.displayQty}
                         </span>
                         <span
@@ -1066,13 +1066,13 @@ export function StepReviewMargin({
                           step={100}
                           value={item.unitPrice}
                           onCommit={(nextPrice) => onIngredientPriceChange(item, nextPrice)}
-                          className="nr-input nr-tabular min-h-[44px] py-1.5 text-base font-medium"
+                          className="nr-input nr-tabular tabular-nums min-h-[44px] py-1.5 text-base font-medium"
                         />
                       </div>
 
                       <div className="text-right min-w-[96px]">
                         <span className="block text-xs text-ink-2">Subtotal</span>
-                        <span className="nr-tabular text-sm font-bold text-ink">
+                        <span className="nr-tabular tabular-nums text-sm font-bold text-ink">
                           {formatRupiah(item.subtotal)}
                         </span>
                       </div>
@@ -1119,7 +1119,7 @@ export function StepReviewMargin({
           <div className="grid grid-cols-1 gap-2 rounded-2xl border border-rule bg-card p-4 shadow-sm sm:grid-cols-2">
             <div>
               <span className="text-xs text-ink-2">Total Modal Bahan (HPP)</span>
-              <p className="nr-tabular text-lg font-bold text-ink">
+              <p className="nr-tabular tabular-nums text-lg font-bold text-ink">
                 {formatRupiah(after.totalHppBahan)}{" "}
                 <span className="text-xs font-normal text-ink-2">
                   ({formatRupiah(after.hppPerBox)}/box)
@@ -1128,7 +1128,7 @@ export function StepReviewMargin({
             </div>
             <div className="sm:text-right">
               <span className="text-xs text-ink-2">Uang Belanja Pasar (di luar stok rumah)</span>
-              <p className="nr-tabular text-lg font-bold text-ink">
+              <p className="nr-tabular tabular-nums text-lg font-bold text-ink">
                 {formatRupiah(after.totalMarketCashNeeded)}
               </p>
             </div>

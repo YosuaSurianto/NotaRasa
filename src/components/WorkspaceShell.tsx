@@ -806,7 +806,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
               <dt className="text-ink-2">Modal Bahan</dt>
               <dd
                 key={`hpp-${activeCalc?.totalHppBahan ?? 0}`}
-                className="nr-tabular font-semibold text-ink animate-num-flash px-1 -mr-1 text-right"
+                className="nr-tabular tabular-nums font-semibold text-ink animate-num-flash px-1 -mr-1 text-right"
               >
                 {activeCalc
                   ? `${formatRupiah(activeCalc.totalHppBahan)} (${formatRupiah(activeCalc.hppPerBox)}/box)`
@@ -818,7 +818,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
               <dd
                 key={`margin-${activeCalc?.grossMarginPct ?? 0}`}
                 className={[
-                  "nr-tabular font-semibold animate-num-flash px-1 -mr-1",
+                  "nr-tabular tabular-nums font-semibold animate-num-flash px-1 -mr-1",
                   activeCalc?.marginStatus === "PERINGATAN"
                     ? "text-[var(--color-danger-ink)]"
                     : "text-[var(--color-ok-ink)]",
@@ -833,26 +833,26 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
               <dt className="text-ink-2">Uang Belanja Pasar</dt>
               <dd
                 key={`cash-${activeCalc?.totalMarketCashNeeded ?? 0}`}
-                className="nr-tabular font-semibold text-ink animate-num-flash px-1 -mr-1"
+                className="nr-tabular tabular-nums font-semibold text-ink animate-num-flash px-1 -mr-1"
               >
                 {activeCalc ? formatRupiah(activeCalc.totalMarketCashNeeded) : "-"}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-2.5">
               <dt className="text-ink-2">Perlu Dicek</dt>
-              <dd className="nr-tabular font-medium text-ink">
+              <dd className="nr-tabular tabular-nums font-medium text-ink">
                 {`${unresolvedReviewFlags.length} item tersisa`}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-2.5">
               <dt className="text-ink-2">Revisi Batal</dt>
-              <dd className="nr-tabular font-medium text-ink">
+              <dd className="nr-tabular tabular-nums font-medium text-ink">
                 {`${cancelledRevisionCount} revisi`}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-2.5">
               <dt className="text-ink-2">Sumber baca</dt>
-              <dd className="nr-tabular text-xs font-medium text-ink-2">
+              <dd className="nr-tabular tabular-nums text-xs font-medium text-ink-2">
                 {sourceBadgeLabel(extractMeta)}
               </dd>
             </div>
@@ -878,7 +878,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
                 className="min-w-0 animate-num-flash px-1 -ml-1"
               >
                 <span className="block text-xs text-ink-2 leading-tight">Modal Bahan</span>
-                <strong className="nr-tabular block text-sm font-bold text-ink truncate">
+                <strong className="nr-tabular tabular-nums block text-sm font-bold text-ink truncate">
                   {formatRupiah(beforeAfter.after.totalHppBahan)}
                 </strong>
               </div>
@@ -890,7 +890,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
                 <span className="block text-xs text-ink-2 leading-tight">Margin</span>
                 <strong
                   className={[
-                    "nr-tabular block text-sm font-bold",
+                    "nr-tabular tabular-nums block text-sm font-bold",
                     beforeAfter.after.marginStatus === "PERINGATAN"
                       ? "text-[var(--color-danger-ink)]"
                       : "text-[var(--color-ok-ink)]",

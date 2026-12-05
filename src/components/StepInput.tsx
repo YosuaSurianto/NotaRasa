@@ -210,7 +210,7 @@ function ImageAttachmentRow({
         />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink">{attachment.name}</p>
-          <p className="nr-tabular text-xs text-ink-2">
+          <p className="nr-tabular tabular-nums text-xs text-ink-2">
             {badge} · {formatFileSize(attachment.compressedBytes)}
             {attachment.originalBytes > attachment.compressedBytes
               ? ` (dari ${formatFileSize(attachment.originalBytes)})`
@@ -756,7 +756,7 @@ export function StepInput({
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-paper-2 text-ink">
               <ImagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </span>
-            <span className="nr-tabular rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">
+            <span className="nr-tabular tabular-nums rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">
               {screenshots.length}/{MAX_SCREENSHOT_COUNT}
             </span>
           </div>
@@ -787,7 +787,7 @@ export function StepInput({
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-paper-2 text-ink">
               <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </span>
-            <span className="nr-tabular rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">
+            <span className="nr-tabular tabular-nums rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">
               {receiptPhoto ? "1/1" : "0/1"}
             </span>
           </div>
@@ -818,7 +818,7 @@ export function StepInput({
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-paper-2 text-ink">
               <FileAudio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </span>
-            <span className="nr-tabular rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">
+            <span className="nr-tabular tabular-nums rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">
               {voiceNote ? "1/1" : "VN"}
             </span>
           </div>
@@ -882,7 +882,7 @@ export function StepInput({
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="truncate text-sm font-medium text-ink">{voiceNote.name}</p>
-                    <p className="nr-tabular text-xs text-ink-2">
+                    <p className="nr-tabular tabular-nums text-xs text-ink-2">
                       Audio VN · {formatFileSize(voiceNote.sizeBytes)}
                     </p>
                     <audio controls src={voiceNote.previewUrl} className="h-8 w-full max-w-xs" />
@@ -911,7 +911,7 @@ export function StepInput({
             <span className="font-medium text-ink-2">Total ukuran data (maks. 3,5 MB)</span>
             <span
               className={[
-                "nr-tabular font-semibold",
+                "nr-tabular tabular-nums font-semibold",
                 sizeSummary.isOverLimit
                   ? "text-[var(--color-danger-ink)]"
                   : sizeSummary.isNearLimit

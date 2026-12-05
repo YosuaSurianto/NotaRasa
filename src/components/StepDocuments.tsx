@@ -325,12 +325,12 @@ export function StepDocuments({
                   <p className="text-base font-bold" style={{ color: EXPORT_COLORS.ink }}>
                     {faktur.menuName}
                   </p>
-                  <p className="nr-tabular text-sm" style={{ color: EXPORT_COLORS.ink2 }}>
+                  <p className="nr-tabular tabular-nums text-sm" style={{ color: EXPORT_COLORS.ink2 }}>
                     {faktur.quantity} box × {formatRupiah(faktur.pricePerBox)}
                   </p>
                 </div>
                 <p
-                  className="nr-tabular text-lg font-bold"
+                  className="nr-tabular tabular-nums text-lg font-bold"
                   style={{ color: EXPORT_COLORS.ink }}
                 >
                   {formatRupiah(faktur.total)}
@@ -363,7 +363,7 @@ export function StepDocuments({
               >
                 <dt style={{ color: EXPORT_COLORS.ink2 }}>Total Tagihan</dt>
                 <dd
-                  className="nr-tabular font-semibold"
+                  className="nr-tabular tabular-nums font-semibold"
                   style={{ color: EXPORT_COLORS.ink }}
                 >
                   {formatRupiah(faktur.total)}
@@ -377,7 +377,7 @@ export function StepDocuments({
                   DP {faktur.dpPct}% (Dibayar di muka)
                 </dt>
                 <dd
-                  className="nr-tabular text-base font-bold"
+                  className="nr-tabular tabular-nums text-base font-bold"
                   style={{ color: EXPORT_COLORS.okInk }}
                 >
                   {formatRupiah(faktur.dp)}
@@ -389,7 +389,7 @@ export function StepDocuments({
               >
                 <dt style={{ color: EXPORT_COLORS.ink2 }}>Sisa Pelunasan</dt>
                 <dd
-                  className="nr-tabular font-semibold"
+                  className="nr-tabular tabular-nums font-semibold"
                   style={{ color: EXPORT_COLORS.ink }}
                 >
                   {formatRupiah(faktur.remaining)}
@@ -440,7 +440,7 @@ export function StepDocuments({
                   {spk.menuName}
                 </h2>
                 <p
-                  className="mt-1 text-lg font-bold nr-tabular"
+                  className="mt-1 text-lg font-bold nr-tabular tabular-nums"
                   style={{ color: EXPORT_COLORS.accent }}
                 >
                   {spk.quantity} box
@@ -515,7 +515,7 @@ export function StepDocuments({
                       {ing.name}
                     </span>
                     <span
-                      className="nr-tabular font-bold whitespace-nowrap"
+                      className="nr-tabular tabular-nums font-bold whitespace-nowrap"
                       style={{ color: EXPORT_COLORS.ink }}
                     >
                       {ing.displayQty}
@@ -624,7 +624,7 @@ export function StepDocuments({
                       {group.label}
                     </h3>
                     <span
-                      className="nr-tabular text-xs font-semibold"
+                      className="nr-tabular tabular-nums text-xs font-semibold"
                       style={{ color: EXPORT_COLORS.ink2 }}
                     >
                       Belanja lapak:{" "}
@@ -663,7 +663,7 @@ export function StepDocuments({
                               {item.name}
                             </span>{" "}
                             <span
-                              className="nr-tabular text-sm font-medium"
+                              className="nr-tabular tabular-nums text-sm font-medium"
                               style={{ color: EXPORT_COLORS.ink2 }}
                             >
                               ({item.displayQty})
@@ -671,7 +671,7 @@ export function StepDocuments({
                           </div>
                           <span
                             className={[
-                              "nr-tabular text-sm font-bold",
+                              "nr-tabular tabular-nums text-sm font-bold",
                               item.alreadyInStock ? "line-through" : "",
                             ].join(" ")}
                             style={{
@@ -722,7 +722,7 @@ export function StepDocuments({
                   Uang Belanja Pasar (dibawa ke pasar)
                 </p>
                 <p
-                  className="nr-tabular text-xl font-bold"
+                  className="nr-tabular tabular-nums text-xl font-bold"
                   style={{ color: EXPORT_COLORS.accent }}
                 >
                   {formatRupiah(shoppingDoc.totalMarketCashNeeded)}
@@ -733,7 +733,7 @@ export function StepDocuments({
                   Modal Bahan (HPP: tidak berubah oleh stok rumah)
                 </p>
                 <p
-                  className="nr-tabular text-xl font-bold"
+                  className="nr-tabular tabular-nums text-xl font-bold"
                   style={{ color: EXPORT_COLORS.ink }}
                 >
                   {formatRupiah(shoppingDoc.totalHppBahan)}
