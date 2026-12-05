@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { DEFAULT_RECIPES } from '../../data/defaultRecipes';
 import type { ExtractErrorCode, ExtractMeta, ExtractResponse } from '../../types/notarasa';
 import { todayWibIso } from '../engine/validation';
-import { sniffMedia, toBase64, type MediaKind } from './media';
+import { boundaryOf, countParts, filesOf, isSameOrigin, readBodyLimited, readMedia } from './multipart';
 import { clientIp, type RateLimiter } from './rateLimit';
 import { buildExtractRequest, type MediaInput, type RecipeRef } from './prompts';
 import { createProvider, getAiMode, toMetaAttempts, type AIProvider } from './provider';
@@ -110,114 +110,6 @@ function failure(
   return { response: json({ ok: false, fallback: 'MANUAL', reason, meta }, STATUS[code]), code };
 }
 
-interface FileLike {
-  size: number;
-  arrayBuffer(): Promise<ArrayBuffer>;
-}
-
-function isFile(v: FormDataEntryValue | null): v is File {
-  return typeof v === 'object' && v !== null && typeof (v as unknown as FileLike).arrayBuffer === 'function';
-}
-
-/** Field file kosong (input file tanpa pilihan) dikirim browser sebagai File berukuran 0: anggap tidak ada. */
-function filesOf(form: FormData, name: string): File[] {
-  return form.getAll(name).filter(isFile).filter((f) => f.size > 0);
-}
-
-/**
- * Tolak permintaan browser dari situs lain (CSRF dan pemakaian kuota oleh halaman pihak ketiga).
- * Header Origin dikirim browser pada POST lintas-situs dan tidak bisa dipalsukan oleh skrip halaman.
- * Tanpa Origin (curl, server ke server) diizinkan: ini bukan autentikasi, hanya penutup celah browser.
- */
-function isSameOrigin(request: Request): boolean {
-  const origin = request.headers.get('origin');
-  if (!origin) return true;
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? new URL(request.url).host;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Ambil boundary dari header Content-Type, atau null bila bukan multipart/form-data, boundary
- * tidak ada, tidak terbaca, atau ganda (parser berbeda bisa memilih yang lain). Null = tolak.
- */
-function boundaryOf(contentType: string | null): string | null {
-  if (!contentType || !/^\s*multipart\/form-data\s*(;|$)/i.test(contentType)) return null;
-  const all = [...contentType.matchAll(/boundary=(?:"([^"]+)"|([^;\s]+))/gi)];
-  if (all.length !== 1) return null;
-  return all[0][1] ?? all[0][2] ?? null;
-}
-
-/**
- * Hitung part multipart dari pembatas "--boundary" (tidak peka huruf besar-kecil seperti header),
- * berhenti begitu melewati batas, sebelum parsing penuh. Pembatas penutup ikut terhitung, jadi
- * jumlah part = kemunculan - 1.
- */
-function countParts(bytes: Uint8Array, boundary: string): number {
-  const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const needle = `--${boundary}`;
-  let count = 0;
-  let from = 0;
-  while (count <= EXTRACT_LIMITS.maxParts + 1) {
-    const i = buf.indexOf(needle, from, 'latin1');
-    if (i < 0) break;
-    count += 1;
-    from = i + needle.length;
-  }
-  return Math.max(0, count - 1);
-}
-
-/**
- * Baca body dengan batas ukuran, berhenti begitu melewati batas. Header Content-Length bisa
- * tidak ada (chunked) atau bohong, jadi ukuran sebenarnya dihitung saat membaca.
- */
-async function readBodyLimited(request: Request, max: number, timeoutMs: number): Promise<Uint8Array | 'TOO_LARGE' | 'TIMEOUT'> {
-  if (!request.body) return new Uint8Array(0);
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const left = deadline - Date.now();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timedOut = new Promise<'TIMEOUT'>((resolve) => {
-      timer = setTimeout(() => resolve('TIMEOUT'), Math.max(0, left));
-    });
-    const step = await Promise.race([reader.read(), timedOut]);
-    clearTimeout(timer);
-    if (step === 'TIMEOUT') {
-      await reader.cancel().catch(() => {});
-      return 'TIMEOUT';
-    }
-    const { done, value } = step;
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(() => {});
-      return 'TOO_LARGE';
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    out.set(c, offset);
-    offset += c.byteLength;
-  }
-  return out;
-}
-
-async function readMedia(file: File, expected: MediaKind): Promise<MediaInput | null> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const sniffed = sniffMedia(bytes);
-  // Isi file yang menentukan, bukan MIME atau nama dari klien
-  if (!sniffed || sniffed.kind !== expected) return null;
-  return { mimeType: sniffed.mimeType, base64: toBase64(bytes) };
-}
-
 export async function handleExtract(request: Request, deps: ExtractDeps = {}): Promise<Response> {
   const started = Date.now();
   const elapsed = () => Date.now() - started;
@@ -270,7 +162,7 @@ export async function handleExtract(request: Request, deps: ExtractDeps = {}): P
     const contentType = request.headers.get('content-type');
     const boundary = boundaryOf(contentType);
     if (!boundary) return failure('INVALID_INPUT', elapsed(), [], 'Kirim sebagai multipart/form-data dengan satu boundary.');
-    if (countParts(bodyBytes, boundary) > EXTRACT_LIMITS.maxParts) {
+    if (countParts(bodyBytes, boundary, EXTRACT_LIMITS.maxParts) > EXTRACT_LIMITS.maxParts) {
       return failure('INVALID_INPUT', elapsed(), [], 'Terlalu banyak bagian dalam form.');
     }
 
