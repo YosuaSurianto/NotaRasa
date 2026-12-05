@@ -1,9 +1,19 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   AlertCircle,
   Camera,
+  Check,
   CheckCircle2,
   FileAudio,
   ImagePlus,
@@ -11,6 +21,7 @@ import {
   PencilLine,
   Sparkles,
   Trash2,
+  type LucideIcon,
 } from "lucide-react";
 import {
   compressImageToUnder200KB,
@@ -230,6 +241,102 @@ function ImageAttachmentRow({
         <span className="hidden sm:inline">Hapus</span>
       </button>
     </li>
+  );
+}
+
+interface UploadSlotCardProps {
+  inputId: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  icon: LucideIcon;
+  label: ReactNode;
+  countText: string;
+  actionText: string;
+  uploaded: boolean;
+  disabled: boolean;
+  accept: string;
+  multiple?: boolean;
+  capture?: "environment";
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+}
+
+function UploadSlotCard({
+  inputId,
+  inputRef,
+  icon: Icon,
+  label,
+  countText,
+  actionText,
+  uploaded,
+  disabled,
+  accept,
+  multiple,
+  capture,
+  onChange,
+}: UploadSlotCardProps) {
+  return (
+    <>
+      <label
+        htmlFor={inputId}
+        className={[
+          "flex min-h-[84px] min-w-0 cursor-pointer flex-col justify-between gap-2.5 rounded-2xl border p-3 shadow-sm transition-all active:scale-[0.97]",
+          uploaded
+            ? "border-[#2D5A27] bg-[#ECF5EB]/55 hover:bg-[#ECF5EB]/80"
+            : "border-rule bg-card hover:border-[#9A3412]/40 hover:bg-[#FAF3EB]",
+          disabled ? "opacity-55 pointer-events-none" : "",
+        ].join(" ")}
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span
+            className={[
+              "relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+              uploaded
+                ? "bg-[#2D5A27]/15 text-[#2D5A27]"
+                : "bg-[#9A3412]/10 text-[#9A3412]",
+            ].join(" ")}
+          >
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {uploaded && (
+              <span className="absolute -bottom-0.5 -right-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#2D5A27] text-[#FFFDF9] ring-1 ring-[#FFFDF9]">
+                <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden="true" />
+              </span>
+            )}
+          </span>
+          <span
+            className={[
+              "nr-tabular tabular-nums rounded-full px-2 py-0.5 text-xs font-semibold",
+              uploaded ? "bg-[#2D5A27]/15 text-[#2D5A27]" : "bg-paper-2 text-ink-2",
+            ].join(" ")}
+          >
+            {countText}
+          </span>
+        </div>
+
+        <div className="min-w-0 space-y-0.5">
+          <span className="block text-xs font-semibold text-ink whitespace-nowrap truncate">
+            {label}
+          </span>
+          <span
+            className={[
+              "block text-xs font-medium truncate",
+              uploaded ? "text-[#2D5A27]" : "text-[#9A3412]",
+            ].join(" ")}
+          >
+            {actionText}
+          </span>
+        </div>
+      </label>
+      <input
+        ref={inputRef}
+        id={inputId}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        capture={capture}
+        disabled={disabled}
+        onChange={onChange}
+        className="sr-only text-base"
+      />
+    </>
   );
 }
 
@@ -741,100 +848,58 @@ export function StepInput({
       </div>
 
       {/* Grid Upload Multimodal Ringkas: Screenshot WA (1-3), Foto Nota (1), Voice Note (1) */}
-      <div className="grid grid-cols-3 gap-2">
-        {/* 1. Screenshot Chat WA (1-3) */}
-        <label
-          htmlFor={screenshotInputId}
-          className={[
-            "flex min-h-[56px] cursor-pointer flex-col justify-between gap-1 rounded-2xl border border-rule bg-card p-2.5 shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]",
-            screenshots.length >= MAX_SCREENSHOT_COUNT || isSubmitting || isCompressing
-              ? "opacity-55 pointer-events-none"
-              : "",
-          ].join(" ")}
-        >
-          <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-paper-2 text-ink">
-              <ImagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </span>
-            <span className="nr-tabular tabular-nums rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">
-              {screenshots.length}/{MAX_SCREENSHOT_COUNT}
-            </span>
-          </div>
-          <span className="text-xs font-semibold text-ink whitespace-nowrap truncate">
-            Screenshot<span className="hidden sm:inline"> WA</span>
-          </span>
-        </label>
-        <input
-          ref={screenshotInputRef}
-          id={screenshotInputId}
-          type="file"
-          accept="image/*"
-          multiple
-          disabled={screenshots.length >= MAX_SCREENSHOT_COUNT || isSubmitting || isCompressing}
-          onChange={handleScreenshotsChange}
-          className="sr-only text-base"
-        />
-
-        {/* 2. Foto Nota Belanja (1, capture environment) */}
-        <label
-          htmlFor={receiptInputId}
-          className={[
-            "flex min-h-[56px] cursor-pointer flex-col justify-between gap-1 rounded-2xl border border-rule bg-card p-2.5 shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]",
-            isSubmitting || isCompressing ? "opacity-55 pointer-events-none" : "",
-          ].join(" ")}
-        >
-          <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-paper-2 text-ink">
-              <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </span>
-            <span className="nr-tabular tabular-nums rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">
-              {receiptPhoto ? "1/1" : "0/1"}
-            </span>
-          </div>
-          <span className="text-xs font-semibold text-ink whitespace-nowrap truncate">
-            {receiptPhoto ? "Ganti Nota" : "Foto Nota"}
-          </span>
-        </label>
-        <input
-          ref={receiptInputRef}
-          id={receiptInputId}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          disabled={isSubmitting || isCompressing}
-          onChange={handleReceiptChange}
-          className="sr-only text-base"
-        />
-
-        {/* 3. Voice Note WA (opsional) */}
-        <label
-          htmlFor={voiceInputId}
-          className={[
-            "flex min-h-[56px] cursor-pointer flex-col justify-between gap-1 rounded-2xl border border-rule bg-card p-2.5 shadow-sm transition-all hover:bg-paper-2 active:scale-[0.97]",
-            isSubmitting || isCompressing ? "opacity-55 pointer-events-none" : "",
-          ].join(" ")}
-        >
-          <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-paper-2 text-ink">
-              <FileAudio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </span>
-            <span className="nr-tabular tabular-nums rounded-full bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink-2">
-              {voiceNote ? "1/1" : "VN"}
-            </span>
-          </div>
-          <span className="text-xs font-semibold text-ink whitespace-nowrap truncate">
-            {voiceNote ? "Ganti VN" : "Voice Note"}
-          </span>
-        </label>
-        <input
-          ref={voiceInputRef}
-          id={voiceInputId}
-          type="file"
-          accept="audio/*,.ogg,.mp3,.wav"
-          disabled={isSubmitting || isCompressing}
-          onChange={handleVoiceChange}
-          className="sr-only text-base"
-        />
+      <div className="space-y-1.5">
+        <p className="text-xs text-[#6E5F55]">
+          Lampiran opsional (ketuk untuk unggah)
+        </p>
+        <div className="grid grid-cols-3 gap-2.5">
+          <UploadSlotCard
+            inputId={screenshotInputId}
+            inputRef={screenshotInputRef}
+            icon={ImagePlus}
+            label={
+              <>
+                Screenshot<span className="hidden sm:inline"> WA</span>
+              </>
+            }
+            countText={`${screenshots.length}/${MAX_SCREENSHOT_COUNT}`}
+            actionText={
+              screenshots.length > 0 ? `${screenshots.length} foto siap` : "+ Pilih foto"
+            }
+            uploaded={screenshots.length > 0}
+            disabled={
+              screenshots.length >= MAX_SCREENSHOT_COUNT || isSubmitting || isCompressing
+            }
+            accept="image/*"
+            multiple
+            onChange={handleScreenshotsChange}
+          />
+          <UploadSlotCard
+            inputId={receiptInputId}
+            inputRef={receiptInputRef}
+            icon={Camera}
+            label="Foto Nota"
+            countText={receiptPhoto ? "1/1" : "0/1"}
+            actionText={receiptPhoto ? receiptPhoto.name : "+ Unggah nota"}
+            uploaded={receiptPhoto !== null}
+            disabled={isSubmitting || isCompressing}
+            accept="image/*"
+            capture="environment"
+            onChange={handleReceiptChange}
+          />
+          <UploadSlotCard
+            inputId={voiceInputId}
+            inputRef={voiceInputRef}
+            icon={FileAudio}
+            label="Voice Note"
+            countText={voiceNote ? "1/1" : "0/1"}
+            actionText={voiceNote ? voiceNote.name : "+ Pilih audio"}
+            uploaded={voiceNote !== null}
+            disabled={isSubmitting || isCompressing}
+            accept="audio/*,.ogg,.mp3,.wav"
+            onChange={handleVoiceChange}
+          />
+        </div>
       </div>
 
       {/* Daftar Thumbnail + Nama + Ukuran + Hapus per File */}
