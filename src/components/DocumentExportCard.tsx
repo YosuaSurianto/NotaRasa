@@ -159,7 +159,7 @@ export async function exportCardToPngBlob(sourceNode: HTMLElement): Promise<Blob
       );
     }
 
-    const blob = await toBlob(clone, {
+    const renderOptions = {
       width: EXPORT_CARD_WIDTH,
       height: measuredHeight,
       pixelRatio,
@@ -174,9 +174,35 @@ export async function exportCardToPngBlob(sourceNode: HTMLElement): Promise<Blob
         margin: "0",
         boxShadow: "none",
       },
-    });
+    };
 
-    if (!blob) {
+    const isSafariLike =
+      typeof navigator !== "undefined" &&
+      /Safari/i.test(navigator.userAgent) &&
+      !/Chrome|CriOS|FxiOS|Edg|Android/i.test(navigator.userAgent);
+
+    let blob: Blob | null = null;
+    try {
+      // Safari/WebKit kadang menghasilkan blob kosong pada panggilan pertama foreignObject.
+      if (isSafariLike) {
+        await toBlob(clone, renderOptions).catch(() => null);
+        await new Promise((resolve) => window.setTimeout(resolve, 120));
+      }
+      blob = await toBlob(clone, renderOptions);
+      if (!blob || blob.size < 1024) {
+        await new Promise((resolve) => window.setTimeout(resolve, 120));
+        blob = await toBlob(clone, renderOptions);
+      }
+    } catch {
+      // Fallback bila fontEmbedCSS ditolak CORS/WebKit: coba ulang tanpa embed font eksternal.
+      blob = await toBlob(clone, {
+        ...renderOptions,
+        fontEmbedCSS: undefined,
+        skipFonts: true,
+      });
+    }
+
+    if (!blob || blob.size < 512) {
       throw new Error("Browser gagal menghasilkan gambar PNG.");
     }
     return blob;

@@ -758,20 +758,35 @@ export function waLink(text: string, phone?: string): string {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
-function orderDetails(order: StoredApprovedOrder): {
+const MONEY_IN_TEXT =
+  /\brp\s*\.?\s*\d|\d+\s*(?:rb|ribu|k)\b|\d{1,3}(?:\.\d{3})+\b(?!\s*(?:box|dus|pcs|porsi|bungkus|gram|kg|ml|liter)\b)|\b(?:juta|rupiah|dp|harga|bayar|transfer|hpp|margin|laba|profit|modal)\b/i;
+
+const MONEY_FIELD = /harga|\bdp\b|bayar|biaya|total|ongkir|diskon|tarif|uang/i;
+
+const KITCHEN_MONEY_PLACEHOLDER = '(menyebut biaya, lihat chat asli)';
+
+function kitchenSafe(text: string): string {
+  return MONEY_IN_TEXT.test(text) ? KITCHEN_MONEY_PLACEHOLDER : text;
+}
+
+function orderDetails(
+  order: StoredApprovedOrder,
+  clean: (s: string) => string = (s) => s,
+): {
   packaging: string;
   addons: string[];
   notes: string[];
 } {
   const ex = order.extraction;
   const option = PACKAGING_OPTIONS[ex.packagingType.value];
-  const note = ex.packagingNote.value.trim();
+  const note = clean(ex.packagingNote.value.trim());
   return {
     packaging: note ? `${option.label} (${note})` : option.label,
-    addons: ex.addons.map((a) => a.name),
+    addons: ex.addons.map((a) => clean(a.name)),
     notes: ex.specialNotes
       .map((n) => normalizeSpecialNote(n).text.trim())
-      .filter((t) => t.length > 0),
+      .filter((t) => t.length > 0)
+      .map((t) => clean(t)),
   };
 }
 
@@ -856,7 +871,8 @@ export interface SpkDoc {
 
 export function buildSpk(order: StoredApprovedOrder, recipe?: StoredRecipe): SpkDoc {
   const ex = order.extraction;
-  const d = orderDetails(order);
+  const d = orderDetails(order, kitchenSafe);
+  const menuName = kitchenSafe(ex.menuName.value.trim() || 'Pesanan katering');
 
   const highlights: string[] = [
     `JAM ANTAR: ${ex.deliveryTime.value || 'Belum diisi'}, ${formatDateId(ex.deliveryDate.value) || 'Belum diisi'}`,
@@ -866,6 +882,9 @@ export function buildSpk(order: StoredApprovedOrder, recipe?: StoredRecipe): Spk
   if (d.addons.length > 0) highlights.push(`TAMBAHAN: ${d.addons.join(', ')}`);
   for (const n of d.notes) highlights.push(`CATATAN: ${n}`);
   for (const r of ex.cancelledRevisions) {
+    if (MONEY_FIELD.test(r.field) || MONEY_IN_TEXT.test(r.oldValue) || MONEY_IN_TEXT.test(r.newValue)) {
+      continue;
+    }
     highlights.push(
       `REVISI ${r.field.toUpperCase()}: ${r.oldValue} sudah BATAL, jadi ${r.newValue}`,
     );
@@ -875,7 +894,7 @@ export function buildSpk(order: StoredApprovedOrder, recipe?: StoredRecipe): Spk
     'Cek semua bahan sudah lengkap',
     recipe
       ? `Masak ${recipe.name} untuk ${ex.quantity.value} porsi`
-      : `Masak ${ex.menuName.value} untuk ${ex.quantity.value} porsi`,
+      : `Masak ${menuName} untuk ${ex.quantity.value} porsi`,
     `Siapkan kemasan: ${d.packaging}`,
     ...(d.addons.length > 0 ? [`Siapkan tambahan: ${d.addons.join(', ')}`] : []),
     ...d.notes.map((n) => `Perhatikan: ${n}`),
@@ -885,7 +904,7 @@ export function buildSpk(order: StoredApprovedOrder, recipe?: StoredRecipe): Spk
 
   return {
     orderId: order.orderId,
-    menuName: ex.menuName.value,
+    menuName,
     quantity: ex.quantity.value,
     deliveryDate: ex.deliveryDate.value,
     deliveryTime: ex.deliveryTime.value,
@@ -948,11 +967,26 @@ export function buildShoppingList(items: readonly StoredShoppingLineItem[]): Sho
   };
 }
 
+export interface ShoppingWhatsAppMeta {
+  orderId: string;
+  menuName: string;
+  quantity: number;
+  deliveryDate: string;
+  deliveryTime: string;
+}
+
 export function shoppingToWhatsApp(
   doc: ShoppingListDoc,
   title = 'DAFTAR BELANJA PASAR',
+  meta?: ShoppingWhatsAppMeta,
 ): string {
-  const lines: string[] = [`*${title}*`];
+  const lines: string[] = meta
+    ? [
+        `*DAFTAR BELANJA ${meta.orderId}*`,
+        `${meta.menuName || 'Pesanan katering'}: ${meta.quantity} box`,
+        `Kirim: ${meta.deliveryDate.trim() ? formatDateId(meta.deliveryDate) : '(tanggal belum diisi)'}, ${meta.deliveryTime.trim() || '(jam belum diisi)'}`,
+      ]
+    : [`*${title}*`];
   for (const g of doc.groups) {
     lines.push('', `*${g.label}*`);
     for (const it of g.items) {

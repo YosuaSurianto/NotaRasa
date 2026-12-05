@@ -65,8 +65,14 @@ export function StepDocuments({
   const activeWaText = useMemo(() => {
     if (activeTab === "faktur") return fakturToWhatsApp(faktur);
     if (activeTab === "spk") return spkToWhatsApp(spk);
-    return shoppingToWhatsApp(shoppingDoc);
-  }, [activeTab, faktur, spk, shoppingDoc]);
+    return shoppingToWhatsApp(shoppingDoc, "DAFTAR BELANJA PASAR", {
+      orderId: order.orderId,
+      menuName: order.extraction.menuName.value,
+      quantity: order.extraction.quantity.value,
+      deliveryDate: order.extraction.deliveryDate.value,
+      deliveryTime: order.extraction.deliveryTime.value,
+    });
+  }, [activeTab, faktur, spk, shoppingDoc, order]);
 
   const activeWaHref = useMemo(() => waLink(activeWaText), [activeWaText]);
   const activeTabMeta = DOC_TABS.find((t) => t.id === activeTab) ?? DOC_TABS[0];
@@ -100,7 +106,7 @@ export function StepDocuments({
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-rule-2 bg-paper px-3 text-xs font-medium text-ink whitespace-nowrap hover:bg-paper-3"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Kembali ke periksa</span>
+            <span>Koreksi sebelum DP</span>
           </button>
           <button
             type="button"
@@ -246,8 +252,8 @@ export function StepDocuments({
                   color: EXPORT_COLORS.ink2,
                 }}
               >
-                {faktur.details.map((detail) => (
-                  <li key={detail}>• {detail}</li>
+                {faktur.details.map((detail, idx) => (
+                  <li key={`${detail}-${idx}`}>• {detail}</li>
                 ))}
               </ul>
             </div>
@@ -407,7 +413,7 @@ export function StepDocuments({
               >
                 {spk.ingredients.map((ing, idx) => (
                   <li
-                    key={ing.name}
+                    key={`${ing.name}-${idx}`}
                     className="flex items-center justify-between gap-4 py-2"
                     style={{
                       borderTop: idx > 0 ? `1px solid ${EXPORT_COLORS.rule}` : undefined,
@@ -436,7 +442,7 @@ export function StepDocuments({
                 {spk.checklist.map((stepText, idx) => {
                   const checked = checkedCookSteps.includes(idx);
                   return (
-                    <li key={stepText}>
+                    <li key={`${stepText}-${idx}`}>
                       <label
                         className="flex min-h-[44px] items-center gap-3 rounded-md border px-3 py-2 text-sm sm:text-base cursor-pointer"
                         style={{
