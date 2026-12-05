@@ -488,7 +488,15 @@ function WorkspaceWorkbench({
       prev
         ? {
             ...prev,
-            packagingType: { ...prev.packagingType, value: packagingType },
+            packagingType: {
+              ...prev.packagingType,
+              value: packagingType,
+              needsReview: false,
+            },
+            packagingNote: {
+              ...prev.packagingNote,
+              needsReview: false,
+            },
           }
         : prev,
     );
@@ -585,6 +593,19 @@ function WorkspaceWorkbench({
           : [...prev, key]
         : prev.filter((item) => item !== key),
     );
+    if (checked && (key === "field:packagingType" || key === "field:packagingNote")) {
+      setExtraction((prev) =>
+        prev
+          ? {
+              ...prev,
+              packagingNote: {
+                ...prev.packagingNote,
+                needsReview: false,
+              },
+            }
+          : prev,
+      );
+    }
   }
 
   function handlePublish() {

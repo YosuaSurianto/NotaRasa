@@ -626,6 +626,35 @@ export function StepReviewMargin({
               confirmedKeys={confirmedKeys}
               onToggleConfirmedKey={onToggleConfirmedKey}
             />
+
+            <div className="border-t border-rule pt-2.5">
+              <label htmlFor="review-packaging-note" className="mb-1 block text-xs font-semibold text-ink">
+                Catatan kemasan (opsional)
+              </label>
+              <input
+                id="review-packaging-note"
+                type="text"
+                value={extraction.packagingNote.value}
+                onChange={(e) =>
+                  onUpdateExtraction((prev) => ({
+                    ...prev,
+                    packagingNote: {
+                      ...prev.packagingNote,
+                      value: e.target.value,
+                      needsReview: false,
+                    },
+                  }))
+                }
+                placeholder="Contoh: Dus kraft tanpa stiker"
+                className="nr-input text-base"
+              />
+              <FieldQuoteAndReview
+                fieldKey="packagingNote"
+                field={extraction.packagingNote}
+                confirmedKeys={confirmedKeys}
+                onToggleConfirmedKey={onToggleConfirmedKey}
+              />
+            </div>
           </div>
         </div>
 
@@ -1118,7 +1147,9 @@ export function StepReviewMargin({
                       </span>
                     </label>
 
-                    {item.priceLayer === "ESTIMASI" && (
+                    {(item.priceLayer === "ESTIMASI" ||
+                      item.needsConfirmation ||
+                      confirmedKeys.includes(`item:${item.ingredientId}`)) && (
                       <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-[var(--color-warn-ink)] cursor-pointer">
                         <input
                           type="checkbox"
@@ -1190,17 +1221,37 @@ export function StepReviewMargin({
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-warn-bg)] text-[var(--color-warn)]">
               <Lock className="h-4 w-4" aria-hidden="true" />
             </span>
-            <div className="space-y-1.5">
+            <div className="min-w-0 flex-1 space-y-2">
               <p className="font-semibold">
                 Tombol terbit masih terkunci ({unresolvedReviewFlags.length} item Perlu Dicek)
               </p>
               <p className="text-xs text-ink">
                 Centang semua item bertanda kuning berikut sebelum menerbitkan 3 dokumen:
               </p>
-              <ul className="list-disc pl-4 text-xs text-ink space-y-0.5">
+              <ul className="space-y-1.5 text-xs text-ink">
                 {unresolvedReviewFlags.map((flag) => (
-                  <li key={flag.key}>
-                    <strong>{flag.label}</strong>: {flag.reason}
+                  <li
+                    key={flag.key}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-warn-rule)] bg-card/85 px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <strong>{flag.label}</strong>: {flag.reason}
+                    </div>
+                    {flag.blocking ? (
+                      <span className="inline-flex shrink-0 items-center rounded-lg bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger-ink)] border border-[var(--color-danger-rule)]">
+                        Perbaiki di form atas
+                      </span>
+                    ) : (
+                      <label className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-3 font-semibold text-[var(--color-warn-ink)] cursor-pointer hover:bg-[var(--color-warn-bg)]/80 active:scale-[0.97]">
+                        <input
+                          type="checkbox"
+                          checked={confirmedKeys.includes(flag.key)}
+                          onChange={(e) => onToggleConfirmedKey(flag.key, e.target.checked)}
+                          className="h-4 w-4 accent-[var(--color-accent)]"
+                        />
+                        <span>Sudah dicek</span>
+                      </label>
+                    )}
                   </li>
                 ))}
               </ul>
