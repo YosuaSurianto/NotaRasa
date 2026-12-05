@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Check,
   ChefHat,
@@ -12,6 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { NumericInput } from "@/components/NumericInput";
 import {
   DEFAULT_RECIPES,
   MARKET_PRICES_JOGJA,
@@ -24,10 +25,13 @@ import {
 } from "@/lib/reviewCalculator";
 import {
   deleteRecipe,
+  getServerStorageSnapshot,
+  getStorageSnapshot,
   hasCustomRecipes,
   loadMarketPrices,
   loadRecipes,
   resetRecipes,
+  subscribeStorage,
   upsertRecipe,
   type MarketStall,
   type StoredMarketPrice,
@@ -36,15 +40,24 @@ import {
   type UnitType,
 } from "@/lib/storage";
 
-const UNITS: readonly UnitType[] = ["kg", "gram", "liter", "ml", "pcs", "paket"];
-const emptySubscribe = () => () => {};
+const UNITS: readonly UnitType[] = ["kg", "ons", "gram", "liter", "ml", "pcs", "paket"];
 
-function useIsClient(): boolean {
-  return useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
+const DEFAULT_STALL_BY_INGREDIENT: ReadonlyMap<string, MarketStall> = (() => {
+  const map = new Map<string, MarketStall>();
+  for (const recipe of DEFAULT_RECIPES) {
+    for (const ing of recipe.ingredients) {
+      if (!map.has(ing.ingredientId)) {
+        map.set(ing.ingredientId, ing.stall);
+      }
+    }
+  }
+  map.set("box-premium", "KEMASAN");
+  return map;
+})();
+
+interface DraftIngredientRow extends StoredRecipeIngredient {
+  rowKey: string;
+  isCustom: boolean;
 }
 
 function slugifyRecipeName(name: string): string {
@@ -55,33 +68,43 @@ function slugifyRecipeName(name: string): string {
   return base || `resep-${Date.now()}`;
 }
 
-function makeEmptyIngredient(marketPrices: readonly StoredMarketPrice[]): StoredRecipeIngredient {
-  const first = marketPrices[0];
-  return {
-    ingredientId: first?.ingredientId ?? "beras",
-    name: first?.name ?? "Beras",
-    quantityPerBase: 1,
-    unit: first?.unit ?? "kg",
-    stall: "SEMBAKO",
-    fixedPerOrder: false,
-  };
-}
-
 export function ResepWorkspace() {
-  const isClient = useIsClient();
-  return <ResepWorkspaceInner key={isClient ? "client" : "ssr"} isClient={isClient} />;
+  const storageRevision = useSyncExternalStore(
+    subscribeStorage,
+    getStorageSnapshot,
+    getServerStorageSnapshot,
+  );
+  const isClient = storageRevision >= 0;
+  return (
+    <ResepWorkspaceInner
+      key={isClient ? "client" : "ssr"}
+      isClient={isClient}
+      storageRevision={storageRevision}
+    />
+  );
 }
 
-function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
-  const [recipes, setRecipes] = useState<StoredRecipe[]>(() =>
-    isClient ? loadRecipes(DEFAULT_RECIPES) : [...DEFAULT_RECIPES],
+function ResepWorkspaceInner({
+  isClient,
+  storageRevision,
+}: {
+  isClient: boolean;
+  storageRevision: number;
+}) {
+  const recipes = useMemo(
+    () => (isClient ? loadRecipes(DEFAULT_RECIPES) : [...DEFAULT_RECIPES]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision memicu muat ulang saat localStorage berubah lintas halaman/tab
+    [isClient, storageRevision],
   );
-  const [isCustomized, setIsCustomized] = useState<boolean>(() =>
-    isClient ? hasCustomRecipes() : false,
+  const isCustomized = useMemo(
+    () => (isClient ? hasCustomRecipes() : false),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision memicu muat ulang status kustomisasi
+    [isClient, storageRevision],
   );
   const marketPrices = useMemo(
     () => (isClient ? loadMarketPrices(MARKET_PRICES_JOGJA) : [...MARKET_PRICES_JOGJA]),
-    [isClient],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision memicu muat ulang harga pasar terbaru
+    [isClient, storageRevision],
   );
   const marketPriceMap = useMemo(
     () => new Map<string, StoredMarketPrice>(marketPrices.map((p) => [p.ingredientId, p])),
@@ -89,15 +112,45 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
   );
 
   // State editor tambah / edit resep langsung di UI
+  const editorSectionRef = useRef<HTMLElement | null>(null);
+  const nextRowSeqRef = useRef<number>(0);
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isEditorOpen, setIsEditorOpen] = useState<boolean>(false);
   const [draftName, setDraftName] = useState<string>("");
   const [draftPortions, setDraftPortions] = useState<number>(50);
   const [draftSellPrice, setDraftSellPrice] = useState<number>(18000);
-  const [draftIngredients, setDraftIngredients] = useState<StoredRecipeIngredient[]>([]);
+  const [draftIngredients, setDraftIngredients] = useState<DraftIngredientRow[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [expandedRecipeIds, setExpandedRecipeIds] = useState<Record<string, boolean>>({});
+
+  function allocateRowKey(): string {
+    nextRowSeqRef.current += 1;
+    return `ing-row-${nextRowSeqRef.current}`;
+  }
+
+  function makeEmptyIngredientRow(): DraftIngredientRow {
+    const first = marketPrices.find((p) => p.ingredientId === "beras") ?? marketPrices[0];
+    const id = first?.ingredientId ?? "beras";
+    return {
+      rowKey: allocateRowKey(),
+      isCustom: false,
+      ingredientId: id,
+      name: first?.name ?? "Beras",
+      quantityPerBase: 1,
+      unit: first?.unit ?? "kg",
+      stall: DEFAULT_STALL_BY_INGREDIENT.get(id) ?? "SEMBAKO",
+      fixedPerOrder: false,
+    };
+  }
+
+  function scrollEditorIntoView() {
+    if (typeof window === "undefined") return;
+    window.requestAnimationFrame(() => {
+      editorSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
 
   function toggleRecipeExpanded(recipeId: string) {
     setExpandedRecipeIds((prev) => ({ ...prev, [recipeId]: !prev[recipeId] }));
@@ -133,6 +186,12 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
     marketPriceMap,
   ]);
 
+  const unpricedCustomCount = useMemo(
+    () =>
+      editorPreviewCalc?.warnings.filter((w) => w.key.startsWith("price:")).length ?? 0,
+    [editorPreviewCalc],
+  );
+
   function openNewRecipeEditor() {
     setFormError(null);
     setStatusNotice(null);
@@ -141,8 +200,10 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
     setDraftPortions(50);
     setDraftSellPrice(18000);
     setDraftIngredients([
-      makeEmptyIngredient(marketPrices),
+      makeEmptyIngredientRow(),
       {
+        rowKey: allocateRowKey(),
+        isCustom: false,
         ingredientId: "box-biasa",
         name: "Box mika biasa",
         quantityPerBase: 50,
@@ -152,6 +213,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
       },
     ]);
     setIsEditorOpen(true);
+    scrollEditorIntoView();
   }
 
   function openEditRecipeEditor(recipe: StoredRecipe) {
@@ -161,8 +223,15 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
     setDraftName(recipe.name);
     setDraftPortions(recipe.basePortions);
     setDraftSellPrice(recipe.defaultSellPrice);
-    setDraftIngredients(recipe.ingredients.map((ing) => ({ ...ing })));
+    setDraftIngredients(
+      recipe.ingredients.map((ing) => ({
+        ...ing,
+        rowKey: allocateRowKey(),
+        isCustom: !marketPriceMap.has(ing.ingredientId),
+      })),
+    );
     setIsEditorOpen(true);
+    scrollEditorIntoView();
   }
 
   function handleSaveRecipe() {
@@ -181,14 +250,47 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
       return;
     }
 
-    const sanitizedIngredients: StoredRecipeIngredient[] = draftIngredients.map((ing) => ({
-      ingredientId: ing.ingredientId.trim() || slugifyRecipeName(ing.name),
-      name: ing.name.trim() || "Bahan kustom",
-      quantityPerBase: Number.isFinite(ing.quantityPerBase) && ing.quantityPerBase > 0 ? ing.quantityPerBase : 1,
-      unit: ing.unit,
-      stall: ing.stall,
-      fixedPerOrder: Boolean(ing.fixedPerOrder),
-    }));
+    for (let i = 0; i < draftIngredients.length; i += 1) {
+      const ing = draftIngredients[i];
+      if (!ing.name.trim()) {
+        setFormError(`Nama bahan pada baris ke-${i + 1} wajib diisi.`);
+        return;
+      }
+      if (!Number.isFinite(ing.quantityPerBase) || ing.quantityPerBase <= 0) {
+        setFormError(`Takaran bahan "${ing.name.trim()}" harus lebih dari 0.`);
+        return;
+      }
+    }
+
+    const usedIds = new Set<string>();
+    const sanitizedIngredients: StoredRecipeIngredient[] = draftIngredients.map((ing, idx) => {
+      const cleanIngName = ing.name.trim();
+      let candidateId: string;
+      if (ing.isCustom) {
+        const baseSlug = slugifyRecipeName(cleanIngName);
+        candidateId = marketPriceMap.has(baseSlug) ? `${baseSlug}-kustom` : baseSlug;
+      } else {
+        candidateId = ing.ingredientId.trim() || slugifyRecipeName(cleanIngName || `bahan-${idx + 1}`);
+      }
+
+      if (usedIds.has(candidateId)) {
+        let suffix = 2;
+        while (usedIds.has(`${candidateId}-${suffix}`)) {
+          suffix += 1;
+        }
+        candidateId = `${candidateId}-${suffix}`;
+      }
+      usedIds.add(candidateId);
+
+      return {
+        ingredientId: candidateId,
+        name: cleanIngName,
+        quantityPerBase: ing.quantityPerBase,
+        unit: ing.unit,
+        stall: ing.stall,
+        fixedPerOrder: Boolean(ing.fixedPerOrder),
+      };
+    });
 
     const baseId = editingId ?? slugifyRecipeName(cleanName);
     const id =
@@ -204,14 +306,12 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
       ingredients: sanitizedIngredients,
     };
 
-    const { recipes: updated, result } = upsertRecipe(nextRecipe, DEFAULT_RECIPES);
+    const { result } = upsertRecipe(nextRecipe, DEFAULT_RECIPES);
     if (!result.ok) {
       setFormError(result.message);
       return;
     }
 
-    setRecipes(updated);
-    setIsCustomized(true);
     setIsEditorOpen(false);
     setStatusNotice(`Resep "${nextRecipe.name}" tersimpan lokal di browser.`);
   }
@@ -221,9 +321,11 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
       setStatusNotice("Minimal harus tersisa 1 resep agar halaman pesanan tetap berfungsi.");
       return;
     }
-    const { recipes: updated } = deleteRecipe(recipe.id, DEFAULT_RECIPES);
-    setRecipes(updated);
-    setIsCustomized(true);
+    const { result } = deleteRecipe(recipe.id, DEFAULT_RECIPES);
+    if (!result.ok) {
+      setStatusNotice(result.message);
+      return;
+    }
     if (editingId === recipe.id) {
       setIsEditorOpen(false);
     }
@@ -232,13 +334,11 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
 
   function handleResetDefaultRecipes() {
     resetRecipes();
-    setRecipes([...DEFAULT_RECIPES]);
-    setIsCustomized(false);
     setIsEditorOpen(false);
     setStatusNotice("4 resep master Jogja berhasil dipulihkan.");
   }
 
-  function updateIngredientRow(index: number, patch: Partial<StoredRecipeIngredient>) {
+  function updateIngredientRow(index: number, patch: Partial<DraftIngredientRow>) {
     setDraftIngredients((prev) =>
       prev.map((row, i) => (i === index ? { ...row, ...patch } : row)),
     );
@@ -292,6 +392,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
       {/* Panel Tambah / Edit Resep Langsung di UI */}
       {isEditorOpen && (
         <section
+          ref={editorSectionRef}
           aria-label={editingId ? "Edit resep" : "Tambah resep baru"}
           className="animate-step-enter rounded-2xl border border-rule bg-card p-4 sm:p-5 shadow-sm space-y-4"
         >
@@ -328,15 +429,13 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
               <label htmlFor="recipe-portions-input" className="mb-1 block text-xs font-semibold text-ink">
                 Patokan porsi (box)
               </label>
-              <input
+              <NumericInput
                 id="recipe-portions-input"
-                type="number"
                 min={1}
+                max={10000}
+                step={1}
                 value={draftPortions}
-                onChange={(e) => {
-                  const v = Number.parseInt(e.target.value, 10);
-                  setDraftPortions(Number.isFinite(v) && v > 0 ? v : 1);
-                }}
+                onCommit={setDraftPortions}
                 className="nr-input nr-tabular tabular-nums text-base"
               />
             </div>
@@ -345,16 +444,13 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
               <label htmlFor="recipe-price-input" className="mb-1 block text-xs font-semibold text-ink">
                 Harga jual default (Rp / box)
               </label>
-              <input
+              <NumericInput
                 id="recipe-price-input"
-                type="number"
                 min={0}
+                max={10000000}
                 step={500}
                 value={draftSellPrice}
-                onChange={(e) => {
-                  const v = Number.parseInt(e.target.value, 10);
-                  setDraftSellPrice(Number.isFinite(v) && v >= 0 ? v : 0);
-                }}
+                onCommit={setDraftSellPrice}
                 className="nr-input nr-tabular tabular-nums text-base"
               />
             </div>
@@ -366,6 +462,11 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
                   ? `${formatRupiah(editorPreviewCalc.totalHppBahan)} (${formatRupiah(editorPreviewCalc.hppPerBox)}/box · ${formatPercent(editorPreviewCalc.grossMarginPct)})`
                   : "-"}
               </span>
+              {unpricedCustomCount > 0 && (
+                <span className="mt-0.5 text-xs text-[var(--color-warn-ink)]">
+                  {unpricedCustomCount} bahan kustom belum punya harga acuan (isi saat periksa pesanan).
+                </span>
+              )}
             </div>
           </div>
 
@@ -378,7 +479,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
               <button
                 type="button"
                 onClick={() =>
-                  setDraftIngredients((prev) => [...prev, makeEmptyIngredient(marketPrices)])
+                  setDraftIngredients((prev) => [...prev, makeEmptyIngredientRow()])
                 }
                 className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-rule bg-paper-2 px-3.5 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-3 active:scale-[0.97] transition-all"
               >
@@ -388,138 +489,160 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
             </div>
 
             <div className="space-y-2.5">
-              {draftIngredients.map((ing, idx) => {
-                const isKnownPrice = marketPrices.some(
-                  (p) => p.ingredientId === ing.ingredientId,
-                );
-                return (
-                  <div
-                    key={`${idx}-${ing.ingredientId}`}
-                    className="rounded-xl border border-rule bg-paper-2/50 p-3 space-y-2.5"
-                  >
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1.5fr_0.8fr_0.8fr_1fr]">
-                      <div>
-                        <label className="mb-1 block text-xs text-ink-2">Bahan (dari katalog)</label>
-                        <select
-                          value={isKnownPrice ? ing.ingredientId : "__custom__"}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (val === "__custom__") {
-                              updateIngredientRow(idx, {
-                                ingredientId: slugifyRecipeName(ing.name || `bahan-${idx + 1}`),
-                              });
-                              return;
-                            }
-                            const found = marketPriceMap.get(val);
-                            if (found) {
-                              updateIngredientRow(idx, {
-                                ingredientId: found.ingredientId,
-                                name: found.name,
-                                unit: found.unit,
-                              });
-                            }
-                          }}
-                          className="nr-input text-base"
-                        >
-                          {marketPrices.map((p) => (
-                            <option key={p.ingredientId} value={p.ingredientId}>
-                              {p.name} ({formatRupiah(p.pricePerUnit)}/{p.unit})
-                            </option>
-                          ))}
-                          <option value="__custom__">Bahan kustom lainnya…</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs text-ink-2">Takaran</label>
-                        <input
-                          type="number"
-                          min={0.01}
-                          step="any"
-                          value={ing.quantityPerBase}
-                          onChange={(e) => {
-                            const v = Number.parseFloat(e.target.value);
+              {draftIngredients.map((ing, idx) => (
+                <div
+                  key={ing.rowKey}
+                  className="rounded-xl border border-rule bg-paper-2/50 p-3 space-y-2.5"
+                >
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1.5fr_0.8fr_0.8fr_1fr]">
+                    <div className="min-w-0">
+                      <label
+                        htmlFor={`ing-catalog-${ing.rowKey}`}
+                        className="mb-1 block text-xs text-ink-2"
+                      >
+                        Bahan (dari katalog)
+                      </label>
+                      <select
+                        id={`ing-catalog-${ing.rowKey}`}
+                        value={ing.isCustom ? "__custom__" : ing.ingredientId}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === "__custom__") {
+                            const catalogEntry = marketPriceMap.get(ing.ingredientId);
+                            const nextName =
+                              catalogEntry && ing.name === catalogEntry.name ? "" : ing.name;
                             updateIngredientRow(idx, {
-                              quantityPerBase: Number.isFinite(v) && v > 0 ? v : 0.1,
+                              isCustom: true,
+                              ingredientId: `kustom-${ing.rowKey}`,
+                              name: nextName,
                             });
-                          }}
-                          className="nr-input nr-tabular tabular-nums text-base"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs text-ink-2">Satuan</label>
-                        <select
-                          value={ing.unit}
-                          onChange={(e) =>
-                            updateIngredientRow(idx, { unit: e.target.value as UnitType })
+                            return;
                           }
-                          className="nr-input text-base"
-                        >
-                          {UNITS.map((u) => (
-                            <option key={u} value={u}>
-                              {u}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs text-ink-2">Lapak Pasar</label>
-                        <select
-                          value={ing.stall}
-                          onChange={(e) =>
-                            updateIngredientRow(idx, { stall: e.target.value as MarketStall })
+                          const found = marketPriceMap.get(val);
+                          if (found) {
+                            updateIngredientRow(idx, {
+                              isCustom: false,
+                              ingredientId: found.ingredientId,
+                              name: found.name,
+                              unit: found.unit,
+                              stall:
+                                DEFAULT_STALL_BY_INGREDIENT.get(found.ingredientId) ?? ing.stall,
+                            });
                           }
-                          className="nr-input text-base"
-                        >
-                          {STALL_ORDER.map((s) => (
-                            <option key={s} value={s}>
-                              {STALL_LABEL[s]}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                        }}
+                        className="nr-input w-full min-w-0 text-base"
+                      >
+                        {marketPrices.map((p) => (
+                          <option key={p.ingredientId} value={p.ingredientId}>
+                            {p.name} ({formatRupiah(p.pricePerUnit)}/{p.unit})
+                          </option>
+                        ))}
+                        <option value="__custom__">Bahan kustom lainnya…</option>
+                      </select>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <input
-                          type="text"
-                          aria-label={`Nama tampilan bahan baris ${idx + 1}`}
-                          value={ing.name}
-                          onChange={(e) => updateIngredientRow(idx, { name: e.target.value })}
-                          placeholder="Nama bahan di daftar belanja & SPK"
-                          className="nr-input text-base sm:w-64"
-                        />
-                        <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-ink-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(ing.fixedPerOrder)}
-                            onChange={(e) =>
-                              updateIngredientRow(idx, { fixedPerOrder: e.target.checked })
-                            }
-                            className="h-4 w-4 accent-[var(--color-accent)]"
-                          />
-                          <span>Tetap per pesanan (tidak dikali porsi)</span>
-                        </label>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraftIngredients((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        disabled={draftIngredients.length <= 1}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-medium text-ink-2 hover:text-[var(--color-danger-ink)] active:scale-[0.97] disabled:opacity-45"
+                    <div className="min-w-0">
+                      <label
+                        htmlFor={`ing-qty-${ing.rowKey}`}
+                        className="mb-1 block text-xs text-ink-2"
                       >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Hapus baris</span>
-                      </button>
+                        Takaran
+                      </label>
+                      <NumericInput
+                        id={`ing-qty-${ing.rowKey}`}
+                        min={0.01}
+                        max={100000}
+                        allowDecimal
+                        value={ing.quantityPerBase}
+                        onCommit={(val) => updateIngredientRow(idx, { quantityPerBase: val })}
+                        className="nr-input nr-tabular tabular-nums text-base"
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <label
+                        htmlFor={`ing-unit-${ing.rowKey}`}
+                        className="mb-1 block text-xs text-ink-2"
+                      >
+                        Satuan
+                      </label>
+                      <select
+                        id={`ing-unit-${ing.rowKey}`}
+                        value={ing.unit}
+                        onChange={(e) =>
+                          updateIngredientRow(idx, { unit: e.target.value as UnitType })
+                        }
+                        className="nr-input w-full min-w-0 text-base"
+                      >
+                        {UNITS.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="min-w-0">
+                      <label
+                        htmlFor={`ing-stall-${ing.rowKey}`}
+                        className="mb-1 block text-xs text-ink-2"
+                      >
+                        Lapak Pasar
+                      </label>
+                      <select
+                        id={`ing-stall-${ing.rowKey}`}
+                        value={ing.stall}
+                        onChange={(e) =>
+                          updateIngredientRow(idx, { stall: e.target.value as MarketStall })
+                        }
+                        className="nr-input w-full min-w-0 text-base"
+                      >
+                        {STALL_ORDER.map((s) => (
+                          <option key={s} value={s}>
+                            {STALL_LABEL[s]}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
-                );
-              })}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+                      <input
+                        type="text"
+                        aria-label={`Nama tampilan bahan baris ${idx + 1}`}
+                        value={ing.name}
+                        onChange={(e) => updateIngredientRow(idx, { name: e.target.value })}
+                        placeholder="Nama bahan di daftar belanja & SPK"
+                        className="nr-input text-base sm:w-64"
+                      />
+                      <label className="inline-flex min-h-[44px] items-center gap-2 text-xs text-ink-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(ing.fixedPerOrder)}
+                          onChange={(e) =>
+                            updateIngredientRow(idx, { fixedPerOrder: e.target.checked })
+                          }
+                          className="h-4 w-4 accent-[var(--color-accent)]"
+                        />
+                        <span>Tetap per pesanan (tidak dikali porsi)</span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraftIngredients((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      disabled={draftIngredients.length <= 1}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rule bg-card px-3 text-xs font-medium text-ink-2 hover:text-[var(--color-danger-ink)] active:scale-[0.97] disabled:opacity-45"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Hapus baris</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 

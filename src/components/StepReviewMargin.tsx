@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
+import { NumericInput } from "@/components/NumericInput";
 import {
   AlertCircle,
   AlertTriangle,
@@ -17,15 +18,22 @@ import {
   type TimeValidationResult,
 } from "@/lib/dateTimeParser";
 import {
+  MARKET_PRICES_JOGJA,
   PACKAGING_OPTIONS,
   formatDecimal,
   formatPercent,
   formatRupiah,
+  isSameFamily,
   type BeforeAfter,
   type OwnerPrice,
   type ReviewFlag,
 } from "@/lib/reviewCalculator";
 import {
+  buildReceiptCandidates,
+  matchReceiptIngredientId,
+} from "@/lib/receiptMatcher";
+import {
+  loadMarketPrices,
   normalizeSpecialNote,
   type PackagingType,
   type PriceLayer,
@@ -163,69 +171,6 @@ function SectionHeading({
   );
 }
 
-function NumericInput({
-  id,
-  ariaLabel,
-  value,
-  min,
-  max,
-  step,
-  placeholder,
-  className,
-  onCommit,
-}: {
-  id?: string;
-  ariaLabel?: string;
-  value: number;
-  min: number;
-  max?: number;
-  step?: number;
-  placeholder?: string;
-  className?: string;
-  onCommit: (next: number) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const displayValue = draft !== null ? draft : String(value);
-
-  return (
-    <input
-      id={id}
-      aria-label={ariaLabel}
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      step={step}
-      value={displayValue}
-      placeholder={placeholder}
-      onFocus={() => setDraft(String(value))}
-      onChange={(e) => {
-        const raw = e.target.value;
-        setDraft(raw);
-        if (raw.trim() === "") {
-          return;
-        }
-        const parsed = Number.parseInt(raw, 10);
-        if (Number.isFinite(parsed) && parsed >= min && (max === undefined || parsed <= max)) {
-          onCommit(parsed);
-        }
-      }}
-      onBlur={() => {
-        if (draft !== null) {
-          const parsed = Number.parseInt(draft, 10);
-          if (Number.isFinite(parsed) && parsed >= min && (max === undefined || parsed <= max)) {
-            if (parsed !== value) {
-              onCommit(parsed);
-            }
-          }
-          setDraft(null);
-        }
-      }}
-      className={className}
-    />
-  );
-}
-
 function MarginBadge({
   status,
   marginPct,
@@ -296,6 +241,13 @@ export function StepReviewMargin({
   const isRecipeChecked = confirmedKeys.includes("recipe");
   const clampMarginBar = Math.max(0, Math.min(100, after.grossMarginPct));
   const clampTargetLine = Math.max(0, Math.min(100, targetMarginPct));
+  const receiptCandidates = useMemo(() => {
+    const prices =
+      typeof window === "undefined"
+        ? MARKET_PRICES_JOGJA
+        : loadMarketPrices(MARKET_PRICES_JOGJA);
+    return buildReceiptCandidates(selectedRecipe, prices);
+  }, [selectedRecipe]);
 
   return (
     <div className="space-y-7 pt-2">
@@ -738,46 +690,116 @@ export function StepReviewMargin({
 
         {/* Item Nota Buram / OCR Foto Nota */}
         {extraction.ocrReceiptItems.length > 0 && (
-          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-              Bacaan Foto Nota Supplier ({extraction.ocrReceiptItems.length} item)
-            </p>
+          <div className="rounded-2xl border border-rule bg-card p-3.5 shadow-sm space-y-2.5">
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                Bacaan Foto Nota Supplier ({extraction.ocrReceiptItems.length} item)
+              </p>
+              <p className="text-xs text-ink-2">
+                Cocokkan bahan lalu centang untuk memakai harga nota ke Modal Bahan (Lapis 2).
+              </p>
+            </div>
             <ul className="divide-y divide-rule text-sm">
               {extraction.ocrReceiptItems.map((ocr, idx) => {
                 const needsCheck = ocr.isBlurry || ocr.confidence === "LOW";
                 const ocrKey = `ocr:${idx}`;
                 const checked = confirmedKeys.includes(ocrKey);
+                const selectedIngredientId =
+                  ocr.matchedIngredientId ??
+                  matchReceiptIngredientId(ocr, receiptCandidates) ??
+                  "";
+                const selectedCandidate = receiptCandidates.find(
+                  (c) => c.ingredientId === selectedIngredientId,
+                );
+                const unitCompatible = selectedCandidate
+                  ? isSameFamily(ocr.unit, selectedCandidate.unit)
+                  : true;
                 return (
-                  <li key={ocrKey} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <div>
-                      <p className="font-medium text-ink">
-                        {ocr.rawName}:{" "}
-                        <span className="nr-tabular tabular-nums font-semibold">
-                          {formatRupiah(ocr.unitPrice)}/{ocr.unit}
-                        </span>
-                      </p>
-                      {needsCheck ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2 py-0.5 text-xs font-medium text-[var(--color-warn-ink)]">
-                          <AlertTriangle className="h-3 w-3 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
-                          Tulisan nota buram / ragu · Perlu Dicek
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[var(--color-ok-ink)] font-medium">
-                          Terbaca jelas (Lapis 2 · Nota UMKM)
-                        </span>
-                      )}
-                    </div>
-                    {needsCheck && (
+                  <li key={ocrKey} className="space-y-2 py-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-medium text-ink">
+                          {ocr.rawName}:{" "}
+                          <span className="nr-tabular tabular-nums font-semibold">
+                            {formatRupiah(ocr.unitPrice)}/{ocr.unit}
+                          </span>
+                        </p>
+                        {needsCheck ? (
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2 py-0.5 text-xs font-medium text-[var(--color-warn-ink)]">
+                            <AlertTriangle className="h-3 w-3 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
+                            Tulisan nota buram / ragu · Perlu Dicek
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[var(--color-ok-ink)] font-medium">
+                            Terbaca jelas (Lapis 2 · Nota UMKM)
+                          </span>
+                        )}
+                      </div>
+
                       <label className="inline-flex min-h-[44px] items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={(e) => onToggleConfirmedKey(ocrKey, e.target.checked)}
+                          onChange={(e) => {
+                            const nextChecked = e.target.checked;
+                            if (nextChecked && !ocr.matchedIngredientId && selectedIngredientId) {
+                              onUpdateExtraction((prev) => ({
+                                ...prev,
+                                ocrReceiptItems: prev.ocrReceiptItems.map((item, i) =>
+                                  i === idx
+                                    ? { ...item, matchedIngredientId: selectedIngredientId }
+                                    : item,
+                                ),
+                              }));
+                            }
+                            onToggleConfirmedKey(ocrKey, nextChecked);
+                          }}
                           className="h-4 w-4 accent-[var(--color-accent)]"
                         />
-                        <span>Konfirmasi harga nota ini</span>
+                        <span>
+                          {needsCheck ? "Konfirmasi harga nota ini" : "Pakai harga nota ini (Lapis 2)"}
+                        </span>
                       </label>
-                    )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <label htmlFor={`ocr-match-${idx}`} className="text-ink-2 shrink-0">
+                        Terapkan ke bahan:
+                      </label>
+                      <select
+                        id={`ocr-match-${idx}`}
+                        aria-label={`Cocokkan bahan untuk ${ocr.rawName}`}
+                        value={selectedIngredientId}
+                        onChange={(e) => {
+                          const nextId = e.target.value || undefined;
+                          onUpdateExtraction((prev) => ({
+                            ...prev,
+                            ocrReceiptItems: prev.ocrReceiptItems.map((item, i) =>
+                              i === idx ? { ...item, matchedIngredientId: nextId } : item,
+                            ),
+                          }));
+                        }}
+                        className="nr-input py-1.5 text-base sm:max-w-xs"
+                      >
+                        <option value="">-- Tidak dihubungkan ke bahan resep --</option>
+                        {receiptCandidates.map((cand) => (
+                          <option key={cand.ingredientId} value={cand.ingredientId}>
+                            {cand.name} ({cand.unit})
+                            {cand.inActiveRecipe ? " · di resep" : ""}
+                          </option>
+                        ))}
+                      </select>
+                      {selectedCandidate && !unitCompatible && (
+                        <span className="text-[var(--color-danger-ink)] font-medium">
+                          Satuan nota ({ocr.unit}) beda keluarga dengan {selectedCandidate.unit}.
+                        </span>
+                      )}
+                      {selectedCandidate && unitCompatible && !selectedCandidate.inActiveRecipe && (
+                        <span className="text-ink-2">
+                          Tidak dipakai di resep aktif saat ini.
+                        </span>
+                      )}
+                    </div>
                   </li>
                 );
               })}

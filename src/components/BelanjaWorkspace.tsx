@@ -15,37 +15,30 @@ import {
   DEFAULT_RECIPES,
   MARKET_PRICES_JOGJA,
   aggregateShopping,
+  aggregatedToWhatsApp,
   buildApprovedOrder,
   calculateOrder,
   canBatch,
   formatDateId,
   formatRupiah,
-  shoppingToWhatsApp,
   waLink,
   type AggregatedShoppingLine,
 } from "@/lib/reviewCalculator";
 import {
   deleteOrder,
   generateNextOrderId,
+  getServerStorageSnapshot,
+  getStorageSnapshot,
   loadMarketPrices,
   loadOrders,
   loadRecipes,
+  subscribeStorage,
   updateOrderStatus,
   upsertOrder,
   type OrderStatus,
   type StoredApprovedOrder,
   type StoredMarketPrice,
 } from "@/lib/storage";
-
-const emptySubscribe = () => () => {};
-
-function useIsClient(): boolean {
-  return useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
-}
 
 const ORDER_STATUS_LABEL: Readonly<Record<OrderStatus, string>> = {
   MENUNGGU_DP: "Menunggu DP",
@@ -54,13 +47,32 @@ const ORDER_STATUS_LABEL: Readonly<Record<OrderStatus, string>> = {
 };
 
 export function BelanjaWorkspace() {
-  const isClient = useIsClient();
-  return <BelanjaWorkspaceInner key={isClient ? "client" : "ssr"} isClient={isClient} />;
+  const storageRevision = useSyncExternalStore(
+    subscribeStorage,
+    getStorageSnapshot,
+    getServerStorageSnapshot,
+  );
+  const isClient = storageRevision >= 0;
+  return (
+    <BelanjaWorkspaceInner
+      key={isClient ? "client" : "ssr"}
+      isClient={isClient}
+      storageRevision={storageRevision}
+    />
+  );
 }
 
-function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
-  const [orders, setOrders] = useState<StoredApprovedOrder[]>(() =>
-    isClient ? loadOrders() : [],
+function BelanjaWorkspaceInner({
+  isClient,
+  storageRevision,
+}: {
+  isClient: boolean;
+  storageRevision: number;
+}) {
+  const orders: StoredApprovedOrder[] = useMemo(
+    () => (isClient ? loadOrders() : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storageRevision memicu muat ulang saat pesanan ditambah/diubah dari halaman lain
+    [isClient, storageRevision],
   );
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
 
@@ -90,10 +102,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
 
   const waText = useMemo(() => {
     if (!aggregated) return "";
-    return shoppingToWhatsApp(
-      aggregated,
-      `REKAP BELANJA GABUNGAN (${formatDateId(aggregated.deliveryDate)})`,
-    );
+    return aggregatedToWhatsApp(aggregated);
   }, [aggregated]);
 
   const waHref = useMemo(() => waLink(waText), [waText]);
@@ -116,13 +125,11 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
   }
 
   function handleStatusChange(orderId: string, status: OrderStatus) {
-    const { orders: nextOrders } = updateOrderStatus(orderId, status);
-    setOrders(nextOrders);
+    updateOrderStatus(orderId, status);
   }
 
   function handleDeleteOrder(orderId: string) {
-    const { orders: nextOrders } = deleteOrder(orderId);
-    setOrders(nextOrders);
+    deleteOrder(orderId);
     setSelectedOrderIds((prev) => prev.filter((id) => id !== orderId));
   }
 
@@ -133,21 +140,50 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
       pricesList.map((p) => [p.ingredientId, p]),
     );
 
-    const ayamRecipe = recipes[0] ?? DEFAULT_RECIPES[0];
-    const nasiKuningRecipe =
-      recipes.find((r) => r.id === "nasi-kuning-tumpeng-mini") ??
-      recipes[1] ??
+    const recipe1 =
+      recipes.find((r) => r.id === "nasi-ayam-bakar-sambal-bawang") ??
+      recipes[0] ??
+      DEFAULT_RECIPES[0];
+    const recipe2 =
+      recipes.find((r) => r.id === "nasi-kuning-tumpeng-mini" && r.id !== recipe1.id) ??
+      recipes.find((r) => r.id !== recipe1.id) ??
       DEFAULT_RECIPES[1];
 
     const baseEx = DEMO_INPUT_PRESETS[0].extraction;
     const sharedDate = "2026-12-12";
+    const isAyamPreset = recipe1.id === "nasi-ayam-bakar-sambal-bawang";
+    const pkg1 = isAyamPreset ? ("PREMIUM" as const) : ("BIASA" as const);
+    const addons1 = isAyamPreset ? baseEx.addons : [];
+    const sell1 = isAyamPreset ? 18000 : recipe1.defaultSellPrice;
+    const qty1 = isAyamPreset ? 50 : recipe1.basePortions;
+
+    const ex1 = isAyamPreset
+      ? {
+          ...baseEx,
+          deliveryDate: { ...baseEx.deliveryDate, value: sharedDate, needsReview: false },
+        }
+      : {
+          ...baseEx,
+          customerName: { value: "Bu Rina", sourceQuote: "Bu Rina", needsReview: false },
+          matchedRecipeId: recipe1.id,
+          menuName: { value: recipe1.name, sourceQuote: recipe1.name, needsReview: false },
+          quantity: { value: qty1, sourceQuote: `${qty1} box`, needsReview: false },
+          deliveryDate: { value: sharedDate, sourceQuote: sharedDate, needsReview: false },
+          deliveryTime: { value: "10.00 WIB", sourceQuote: "10.00 WIB", needsReview: false },
+          packagingType: { value: pkg1, sourceQuote: "box biasa", needsReview: false },
+          packagingNote: { value: "", sourceQuote: "", needsReview: false },
+          agreedUnitPrice: { value: sell1, sourceQuote: `Rp${sell1}`, needsReview: false },
+          addons: addons1,
+          specialNotes: [],
+          cancelledRevisions: [],
+        };
 
     const calc1 = calculateOrder({
-      recipe: ayamRecipe,
-      quantity: 50,
-      packagingType: "PREMIUM",
-      addons: baseEx.addons,
-      sellPricePerBox: 18000,
+      recipe: recipe1,
+      quantity: qty1,
+      packagingType: pkg1,
+      addons: addons1,
+      sellPricePerBox: sell1,
       overheadOptional: 0,
       prices: priceMap,
     });
@@ -155,38 +191,37 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
     const order1 = buildApprovedOrder({
       orderId: orderId1,
       createdAt: new Date().toISOString(),
-      extraction: {
-        ...baseEx,
-        deliveryDate: { ...baseEx.deliveryDate, value: sharedDate, needsReview: false },
-      },
+      extraction: ex1,
       calc: calc1,
     });
 
+    const qty2 = recipe2.basePortions;
+    const sell2 = recipe2.defaultSellPrice;
     const ex2 = {
       ...baseEx,
       customerName: { value: "Bu Dewi", sourceQuote: "Bu Dewi", needsReview: false },
-      matchedRecipeId: nasiKuningRecipe.id,
+      matchedRecipeId: recipe2.id,
       menuName: {
-        value: nasiKuningRecipe.name,
-        sourceQuote: nasiKuningRecipe.name,
+        value: recipe2.name,
+        sourceQuote: recipe2.name,
         needsReview: false,
       },
-      quantity: { value: 50, sourceQuote: "50 box", needsReview: false },
+      quantity: { value: qty2, sourceQuote: `${qty2} box`, needsReview: false },
       deliveryDate: { value: sharedDate, sourceQuote: sharedDate, needsReview: false },
       deliveryTime: { value: "09.00 WIB", sourceQuote: "09.00 WIB", needsReview: false },
       packagingType: { value: "BIASA" as const, sourceQuote: "box biasa", needsReview: false },
       packagingNote: { value: "", sourceQuote: "", needsReview: false },
-      agreedUnitPrice: { value: 20000, sourceQuote: "Rp20.000", needsReview: false },
+      agreedUnitPrice: { value: sell2, sourceQuote: `Rp${sell2}`, needsReview: false },
       addons: [],
       specialNotes: [],
       cancelledRevisions: [],
     };
     const calc2 = calculateOrder({
-      recipe: nasiKuningRecipe,
-      quantity: 50,
+      recipe: recipe2,
+      quantity: qty2,
       packagingType: "BIASA",
       addons: [],
-      sellPricePerBox: 20000,
+      sellPricePerBox: sell2,
       overheadOptional: 0,
       prices: priceMap,
     });
@@ -199,8 +234,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
     });
 
     upsertOrder(order1);
-    const { orders: finalOrders } = upsertOrder(order2);
-    setOrders(finalOrders);
+    upsertOrder(order2);
     setSelectedOrderIds([order1.orderId, order2.orderId]);
   }
 
@@ -323,7 +357,7 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                             {order.extraction.menuName.value}
                           </span>
                           <span className="nr-tabular tabular-nums rounded-lg bg-paper-2 px-2 py-0.5 text-xs font-semibold text-ink">
-                            {order.extraction.quantity.value} box
+                            {order.quantity ?? order.extraction.quantity.value} box
                           </span>
                         </div>
                         <p className="text-xs text-ink-2">
@@ -464,12 +498,18 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                         <strong style={{ color: EXPORT_COLORS.ink }}>
                           {formatRupiah(group.cashSubtotal)}
                         </strong>
+                        {group.cashSubtotal !== group.subtotal
+                          ? ` (Modal: ${formatRupiah(group.subtotal)})`
+                          : ""}
                       </span>
                     </div>
 
                     <ul style={{ backgroundColor: EXPORT_COLORS.paper }}>
                       {group.items.map((rawItem, idx) => {
                         const item = rawItem as AggregatedShoppingLine;
+                        const allInStock = item.cashSubtotal === 0;
+                        const partialInStock =
+                          item.cashSubtotal > 0 && item.cashSubtotal < item.subtotal;
                         return (
                           <li
                             key={`${item.ingredientId}-${item.baseUnit}`}
@@ -482,27 +522,50 @@ function BelanjaWorkspaceInner({ isClient }: { isClient: boolean }) {
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                               <div>
                                 <span
-                                  className="text-sm font-semibold"
-                                  style={{ color: EXPORT_COLORS.ink }}
+                                  className={[
+                                    "text-sm font-semibold",
+                                    allInStock ? "line-through" : "",
+                                  ].join(" ")}
+                                  style={{
+                                    color: allInStock
+                                      ? EXPORT_COLORS.muted
+                                      : EXPORT_COLORS.ink,
+                                  }}
                                 >
                                   {item.name}
                                 </span>{" "}
                                 <span
                                   className="nr-tabular tabular-nums text-sm font-bold"
-                                  style={{ color: EXPORT_COLORS.accent }}
+                                  style={{
+                                    color: allInStock
+                                      ? EXPORT_COLORS.muted
+                                      : EXPORT_COLORS.accent,
+                                  }}
                                 >
                                   {item.displayQty}
                                 </span>
                               </div>
                               <span
-                                className="nr-tabular tabular-nums text-sm font-bold"
-                                style={{ color: EXPORT_COLORS.ink }}
+                                className={[
+                                  "nr-tabular tabular-nums text-sm font-bold",
+                                  allInStock ? "line-through" : "",
+                                ].join(" ")}
+                                style={{
+                                  color: allInStock
+                                    ? EXPORT_COLORS.muted
+                                    : EXPORT_COLORS.ink,
+                                }}
                               >
                                 {formatRupiah(item.subtotal)}
                               </span>
                             </div>
                             <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
                               {item.sourceLabel} · dari {item.orderIds.join(", ")}
+                              {allInStock
+                                ? " · sudah ada di rumah"
+                                : partialInStock
+                                  ? ` · sebagian ada di rumah (beli ${formatRupiah(item.cashSubtotal)})`
+                                  : ""}
                             </p>
                           </li>
                         );

@@ -38,6 +38,7 @@ import {
   type SpkDoc,
 } from '@/lib/engine/docFormatter';
 import { formatDecimal, formatPercent, formatRupiah, formatThousands } from '@/lib/engine/format';
+import { todayWibIso } from '@/lib/engine/validation';
 import {
   DEFAULT_DP_PCT,
   DEFAULT_TARGET_MARGIN_PCT,
@@ -116,6 +117,7 @@ export {
   selectUsableReceiptItems,
   spkToWhatsApp,
   toBaseQty,
+  todayWibIso,
   unitFactor,
   unresolvedFlags,
   waLink,
