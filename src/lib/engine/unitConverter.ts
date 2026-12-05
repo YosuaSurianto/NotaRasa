@@ -1,20 +1,37 @@
 import type { BaseUnit, UnitType } from '../../types/notarasa';
 import { formatDecimal } from './format';
+import { round2, roundHalfAwayFromZero } from './rounding';
 
 /**
- * Normalisasi satuan. Semua hitungan berjalan di satuan dasar bilangan bulat
- * (gram, ml, pcs, paket) supaya tidak ada selisih floating point.
- * Contoh yang sengaja dihindari: 0.3 * 36000 di floating point.
+ * Normalisasi satuan (SCRUM-9). Semua satuan dikonversi ke satuan dasar:
+ * gram, ml, pcs, paket.
+ *
+ * Konversi: 1 kg = 1000 gram, 1 ons = 100 gram, 1 liter = 1000 ml.
+ * Skala takaran: requiredQty = quantityPerBase / basePortions * orderQty,
+ * dibulatkan maksimal 2 desimal (setengah ke atas).
+ *
+ * Perkalian selalu dilakukan SEBELUM pembagian dan biaya dihitung dari satuan dasar,
+ * sehingga input bilangan bulat tidak terkena selisih floating point
+ * (contoh: 300 g x Rp36.000 per kg = 300 * 36000 / 1000 = 10.800 tepat).
  */
 
-/** Satu unit setara berapa satuan dasar: kg dan liter = 1000, sisanya 1. */
+/** Satu unit setara berapa satuan dasar: kg dan liter = 1000, ons = 100, sisanya 1. */
 export function unitFactor(unit: UnitType): number {
-  return unit === 'kg' || unit === 'liter' ? 1000 : 1;
+  switch (unit) {
+    case 'kg':
+    case 'liter':
+      return 1000;
+    case 'ons':
+      return 100;
+    default:
+      return 1;
+  }
 }
 
 export function baseUnitOf(unit: UnitType): BaseUnit {
   switch (unit) {
     case 'kg':
+    case 'ons':
     case 'gram':
       return 'gram';
     case 'liter':
@@ -27,26 +44,22 @@ export function baseUnitOf(unit: UnitType): BaseUnit {
   }
 }
 
-/** Dua satuan boleh dikonversi hanya jika satuan dasarnya sama (kg dan gram ya, kg dan pcs tidak). */
+/** Dua satuan boleh dikonversi hanya jika satuan dasarnya sama (kg, ons, gram ya, kg dan pcs tidak). */
 export function isSameFamily(a: UnitType, b: UnitType): boolean {
   return baseUnitOf(a) === baseUnitOf(b);
 }
 
-/**
- * 0,5 kg menjadi 500 gram. Hanya hasil konversi kg dan liter yang dibulatkan ke
- * bilangan bulat. pcs dan paket dibiarkan (paket boleh pecahan, contoh 0,5 paket).
- */
+// Fungsi pembulatan ada di rounding.ts (tanpa dependensi). Diekspor ulang agar impor lama tetap jalan.
+export { round2, roundHalfAwayFromZero };
+
+/** 0,5 kg menjadi 500 gram, 2 ons menjadi 200 gram. Maksimal 2 desimal. */
 export function toBaseQty(qty: number, unit: UnitType): number {
-  const factor = unitFactor(unit);
-  const v = qty * factor;
-  return factor === 1 ? v : Math.round(v);
+  return round2(qty * unitFactor(unit));
 }
 
 /**
- * Skala takaran resep ke jumlah pesanan:
- * requiredQty = (quantityPerBase / basePortions) * orderQty.
- * Dikalikan dulu baru dibagi. gram, ml, dan pcs dibulatkan ke bilangan bulat,
- * paket dibulatkan ke 2 desimal supaya biaya tetap proporsional (75 box = 1,5 paket).
+ * Skala takaran resep ke jumlah pesanan, dalam satuan dasar, maksimal 2 desimal.
+ * Dikalikan dulu baru dibagi. Paket boleh pecahan (75 box = 1,5 paket) agar biaya proporsional.
  */
 export function scaleToOrder(
   quantityPerBase: number,
@@ -54,29 +67,32 @@ export function scaleToOrder(
   basePortions: number,
   orderQty: number,
 ): number {
-  if (basePortions <= 0) return 0;
-  const raw = (toBaseQty(quantityPerBase, unit) * orderQty) / basePortions;
-  return baseUnitOf(unit) === 'paket' ? Math.round(raw * 100) / 100 : Math.round(raw);
+  if (!Number.isFinite(basePortions) || basePortions <= 0) return 0;
+  return round2((toBaseQty(quantityPerBase, unit) * orderQty) / basePortions);
 }
 
 /**
- * Biaya untuk baseQty (satuan dasar) pada harga per satu priceUnit.
- * Contoh: 300 gram pada Rp36.000/kg = 300 * 36000 / 1000 = 10.800.
+ * Biaya untuk baseQty (satuan dasar) pada harga per satu priceUnit, dibulatkan ke rupiah
+ * terdekat. Contoh: 300 gram pada Rp36.000/kg = 300 * 36000 / 1000 = 10.800.
  */
 export function costForBaseQty(baseQty: number, pricePerUnit: number, priceUnit: UnitType): number {
-  return Math.round((baseQty * pricePerUnit) / unitFactor(priceUnit));
+  return roundHalfAwayFromZero((baseQty * pricePerUnit) / unitFactor(priceUnit));
 }
 
-/** Tampilan jumlah. Naik ke kg atau liter bila >= 1000, maksimal 2 desimal. */
+/**
+ * Tampilan jumlah. Naik ke kg atau liter bila >= 1000, maksimal 2 desimal. Kenaikan diputuskan
+ * SETELAH pembulatan, jadi 999,995 g tampil "1 kg" (bukan "1000 g").
+ */
 export function formatBaseQty(baseQty: number, baseUnit: BaseUnit): string {
+  const rounded = round2(baseQty);
   switch (baseUnit) {
     case 'gram':
-      return baseQty >= 1000 ? `${formatDecimal(baseQty / 1000)} kg` : `${formatDecimal(baseQty)} g`;
+      return rounded >= 1000 ? `${formatDecimal(baseQty / 1000)} kg` : `${formatDecimal(rounded)} g`;
     case 'ml':
-      return baseQty >= 1000 ? `${formatDecimal(baseQty / 1000)} liter` : `${formatDecimal(baseQty)} ml`;
+      return rounded >= 1000 ? `${formatDecimal(baseQty / 1000)} liter` : `${formatDecimal(rounded)} ml`;
     case 'pcs':
-      return `${formatDecimal(baseQty)} pcs`;
+      return `${formatDecimal(rounded)} pcs`;
     case 'paket':
-      return `${formatDecimal(baseQty)} paket`;
+      return `${formatDecimal(rounded)} paket`;
   }
 }

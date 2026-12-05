@@ -45,7 +45,7 @@ describe('Faktur DP', () => {
     expect(f.remaining).toBe(450000);
     expect(text).toContain('Rp900.000');
     expect(text).toContain('Rp450.000');
-    expect(text).toContain('Bu Rina');
+    expect(text).toContain('Kepada: Rina');
     expect(text).toContain('Sabtu, 12 Des 2026, 10.00 WIB');
   });
 

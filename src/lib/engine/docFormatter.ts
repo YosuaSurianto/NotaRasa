@@ -2,6 +2,7 @@ import { PACKAGING_OPTIONS } from '../../data/addonCatalog';
 import type { ApprovedOrder, MarketStall, Recipe, ShoppingLineItem } from '../../types/notarasa';
 import { calculateDownPayment, DEFAULT_DP_PCT } from './hppCalculator';
 import { formatRupiah } from './format';
+import { isRealDate, todayWibIso, weekdayOf } from './validation';
 
 /**
  * Pembuat 3 dokumen dari SATU sumber: ApprovedOrder.
@@ -26,22 +27,24 @@ export const STALL_LABEL: Readonly<Record<MarketStall, string>> = {
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-/** "2026-12-12" menjadi "Sabtu, 12 Des 2026". Input tidak valid dikembalikan apa adanya. */
+/**
+ * "2026-12-12" menjadi "Sabtu, 12 Des 2026". Tanggal yang tidak nyata di kalender
+ * (2026-13-01, 2026-02-30) dan format lain dikembalikan apa adanya.
+ */
 export function formatDateId(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return iso;
-  const [, y, mo, d] = m;
-  const dt = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
-  return `${HARI[dt.getUTCDay()]}, ${Number(d)} ${BULAN[Number(mo) - 1]} ${y}`;
+  if (!isRealDate(iso)) return iso;
+  const [y, mo, d] = iso.split('-');
+  return `${HARI[weekdayOf(iso)]}, ${Number(d)} ${BULAN[Number(mo) - 1]} ${y}`;
 }
 
-/** Nomor pesanan "NR-261205-01". Memakai tanggal WIB (UTC+7) walau server berjalan di UTC. */
+/**
+ * Nomor pesanan "NR-261205-01". Memakai tanggal WIB (UTC+7) walau server berjalan di UTC.
+ * Urutan tidak valid (negatif, pecahan, NaN) dipaksa menjadi bilangan bulat minimal 1.
+ */
 export function makeOrderId(now: Date, sequence: number): string {
-  const wib = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-  const yy = String(wib.getUTCFullYear()).slice(2);
-  const mm = String(wib.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(wib.getUTCDate()).padStart(2, '0');
-  return `NR-${yy}${mm}${dd}-${String(sequence).padStart(2, '0')}`;
+  const wib = todayWibIso(now); // YYYY-MM-DD
+  const seq = Number.isFinite(sequence) ? Math.max(1, Math.floor(sequence)) : 1;
+  return `NR-${wib.slice(2, 4)}${wib.slice(5, 7)}${wib.slice(8, 10)}-${String(seq).padStart(2, '0')}`;
 }
 
 /** Tautan wa.me dengan teks siap kirim. Tanpa nomor, pengguna memilih kontak sendiri. */
@@ -50,14 +53,18 @@ export function waLink(text: string, phone?: string): string {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
+/** Kata yang menandakan catatan bebas memuat uang: tidak boleh muncul di SPK Dapur. */
+const MONEY_IN_TEXT = /\brp\s*\.?\s*\d|\d+\s*(?:rb|ribu|k)\b|\bdp\b|\bharga\b|\bbayar\b|\btransfer\b/i;
+
 function orderDetails(order: ApprovedOrder): { packaging: string; addons: string[]; notes: string[] } {
   const ex = order.extraction;
-  const option = PACKAGING_OPTIONS[ex.packagingType.value];
+  // Kemasan memakai angka hitung (order.packagingType), bukan extraction, supaya sama dengan HPP
+  const option = PACKAGING_OPTIONS[order.packagingType];
   const note = ex.packagingNote.value.trim();
   return {
     packaging: note ? `${option.label} (${note})` : option.label,
     addons: ex.addons.map((a) => a.name),
-    notes: ex.specialNotes,
+    notes: ex.specialNotes.map((n) => n.text),
   };
 }
 
@@ -95,7 +102,8 @@ export function buildFaktur(order: ApprovedOrder, opts: { dpPct?: number; bankAc
     issuedAt: order.createdAt,
     customerName: ex.customerName.value,
     menuName: ex.menuName.value,
-    quantity: ex.quantity.value,
+    // Jumlah dari angka hitung, sama dengan total tagihan
+    quantity: order.quantity,
     pricePerBox: order.sellPricePerBox,
     total: order.totalRevenue,
     dpPct,
@@ -149,31 +157,35 @@ export function buildSpk(order: ApprovedOrder, recipe?: Recipe): SpkDoc {
   const ex = order.extraction;
   const d = orderDetails(order);
 
+  // SPK tidak boleh memuat uang: catatan bebas yang menyebut harga atau DP diganti rujukan ke chat asli
+  const notes = d.notes.map((n) => (MONEY_IN_TEXT.test(n) ? '(catatan menyebut biaya, lihat chat asli)' : n));
+  const qty = order.quantity;
+
   const highlights: string[] = [
     `JAM ANTAR: ${ex.deliveryTime.value}, ${formatDateId(ex.deliveryDate.value)}`,
-    `JUMLAH FINAL: ${ex.quantity.value} box`,
+    `JUMLAH FINAL: ${qty} box`,
     `KEMASAN: ${d.packaging}`,
   ];
   if (d.addons.length > 0) highlights.push(`TAMBAHAN: ${d.addons.join(', ')}`);
-  for (const n of d.notes) highlights.push(`CATATAN: ${n}`);
+  for (const n of notes) highlights.push(`CATATAN: ${n}`);
   for (const r of ex.cancelledRevisions) {
     highlights.push(`REVISI ${r.field.toUpperCase()}: ${r.oldValue} sudah BATAL, jadi ${r.newValue}`);
   }
 
   const checklist = [
     'Cek semua bahan sudah lengkap',
-    recipe ? `Masak ${recipe.name} untuk ${ex.quantity.value} porsi` : `Masak ${ex.menuName.value} untuk ${ex.quantity.value} porsi`,
+    recipe ? `Masak ${recipe.name} untuk ${qty} porsi` : `Masak ${ex.menuName.value} untuk ${qty} porsi`,
     `Siapkan kemasan: ${d.packaging}`,
     ...(d.addons.length > 0 ? [`Siapkan tambahan: ${d.addons.join(', ')}`] : []),
-    ...d.notes.map((n) => `Perhatikan: ${n}`),
-    `Hitung ulang isi box: harus ${ex.quantity.value}`,
+    ...notes.map((n) => `Perhatikan: ${n}`),
+    `Hitung ulang isi box: harus ${qty}`,
     `Siap diantar ${ex.deliveryTime.value}`,
   ];
 
   return {
     orderId: order.orderId,
     menuName: ex.menuName.value,
-    quantity: ex.quantity.value,
+    quantity: qty,
     deliveryDate: ex.deliveryDate.value,
     deliveryTime: ex.deliveryTime.value,
     highlights,

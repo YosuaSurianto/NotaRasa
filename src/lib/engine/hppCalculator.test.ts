@@ -23,7 +23,7 @@ describe('angka emas: kasus 50 box Nasi Ayam Bakar (QA #1)', () => {
     expect(c.totalRevenue).toBe(900000);
     expect(c.totalHppBahan).toBe(485050);
     expect(c.hppPerBox).toBe(9701);
-    expect(c.grossMarginPct).toBeCloseTo(46.11, 2);
+    expect(c.grossMarginPct).toBe(46.1);
     expect(c.marginStatus).toBe('PERINGATAN');
     expect(c.totalMarketCashNeeded).toBe(485050);
   });
@@ -33,11 +33,11 @@ describe('angka emas: kasus 50 box Nasi Ayam Bakar (QA #1)', () => {
     expect(r.before).not.toBeNull();
     expect(r.before?.totalHppBahan).toBe(410050);
     expect(r.before?.hppPerBox).toBe(8201);
-    expect(r.before?.grossMarginPct).toBeCloseTo(54.44, 2);
+    expect(r.before?.grossMarginPct).toBe(54.4);
     expect(r.before?.marginStatus).toBe('AMAN');
     expect(r.after.totalHppBahan).toBe(485050);
     expect(r.deltaHpp).toBe(75000);
-    expect(r.deltaGrossMarginPts).toBeCloseTo(-8.33, 2);
+    expect(r.deltaGrossMarginPts).toBe(-8.3);
   });
 
   it('tanpa baseline, before null', () => {
@@ -49,7 +49,7 @@ describe('angka emas: kasus 50 box Nasi Ayam Bakar (QA #1)', () => {
   it('overhead Rp200.000: laba bersih Rp214.950 (23,9%)', () => {
     const c = calculateOrder({ ...baseInput(), overheadOptional: 200000 });
     expect(c.netProfit).toBe(214950);
-    expect(c.netMarginPct).toBeCloseTo(23.883, 2);
+    expect(c.netMarginPct).toBe(23.9);
     expect(c.totalHppBahan).toBe(485050);
   });
 
@@ -57,7 +57,7 @@ describe('angka emas: kasus 50 box Nasi Ayam Bakar (QA #1)', () => {
     expect(recommendSellPrice(9701, 50)).toBe(19500);
     const c = calculateOrder({ ...baseInput(), sellPricePerBox: 19500 });
     expect(c.recommendedSellPricePerBox).toBe(19500);
-    expect(c.grossMarginPct).toBeCloseTo(50.25, 2);
+    expect(c.grossMarginPct).toBe(50.3);
     expect(c.marginStatus).toBe('AMAN');
   });
 
@@ -117,7 +117,7 @@ describe('checkbox Sudah Ada di Rumah (QA #2)', () => {
     const c = calculateOrder({ ...baseInput(), inStockIds: ['beras'] });
     expect(c.totalMarketCashNeeded).toBe(415050);
     expect(c.totalHppBahan).toBe(485050);
-    expect(c.grossMarginPct).toBeCloseTo(46.11, 2);
+    expect(c.grossMarginPct).toBe(46.1);
     expect(c.shoppingItems.find((i) => i.ingredientId === 'beras')?.alreadyInStock).toBe(true);
   });
 });
@@ -161,11 +161,13 @@ describe('prioritas 3 lapis harga', () => {
     expect(c.totalHppBahan).toBe(485050);
   });
 
-  it('nota buram tidak dipakai kecuali pemilik mencentang (QA #5)', () => {
+  it('nota tidak dipakai kecuali pemilik mencentang, buram atau jelas (QA #5)', () => {
     const clear: OcrReceiptItem = { rawName: 'a', unitPrice: 1, unit: 'kg', confidence: 'HIGH', isBlurry: false };
     const blurry: OcrReceiptItem = { rawName: 'b', unitPrice: 1, unit: 'kg', confidence: 'LOW', isBlurry: true };
-    expect(selectUsableReceiptItems([clear, blurry])).toEqual([clear]);
-    expect(selectUsableReceiptItems([clear, blurry], ['ocr:1'])).toEqual([clear, blurry]);
+    // kartu SCRUM-9: nota harus dikonfirmasi pemilik, termasuk yang jelas
+    expect(selectUsableReceiptItems([clear, blurry])).toEqual([]);
+    expect(selectUsableReceiptItems([clear, blurry], ['ocr:0'])).toEqual([clear]);
+    expect(selectUsableReceiptItems([clear, blurry], ['ocr:0', 'ocr:1'])).toEqual([clear, blurry]);
   });
 
   it('bahan estimasi kuning, hilang setelah dicentang, HPP tidak berubah', () => {

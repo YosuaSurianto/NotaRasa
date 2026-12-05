@@ -34,9 +34,12 @@ export interface AggregatedShopping {
 
 export type BatchCheck = { ok: true; deliveryDate: string } | { ok: false; reason: string };
 
-/** Bisa digabung bila ada 2+ pesanan dan semuanya tanggal kirim sama. */
+/** Bisa digabung bila ada 2+ pesanan berbeda dan semuanya tanggal kirim sama. */
 export function canBatch(orders: ApprovedOrder[]): BatchCheck {
   if (orders.length < 2) return { ok: false, reason: 'Pilih minimal 2 pesanan.' };
+  if (new Set(orders.map((o) => o.orderId)).size !== orders.length) {
+    return { ok: false, reason: 'Pesanan yang sama dipilih dua kali, belanjanya akan terhitung ganda.' };
+  }
   const dates = new Set(orders.map((o) => o.extraction.deliveryDate.value));
   if (dates.size > 1) {
     return { ok: false, reason: 'Tanggal kirim pesanan harus sama untuk digabung.' };

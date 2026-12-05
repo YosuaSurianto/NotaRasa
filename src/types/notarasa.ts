@@ -28,7 +28,8 @@ export const MarketStallSchema = z.enum([
 ]);
 export type MarketStall = z.infer<typeof MarketStallSchema>;
 
-export const UnitTypeSchema = z.enum(['kg', 'gram', 'liter', 'ml', 'pcs', 'paket']);
+/** `ons` (1 ons = 100 gram) ditambahkan atas kartu SCRUM-9, nota belanja sering memakainya. */
+export const UnitTypeSchema = z.enum(['kg', 'ons', 'gram', 'liter', 'ml', 'pcs', 'paket']);
 export type UnitType = z.infer<typeof UnitTypeSchema>;
 
 export const PackagingTypeSchema = z.enum(['BIASA', 'PREMIUM']);
@@ -92,6 +93,19 @@ export const AddonSchema = z.object({
 });
 export type Addon = z.infer<typeof AddonSchema>;
 
+/**
+ * Catatan khusus pesanan (contoh "Tidak pedas", "Sambal dipisah"). Berobjek, bukan string biasa,
+ * supaya punya kutipan sumber dan bisa ditandai perlu dicek (kartu SCRUM-16: "pedes sitik" ambigu).
+ * Perubahan kontrak: sebelumnya specialNotes: string[].
+ */
+export const SpecialNoteSchema = z.object({
+  text: z.string().describe('Catatan yang sudah dirapikan, contoh "Tidak pedas" atau "Sambal dipisah".'),
+  sourceQuote: z.string().describe('Kutipan PERSIS dari chat, dengan ejaan asli.'),
+  needsReview: z.boolean().describe('true jika maksud catatan ambigu, contoh "pedes sitik".'),
+  reviewReason: z.string().optional().describe('Alasan singkat jika needsReview true.'),
+});
+export type SpecialNote = z.infer<typeof SpecialNoteSchema>;
+
 export const BeforeRevisionBaselineSchema = z.object({
   quantity: z.number(),
   packagingType: PackagingTypeSchema,
@@ -114,7 +128,7 @@ export const ExtractSchema = z.object({
   packagingNote: quoted(z.string()),
   agreedUnitPrice: quoted(z.number().nullable()),
   addons: z.array(AddonSchema),
-  specialNotes: z.array(z.string()).describe('Catatan khusus, misal "Sambal dipisah".'),
+  specialNotes: z.array(SpecialNoteSchema),
   cancelledRevisions: z.array(CancelledRevisionSchema),
   ocrReceiptItems: z.array(OcrReceiptItemSchema),
   beforeRevisionBaseline: BeforeRevisionBaselineSchema.optional().describe(
@@ -183,6 +197,13 @@ export interface ApprovedOrder {
   orderId: string;
   createdAt: string;
   extraction: AIExtractionResult;
+  /**
+   * Jumlah dan kemasan yang DIPAKAI hitungan. Dokumen (Faktur, SPK) membaca dari sini,
+   * bukan dari extraction, supaya tidak berbeda dari angka bila pemilik mengedit di Langkah 2.
+   * Tambahan Dev 1 di luar PRD.
+   */
+  quantity: number;
+  packagingType: PackagingType;
   sellPricePerBox: number;
   /** Tenaga kerja + listrik + ongkir (opsional). */
   overheadOptional: number;
@@ -243,9 +264,20 @@ export interface PackagingOption {
 /** AMAN bila margin kotor >= target, PERINGATAN (merah) bila di bawah target. */
 export type MarginStatus = 'AMAN' | 'PERINGATAN';
 
+/** Peringatan dari hitungan. blocking = harus diperbaiki, mencentang saja tidak membukanya. */
+export interface CalcWarning {
+  /** Contoh: "recipe:empty", "quantity", "price:santan", "packaging". */
+  key: string;
+  label: string;
+  message: string;
+  blocking: boolean;
+}
+
 /** Hasil hitung satu pesanan oleh engine (hppCalculator.calculateOrder). */
 export interface OrderCalculation {
   quantity: number;
+  packagingType: PackagingType;
+  warnings: CalcWarning[];
   sellPricePerBox: number;
   totalRevenue: number;
   /** Modal bahan. TIDAK berubah oleh checkbox "Sudah Ada di Rumah". */
@@ -269,10 +301,15 @@ export interface OrderCalculation {
 
 /** Satu hal yang harus dicek pemilik sebelum dokumen boleh terbit (Aturan #6). */
 export interface ReviewFlag {
-  /** Kunci stabil: "field:quantity", "recipe", "ocr:0", "item:ayam-karkas". */
+  /** Kunci stabil: "field:quantity", "note:0", "recipe", "ocr:0", "item:ayam-karkas", "price:santan". */
   key: string;
   label: string;
   reason: string;
+  /**
+   * true: nilai kosong atau tidak valid, HARUS diperbaiki. Mencentang kuncinya tidak membuka
+   * tombol terbit. false atau kosong: ragu atau estimasi, boleh dicentang pemilik.
+   */
+  blocking?: boolean;
 }
 
 /** Hasil /api/extract. Kegagalan AI tidak pernah melempar 429/500 mentah ke klien. */

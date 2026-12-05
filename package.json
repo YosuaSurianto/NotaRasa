@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "eval:ai": "vitest run --config vitest.live.config.mts"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

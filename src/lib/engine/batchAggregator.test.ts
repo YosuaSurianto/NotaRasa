@@ -90,7 +90,8 @@ describe('Rekap Belanja Gabungan (QA #8)', () => {
   it('syarat gabung: minimal 2 pesanan dan tanggal kirim sama', () => {
     const a = makeApproved(EX_AYAM, AYAM);
     expect(canBatch([a]).ok).toBe(false);
-    expect(canBatch([a, a])).toEqual({ ok: true, deliveryDate: '2026-12-12' });
+    const a2 = makeApproved(EX_AYAM, AYAM, {}, 'NR-261205-02');
+    expect(canBatch([a, a2])).toEqual({ ok: true, deliveryDate: '2026-12-12' });
     const snack = makeApproved(EX_SNACK, AYAM, {}, 'NR-261205-03');
     const check = canBatch([a, snack]);
     expect(check.ok).toBe(false);

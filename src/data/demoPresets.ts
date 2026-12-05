@@ -28,14 +28,14 @@ const CHAT_AYAM_BAKAR = [
 ].join('\n');
 
 const CHAT_SNACK_BOX = [
-  'Pak Budi: Mbak, snack box tradisional 60 box ya buat pengajian Minggu depan',
-  'Penjual: Siap pak. Jam berapa dikirim?',
+  'Pak Budi: Mbak, snack box tradisional 60 box ya buat pengajian Minggu depan, kirim jam 10 esuk',
+  'Penjual: Siap pak. 60 box, dikirim jam 10 pagi nggih',
   'Pak Budi: Jadi 75 box wae mbak, kirim maju jam 8 esuk, kuenya ojo terlalu manis',
   'Penjual: Nggih pak, 75 box jam 8 pagi',
 ].join('\n');
 
 const EXTRACTION_AYAM_BAKAR: AIExtractionResult = {
-  customerName: { value: 'Bu Rina', sourceQuote: 'Bu Rina', needsReview: false },
+  customerName: { value: 'Rina', sourceQuote: 'Bu Rina', needsReview: false },
   matchedRecipeId: 'nasi-ayam-bakar-sambal-bawang',
   menuName: {
     value: 'Nasi Ayam Bakar Sambal Bawang',
@@ -58,9 +58,9 @@ const EXTRACTION_AYAM_BAKAR: AIExtractionResult = {
   packagingNote: { value: 'Dus kraft', sourceQuote: 'dus kraft', needsReview: false },
   agreedUnitPrice: { value: 18000, sourceQuote: 'Rp18.000 per box', needsReview: false },
   addons: [
-    { name: 'Lalapan', costType: 'PER_BOX', estimatedUnitCost: 0, sourceQuote: 'tambah lalapan' },
+    { name: 'Lalapan', costType: 'PER_ORDER', estimatedUnitCost: 0, sourceQuote: 'tambah lalapan' },
   ],
-  specialNotes: ['Sambal dipisah'],
+  specialNotes: [{ text: 'Sambal dipisah', sourceQuote: 'Sambal dipisah', needsReview: false }],
   cancelledRevisions: [
     {
       field: 'Jumlah',
@@ -80,7 +80,7 @@ const EXTRACTION_AYAM_BAKAR: AIExtractionResult = {
 };
 
 const EXTRACTION_SNACK_BOX: AIExtractionResult = {
-  customerName: { value: 'Pak Budi', sourceQuote: 'Pak Budi', needsReview: false },
+  customerName: { value: 'Budi', sourceQuote: 'Pak Budi', needsReview: false },
   matchedRecipeId: 'paket-snack-box-tradisional',
   menuName: {
     value: 'Paket Snack Box Tradisional',
@@ -109,7 +109,9 @@ const EXTRACTION_SNACK_BOX: AIExtractionResult = {
     reviewReason: 'Harga tidak disebut, pakai harga jual default resep.',
   },
   addons: [],
-  specialNotes: ['Kue jangan terlalu manis'],
+  specialNotes: [
+    { text: 'Kue jangan terlalu manis', sourceQuote: 'kuenya ojo terlalu manis', needsReview: false },
+  ],
   cancelledRevisions: [
     {
       field: 'Jumlah',
@@ -117,9 +119,17 @@ const EXTRACTION_SNACK_BOX: AIExtractionResult = {
       newValue: '75 box',
       sourceQuote: 'Jadi 75 box wae',
     },
+    // Jam antar Before vs After (kriteria SCRUM-16): 10.00 dimajukan ke 08.00
+    {
+      field: 'Jam Antar',
+      oldValue: '10.00 WIB',
+      newValue: '08.00 WIB',
+      sourceQuote: 'kirim maju jam 8 esuk',
+    },
   ],
   ocrReceiptItems: [],
-  beforeRevisionBaseline: { quantity: 60, packagingType: 'BIASA', hadAddons: false },
+  // jumlah baseline = jumlah aktif akhir (75), supaya Sebelum vs Sesudah hanya membandingkan kemasan dan tambahan
+  beforeRevisionBaseline: { quantity: 75, packagingType: 'BIASA', hadAddons: false },
 };
 
 export const DEMO_PRESETS: readonly DemoPreset[] = [
