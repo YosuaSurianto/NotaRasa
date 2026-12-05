@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NotaRasa (Tim Astrabara)
 
-## Getting Started
+Aplikasi web mobile-first untuk pemilik katering rumahan di Yogyakarta (Jogja AI Innovation Sprint 2026). Pemilik menempel chat WhatsApp pesanan yang penuh revisi (campur bahasa Jawa), melampirkan opsional screenshot WA, voice note, atau foto nota belanja. AI hanya membaca dan mengekstrak fakta beserta kutipan sumber (*quote grounding*), sementara seluruh perhitungan HPP, margin, konversi satuan, dan rekap belanja dilakukan secara deterministik di TypeScript.
 
-First, run the development server:
+## Alur Inti 3 Langkah
+
+1. **Langkah 1 - Input Pesanan:** Tempel teks chat WA, unggah 1-3 screenshot WA, 1 foto nota belanja (kompresi `<canvas>` <200 KB/foto), 1 voice note WA (<=1,5 MB), atau pilih 2 Preset Demo (0 kuota API, `<200ms`, bisa langsung diedit juri).
+2. **Langkah 2 - Periksa & Amankan Margin (Gerbang Manusia):** Tinjau hasil ekstraksi + kutipan sumber, revisi batal dicoret merah, item ragu/estimasi bertanda kuning `Perlu dicek`, perbandingan **Sebelum Revisi vs Sesudah Revisi**, slider Target Margin (default 50%), dan toggle Biaya Operasional/Ongkir. Tombol penerbitan terkunci sampai seluruh item kuning dikonfirmasi pemilik.
+3. **Langkah 3 - 3 Dokumen Sinkron:**
+   - **Faktur DP** (salin WA, tautan `wa.me`, ekspor PNG/PDF)
+   - **SPK Dapur** (tanpa angka harga/profit, sorotan merah revisi & jam antar, checklist masak)
+   - **Daftar Belanja Pasar** per lapak + checkbox "Sudah Ada di Rumah" yang memotong Uang Belanja Pasar tanpa mengubah Modal Bahan (HPP).
+
+## Halaman Tersedia
+
+- `/` - Workspace utama 3 langkah
+- `/resep` - 4 Master Resep Jogja + CRUD lokal (`localStorage`) + AI Recipe Onboarding (`/api/parse-recipe`)
+- `/belanja` - Rekap Belanja Gabungan Harian (gabung 2+ pesanan pada tanggal kirim sama dengan normalisasi satuan `g/ml/pcs`)
+- `/harga-pasar` - Snapshot harga pasar Jogja (Beringharjo, Prawirotaman, PIHPS BI rata-rata DIY) + simulasi lonjakan harga (+10% / +25%)
+
+## Menjalankan Secara Lokal
 
 ```bash
+npm install
+cp .env.example .env.local
+# Isi GEMINI_API_KEY di .env.local (jangan commit file .env/.env.local)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Perintah Verifikasi
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx tsc --noEmit   # cek tipe TypeScript strict
+npm run lint       # ESLint
+npm test           # seluruh unit test
+npm run build      # production build Next.js
+```
 
-## Learn More
+## Arsitektur AI & Ketahanan Kuota
 
-To learn more about Next.js, take a look at the following resources:
+- **Rantai 3 Model (`src/lib/ai/provider.ts`):**
+  - Default `AI_MODE=lite`: `gemini-3.5-flash-lite` (`minimal`, 8 dtk) -> `gemini-3.6-flash` (`low`, 8 dtk) -> Lapis 4 Mode Manual.
+  - Mode demo `AI_MODE=demo`: `gemini-4-hydrogen` (`low`, 10 dtk) -> `gemini-3.5-flash-lite` -> `gemini-3.6-flash` -> Lapis 4 Mode Manual.
+- **Cache 2 Lapis:** Preset Demo Cache statis (`src/data/demoPresets.ts`, 0 kuota, `<200ms`) + SHA-256 Client Cache (`src/lib/ai/cache.ts`, `sessionStorage`, LRU maks. 5 entri).
+- **Anti-413 Vercel Hobby:** Kompresi gambar di browser <200 KB/foto, batas VN <=1,5 MB, batas total payload <=3,5 MB, validasi magic-byte di server.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Audit Guardrail Daftar Blokir (PRD Bagian 03)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Audit kode dilakukan langsung terhadap `package.json`, struktur route `src/app/`, kode sumber `src/`, `.env.example`, dan `.gitignore`.
 
-## Deploy on Vercel
+**Tanggal audit:** 2026-12-05 (sebelum code freeze)  
+**Status:** **LULUS (10/10 pemeriksaan guardrail hijau)**
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| No | Larangan PRD Bagian 03 / Guardrail | Bukti Verifikasi Kode | Status |
+| :-: | :--- | :--- | :-: |
+| 1 | **Tanpa Auth / Login** | 0 paket auth di `package.json`, 0 route `/login`/`/auth`, 0 `middleware.ts`/`proxy.ts`. Workspace langsung terbuka berbasis `localStorage`. | LULUS |
+| 2 | **Tanpa DB Cloud (Supabase / Postgres / ORM)** | 0 paket DB/ORM di `package.json`, 0 `DATABASE_URL`/`SUPABASE_URL`/`POSTGRES_URL` di `src/` dan `.env.example`. | LULUS |
+| 3 | **Tanpa Bot WA Live / Webhook** | 0 SDK bot WA (`baileys`, `whatsapp-web.js`, `twilio`), 0 route `/api/webhook`, 0 panggilan `graph.facebook.com`. Tautan `wa.me` murni pasif sisi klien. | LULUS |
+| 4 | **Tanpa Auto-Reply WA Negosiasi / Marketing** | Endpoint `src/app/api/` hanya `extract/route.ts` dan `parse-recipe/route.ts`. Tidak ada generator balasan otomatis. | LULUS |
+| 5 | **Tanpa Addendum Revisi Pasca-DP** | 0 route/modul `addendum`. `StepDocuments.tsx` mengunci dokumen terbit pasca-DP dan mengarahkan perubahan pasca-DP ke pesanan baru. | LULUS |
+| 6 | **Tanpa Laporan Akuntansi / Neraca Penuh** | Halaman `src/app/` hanya 4 route resmi (`/`, `/resep`, `/belanja`, `/harga-pasar`). 0 modul neraca, buku besar, jurnal umum, atau arus kas. | LULUS |
+| 7 | **Tanpa Model Gemini Usang** | 0 referensi `gemini-2.5`, `gemini-2.0`, atau `gemini-1.5` di seluruh `src/`. | LULUS |
+| 8 | **Tanpa Hardcoded Secret / API Key** | 0 pola key (`AIza...`, `sk-...`) di `src/`, `public/`, dan `.env.example`. `.gitignore` mengabaikan `.env*` dan hanya melacak `.env.example`. | LULUS |
+| 9 | **Tanpa Eksekusi Dinamis Berbahaya** | 0 pemakaian `eval()`, `new Function()`, dan `dangerouslySetInnerHTML` di seluruh `src/`. | LULUS |
+| 10 | **Pembatasan Endpoint Klien** | Satu-satunya `fetch()` di `src/` hanya ke `/api/extract` same-origin; tidak ada tracker atau panggilan pihak ketiga tersembunyi. | LULUS |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy Vercel & Pisah Key Dev vs Demo (Audit Fix U-06)
+
+- **Production URL:** `https://notarasa.vercel.app/`
+- **Verifikasi Live (2026-12-05, 360px mobile):**
+  - 4 halaman publik (`/`, `/resep`, `/belanja`, `/harga-pasar`): HTTP 200 tanpa login wall, **0 horizontal scroll (`360/360px`)**, **0 console error/warning**.
+  - Alur penuh Step 1 -> Step 2 (`Rp485.050` & `Rp410.050`) -> Step 3 (Faktur DP, SPK Dapur, Daftar Belanja): **0 horizontal scroll (`360/360px`)**.
+  - Live `POST https://notarasa.vercel.app/api/extract`: HTTP 200 (`gemini-3.5-flash-lite`, `source: "AI"`, ~3,9 dtk).
+
+### Google Cloud Project ID (Audit Fix U-06)
+
+Key Demo wajib berasal dari **Google Cloud Project yang berbeda** dari Key Dev (bukan sekadar API key baru di project yang sama agar kuota RPD terpisah penuh):
+
+- **Dev Google Cloud Project ID (Sabtu):** `gen-lang-client-0443979092` (`Default Gemini Project`, Free tier)
+- **Demo Google Cloud Project ID (Minggu 10.00 WIB):** *(buat project baru berbeda dari `gen-lang-client-0443979092` saat ganti key Demo Minggu 10.00 WIB)*
+
+### SOP Ganti Key Demo & Rollback (Minggu 10.00 WIB)
+
+1. Pasang `GEMINI_API_KEY` dari **Demo Project** di Vercel Dashboard -> Environment Variables (`Production`), lalu redeploy.
+2. Uji 1 panggilan `POST https://notarasa.vercel.app/api/extract` pada mode `AI_MODE=lite` (pastikan HTTP 200, `ok: true`, `meta.source: "AI"`).
+3. Jika panggilan gagal (`AUTH`, `403`, atau `429`), segera **rollback** `GEMINI_API_KEY` ke Dev key di Vercel Dashboard dan redeploy.
+4. Uji buka `https://notarasa.vercel.app/` lewat mode Incognito + QR di HP fisik (Chrome Android & iOS Safari), cek 0 horizontal scroll dan unduh PNG Faktur DP tajam.
