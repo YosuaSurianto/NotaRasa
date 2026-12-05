@@ -2,13 +2,40 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RotateCcw, Check, AlertTriangle, FileText } from "lucide-react";
+import { RotateCcw, FileText } from "lucide-react";
 import {
   StepInput,
   type ExtractMeta,
   type StepInputSubmitPayload,
 } from "@/components/StepInput";
-import type { StoredAIExtraction } from "@/lib/storage";
+import { StepReviewMargin } from "@/components/StepReviewMargin";
+import {
+  DEFAULT_RECIPES,
+  DEFAULT_TARGET_MARGIN_PCT,
+  MARKET_PRICES_JOGJA,
+  addonKey,
+  buildApprovedOrder,
+  collectReviewFlags,
+  compareBeforeAfter,
+  formatPercent,
+  formatRupiah,
+  resolveSellPrice,
+  selectUsableReceiptItems,
+  unresolvedFlags,
+  type OwnerPrice,
+} from "@/lib/reviewCalculator";
+import {
+  generateNextOrderId,
+  loadMarketPrices,
+  loadRecipes,
+  upsertOrder,
+  type PackagingType,
+  type StoredAIExtraction,
+  type StoredApprovedOrder,
+  type StoredMarketPrice,
+  type StoredRecipe,
+  type StoredShoppingLineItem,
+} from "@/lib/storage";
 
 type Step = 1 | 2 | 3;
 
@@ -18,35 +45,23 @@ const STEPS: ReadonlyArray<{ id: Step; label: string }> = [
   { id: 3, label: "3. Dokumen" },
 ];
 
-function countNeedsReviewFields(extraction: StoredAIExtraction | null): number {
-  if (!extraction) {
-    return 0;
-  }
-  const fields = [
-    extraction.customerName,
-    extraction.menuName,
-    extraction.quantity,
-    extraction.deliveryDate,
-    extraction.deliveryTime,
-    extraction.packagingType,
-    extraction.agreedUnitPrice,
-  ];
-  let count = fields.filter((f) => f.needsReview).length;
-  if (extraction.matchedRecipeId === null) {
-    count += 1;
-  }
-  count += extraction.ocrReceiptItems.filter(
-    (item) => item.confidence === "LOW" || item.isBlurry,
-  ).length;
-  return count;
-}
-
 function sourceBadgeLabel(meta: ExtractMeta | null): string {
   if (!meta) return "Belum diproses";
   if (meta.source === "PRESET_CACHE") return `Contoh cepat (${meta.latencyMs} ms)`;
   if (meta.source === "CLIENT_CACHE") return `Cache lokal (${meta.latencyMs} ms)`;
   if (meta.source === "MANUAL_FALLBACK") return "Mode isi manual";
   return `Pembaca otomatis (${meta.latencyMs} ms)`;
+}
+
+function findMatchingRecipe(
+  recipes: readonly StoredRecipe[],
+  matchedRecipeId: string | null,
+): StoredRecipe {
+  if (matchedRecipeId) {
+    const found = recipes.find((r) => r.id === matchedRecipeId);
+    if (found) return found;
+  }
+  return recipes[0] ?? DEFAULT_RECIPES[0];
 }
 
 export function WorkspaceShell() {
@@ -56,20 +71,116 @@ export function WorkspaceShell() {
   const [extraction, setExtraction] = useState<StoredAIExtraction | null>(null);
   const [extractMeta, setExtractMeta] = useState<ExtractMeta | null>(null);
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
-  const [ownerConfirmed, setOwnerConfirmed] = useState<boolean>(false);
   const [resetSignal, setResetSignal] = useState<number>(0);
 
-  const reviewCount = useMemo(() => countNeedsReviewFields(extraction), [extraction]);
-  const cancelledRevisionCount = extraction?.cancelledRevisions.length ?? 0;
-  const canPublish = extraction !== null && ownerConfirmed;
+  // State Langkah 2 (SCRUM-24): dihitung ulang 0 ms via useMemo tanpa AI.
+  const [sellPricePerBox, setSellPricePerBox] = useState<number>(18000);
+  const [targetMarginPct, setTargetMarginPct] = useState<number>(DEFAULT_TARGET_MARGIN_PCT);
+  const [overheadEnabled, setOverheadEnabled] = useState<boolean>(false);
+  const [overheadOptional, setOverheadOptional] = useState<number>(0);
+  const [ownerPrices, setOwnerPrices] = useState<Record<string, OwnerPrice>>({});
+  const [ownerAddonCosts, setOwnerAddonCosts] = useState<Record<string, number>>({});
+  const [confirmedKeys, setConfirmedKeys] = useState<string[]>([]);
+  const [inStockIds, setInStockIds] = useState<string[]>([]);
+  const [hasEditedNumbers, setHasEditedNumbers] = useState<boolean>(false);
+  const [postEditConfirmed, setPostEditConfirmed] = useState<boolean>(false);
+  const [publishedOrder, setPublishedOrder] = useState<StoredApprovedOrder | null>(null);
+
+  const recipes = useMemo(() => loadRecipes(DEFAULT_RECIPES), []);
+  const marketPriceMap = useMemo(() => {
+    const list: StoredMarketPrice[] = loadMarketPrices(MARKET_PRICES_JOGJA);
+    return new Map<string, StoredMarketPrice>(list.map((p) => [p.ingredientId, p]));
+  }, []);
+
+  const selectedRecipe = useMemo(
+    () => findMatchingRecipe(recipes, extraction?.matchedRecipeId ?? null),
+    [recipes, extraction?.matchedRecipeId],
+  );
+
+  const beforeAfter = useMemo(() => {
+    if (!extraction) {
+      return null;
+    }
+    const usableReceiptItems = selectUsableReceiptItems(
+      extraction.ocrReceiptItems,
+      confirmedKeys,
+    );
+    return compareBeforeAfter(
+      {
+        recipe: selectedRecipe,
+        quantity: extraction.quantity.value,
+        packagingType: extraction.packagingType.value,
+        addons: extraction.addons,
+        sellPricePerBox,
+        overheadOptional: overheadEnabled ? overheadOptional : 0,
+        targetMarginPct,
+        confirmedReceiptItems: usableReceiptItems,
+        ownerPrices,
+        ownerAddonCosts,
+        confirmedKeys,
+        inStockIds,
+        prices: marketPriceMap,
+      },
+      extraction.beforeRevisionBaseline,
+    );
+  }, [
+    extraction,
+    selectedRecipe,
+    sellPricePerBox,
+    overheadEnabled,
+    overheadOptional,
+    targetMarginPct,
+    ownerPrices,
+    ownerAddonCosts,
+    confirmedKeys,
+    inStockIds,
+    marketPriceMap,
+  ]);
+
+  const reviewFlags = useMemo(() => {
+    if (!extraction || !beforeAfter) {
+      return [];
+    }
+    return collectReviewFlags(extraction, beforeAfter.after);
+  }, [extraction, beforeAfter]);
+
+  const unresolvedReviewFlags = useMemo(
+    () => unresolvedFlags(reviewFlags, confirmedKeys),
+    [reviewFlags, confirmedKeys],
+  );
+
+  const requiresPostEditCheck = hasEditedNumbers && reviewFlags.length === 0;
+  const canPublish =
+    extraction !== null &&
+    beforeAfter !== null &&
+    unresolvedReviewFlags.length === 0 &&
+    (!requiresPostEditCheck || postEditConfirmed);
+
+  function lockGateAfterNumberEdit() {
+    setConfirmedKeys([]);
+    setHasEditedNumbers(true);
+    setPostEditConfirmed(false);
+    setPublishedOrder(null);
+  }
 
   function handleExtractionComplete(payload: StepInputSubmitPayload) {
+    const matched = findMatchingRecipe(recipes, payload.extraction.matchedRecipeId);
     setRawChat(payload.rawChat);
     setActivePresetId(payload.activePresetId);
     setExtraction(payload.extraction);
     setExtractMeta(payload.meta);
     setFallbackNotice(payload.fallbackNotice);
-    setOwnerConfirmed(false);
+    setSellPricePerBox(resolveSellPrice(payload.extraction, matched));
+    setTargetMarginPct(DEFAULT_TARGET_MARGIN_PCT);
+    setOverheadEnabled(false);
+    setOverheadOptional(0);
+    setOwnerPrices({});
+    setOwnerAddonCosts({});
+    setConfirmedKeys([]);
+    setInStockIds([]);
+    setHasEditedNumbers(false);
+    setPostEditConfirmed(false);
+    setPublishedOrder(null);
     setStep(2);
   }
 
@@ -79,10 +190,139 @@ export function WorkspaceShell() {
     setExtraction(null);
     setExtractMeta(null);
     setFallbackNotice(null);
-    setOwnerConfirmed(false);
+    setOwnerPrices({});
+    setOwnerAddonCosts({});
+    setConfirmedKeys([]);
+    setInStockIds([]);
+    setOverheadEnabled(false);
+    setOverheadOptional(0);
+    setTargetMarginPct(DEFAULT_TARGET_MARGIN_PCT);
+    setHasEditedNumbers(false);
+    setPostEditConfirmed(false);
+    setPublishedOrder(null);
     setResetSignal((prev) => prev + 1);
     setStep(1);
   }
+
+  function handleSelectRecipe(recipeId: string) {
+    const nextRecipeId = recipeId || null;
+    const nextRecipe = findMatchingRecipe(recipes, nextRecipeId);
+    setExtraction((prev) =>
+      prev
+        ? {
+            ...prev,
+            matchedRecipeId: nextRecipeId,
+            menuName: prev.menuName.value.trim()
+              ? prev.menuName
+              : { ...prev.menuName, value: nextRecipe.name },
+          }
+        : prev,
+    );
+    if (extraction && extraction.agreedUnitPrice.value === null) {
+      setSellPricePerBox(nextRecipe.defaultSellPrice);
+    }
+    lockGateAfterNumberEdit();
+  }
+
+  function handleQuantityChange(quantity: number) {
+    setExtraction((prev) =>
+      prev
+        ? {
+            ...prev,
+            quantity: { ...prev.quantity, value: quantity },
+          }
+        : prev,
+    );
+    lockGateAfterNumberEdit();
+  }
+
+  function handlePackagingChange(packagingType: PackagingType) {
+    setExtraction((prev) =>
+      prev
+        ? {
+            ...prev,
+            packagingType: { ...prev.packagingType, value: packagingType },
+          }
+        : prev,
+    );
+    lockGateAfterNumberEdit();
+  }
+
+  function handleSellPriceChange(nextPrice: number) {
+    setSellPricePerBox(nextPrice);
+    lockGateAfterNumberEdit();
+  }
+
+  function handleTargetMarginChange(nextTarget: number) {
+    setTargetMarginPct(nextTarget);
+    lockGateAfterNumberEdit();
+  }
+
+  function handleToggleOverhead(enabled: boolean) {
+    setOverheadEnabled(enabled);
+    if (!enabled) {
+      setOverheadOptional(0);
+    }
+    lockGateAfterNumberEdit();
+  }
+
+  function handleOverheadAmountChange(amount: number) {
+    setOverheadOptional(amount);
+    lockGateAfterNumberEdit();
+  }
+
+  function handleIngredientPriceChange(item: StoredShoppingLineItem, newPrice: number) {
+    if (item.ingredientId.startsWith("addon-")) {
+      const matchedAddon = extraction?.addons.find((a) => addonKey(a) === item.ingredientId);
+      const key = matchedAddon ? addonKey(matchedAddon) : item.ingredientId;
+      setOwnerAddonCosts((prev) => ({ ...prev, [key]: newPrice }));
+    } else {
+      setOwnerPrices((prev) => ({
+        ...prev,
+        [item.ingredientId]: { pricePerUnit: newPrice, unit: item.priceUnit },
+      }));
+    }
+    lockGateAfterNumberEdit();
+  }
+
+  function handleToggleInStock(ingredientId: string, inStock: boolean) {
+    setInStockIds((prev) =>
+      inStock
+        ? prev.includes(ingredientId)
+          ? prev
+          : [...prev, ingredientId]
+        : prev.filter((id) => id !== ingredientId),
+    );
+  }
+
+  function handleToggleConfirmedKey(key: string, checked: boolean) {
+    setConfirmedKeys((prev) =>
+      checked
+        ? prev.includes(key)
+          ? prev
+          : [...prev, key]
+        : prev.filter((item) => item !== key),
+    );
+  }
+
+  function handlePublish() {
+    if (!extraction || !beforeAfter || !canPublish) {
+      return;
+    }
+    const orderId = publishedOrder?.orderId ?? generateNextOrderId();
+    const order = buildApprovedOrder({
+      orderId,
+      createdAt: new Date().toISOString(),
+      extraction,
+      calc: beforeAfter.after,
+    });
+    upsertOrder(order);
+    setPublishedOrder(order);
+    setStep(3);
+  }
+
+  const activeCalc = beforeAfter?.after ?? null;
+  const cancelledRevisionCount = extraction?.cancelledRevisions.length ?? 0;
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start">
@@ -153,212 +393,43 @@ export function WorkspaceShell() {
           />
         )}
 
-        {/* Langkah 2: Slot StepReviewMargin.tsx (SCRUM-24) */}
-        {step === 2 && extraction && (
-          <div className="space-y-4 border-t border-rule pt-4">
-            {fallbackNotice && (
-              <div
-                role="status"
-                className="flex items-start gap-3 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] p-3 text-sm text-[var(--color-warn-ink)]"
-              >
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="font-semibold">Mode isi manual aktif</p>
-                  <p>{fallbackNotice}</p>
-                </div>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-md border border-rule bg-paper-2 p-3.5 text-sm">
-              <div>
-                <label className="block text-xs font-medium text-ink-2 mb-1">
-                  Nama pemesan
-                </label>
-                <input
-                  type="text"
-                  value={extraction.customerName.value}
-                  onChange={(e) =>
-                    setExtraction((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            customerName: {
-                              ...prev.customerName,
-                              value: e.target.value,
-                              needsReview: false,
-                            },
-                          }
-                        : prev,
-                    )
-                  }
-                  placeholder="Contoh: Bu Rina"
-                  className="nr-input text-base"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-2 mb-1">
-                  Menu pesanan
-                </label>
-                <input
-                  type="text"
-                  value={extraction.menuName.value}
-                  onChange={(e) =>
-                    setExtraction((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            menuName: {
-                              ...prev.menuName,
-                              value: e.target.value,
-                              needsReview: false,
-                            },
-                          }
-                        : prev,
-                    )
-                  }
-                  placeholder="Contoh: Nasi Ayam Bakar Sambal Bawang"
-                  className="nr-input text-base"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-2 mb-1">
-                  Jumlah (box)
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={extraction.quantity.value}
-                  onChange={(e) => {
-                    const nextQty = Number.parseInt(e.target.value, 10);
-                    setExtraction((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            quantity: {
-                              ...prev.quantity,
-                              value: Number.isFinite(nextQty) && nextQty > 0 ? nextQty : 1,
-                              needsReview: false,
-                            },
-                          }
-                        : prev,
-                    );
-                  }}
-                  className="nr-input nr-tabular text-base"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-2 mb-1">
-                  Tanggal kirim
-                </label>
-                <input
-                  type="text"
-                  value={extraction.deliveryDate.value}
-                  onChange={(e) =>
-                    setExtraction((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            deliveryDate: {
-                              ...prev.deliveryDate,
-                              value: e.target.value,
-                              needsReview: false,
-                            },
-                          }
-                        : prev,
-                    )
-                  }
-                  placeholder="Contoh: 2026-12-12"
-                  className="nr-input text-base"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-ink-2 mb-1">
-                  Jam kirim
-                </label>
-                <input
-                  type="text"
-                  value={extraction.deliveryTime.value}
-                  onChange={(e) =>
-                    setExtraction((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            deliveryTime: {
-                              ...prev.deliveryTime,
-                              value: e.target.value,
-                              needsReview: false,
-                            },
-                          }
-                        : prev,
-                    )
-                  }
-                  placeholder="Contoh: 10.00 WIB"
-                  className="nr-input text-base"
-                />
-              </div>
-            </div>
-
-            {cancelledRevisionCount > 0 && (
-              <div className="rounded-md border border-rule bg-paper p-3 text-sm space-y-1.5">
-                <p className="font-semibold text-ink">
-                  Revisi Batal ({cancelledRevisionCount})
-                </p>
-                <ul className="space-y-1 text-ink-2">
-                  {extraction.cancelledRevisions.map((rev, i) => (
-                    <li key={`${rev.field}-${i}`}>
-                      {rev.field}: <span className="line-through">{rev.oldValue}</span> →{" "}
-                      <span className="font-medium text-ink">{rev.newValue}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div className="flex items-start gap-3 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] p-3 text-[var(--color-warn-ink)]">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-              <div className="space-y-2 text-sm">
-                <p className="font-semibold">
-                  Konfirmasi pemilik sebelum dokumen terbit ({reviewCount} Perlu Dicek)
-                </p>
-                <p>
-                  Pastikan rincian pesanan dan harga Modal Bahan sudah sesuai sebelum 3
-                  dokumen diterbitkan (slot lengkap di StepReviewMargin.tsx, SCRUM-24).
-                </p>
-                <label className="inline-flex min-h-[44px] items-center gap-2 font-medium cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={ownerConfirmed}
-                    onChange={(e) => setOwnerConfirmed(e.target.checked)}
-                    className="h-5 w-5 accent-[var(--color-accent)]"
-                  />
-                  <span>Saya sudah cek rincian &amp; harga bahan</span>
-                </label>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="min-h-[48px] rounded-md border border-rule-2 bg-paper px-4 text-sm font-medium text-ink whitespace-nowrap hover:bg-paper-2"
-              >
-                Kembali ke input
-              </button>
-              <button
-                type="button"
-                disabled={!canPublish}
-                onClick={() => setStep(3)}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-accent px-5 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)] disabled:opacity-55 disabled:cursor-not-allowed"
-              >
-                <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Setuju &amp; Terbitkan 3 Dokumen</span>
-              </button>
-            </div>
-          </div>
+        {/* Langkah 2: Review Revisi, Modal Bahan 3 Lapis & Gerbang Manusia (SCRUM-24) */}
+        {step === 2 && extraction && beforeAfter && (
+          <StepReviewMargin
+            extraction={extraction}
+            recipes={recipes}
+            selectedRecipe={selectedRecipe}
+            beforeAfter={beforeAfter}
+            sellPricePerBox={sellPricePerBox}
+            targetMarginPct={targetMarginPct}
+            overheadEnabled={overheadEnabled}
+            overheadOptional={overheadOptional}
+            ownerPrices={ownerPrices}
+            ownerAddonCosts={ownerAddonCosts}
+            confirmedKeys={confirmedKeys}
+            inStockIds={inStockIds}
+            unresolvedReviewFlags={unresolvedReviewFlags}
+            canPublish={canPublish}
+            requiresPostEditCheck={requiresPostEditCheck}
+            postEditConfirmed={postEditConfirmed}
+            fallbackNotice={fallbackNotice}
+            onUpdateExtraction={(updater) =>
+              setExtraction((prev) => (prev ? updater(prev) : prev))
+            }
+            onSelectRecipe={handleSelectRecipe}
+            onQuantityChange={handleQuantityChange}
+            onPackagingChange={handlePackagingChange}
+            onSellPriceChange={handleSellPriceChange}
+            onTargetMarginChange={handleTargetMarginChange}
+            onToggleOverhead={handleToggleOverhead}
+            onOverheadAmountChange={handleOverheadAmountChange}
+            onIngredientPriceChange={handleIngredientPriceChange}
+            onToggleInStock={handleToggleInStock}
+            onToggleConfirmedKey={handleToggleConfirmedKey}
+            onTogglePostEditConfirmed={setPostEditConfirmed}
+            onBackToInput={() => setStep(1)}
+            onPublish={handlePublish}
+          />
         )}
 
         {/* Langkah 3: Slot StepDocuments.tsx (SCRUM-25) & DocumentExportCard.tsx (SCRUM-26) */}
@@ -367,13 +438,21 @@ export function WorkspaceShell() {
             <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-ok-ink)]">
               <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                3 dokumen siap: Faktur DP, SPK Dapur, dan Daftar Belanja
+                3 dokumen siap{publishedOrder ? ` (${publishedOrder.orderId})` : ""}: Faktur DP,
+                SPK Dapur, dan Daftar Belanja
               </span>
             </div>
             <p className="text-sm text-ink-2">
               Slot komponen StepDocuments.tsx (SCRUM-25) &amp;
               DocumentExportCard.tsx (SCRUM-26).
             </p>
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="min-h-[44px] rounded-md border border-rule-2 bg-paper px-4 text-sm font-medium text-ink hover:bg-paper-2"
+            >
+              Kembali periksa angka
+            </button>
           </div>
         )}
       </section>
@@ -387,22 +466,45 @@ export function WorkspaceShell() {
         <dl className="divide-y divide-rule border-y border-rule text-sm">
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-ink-2">Nomor nota</dt>
-            <dd className="font-mono font-medium text-ink">NR-261205-01</dd>
+            <dd className="font-mono font-medium text-ink">
+              {publishedOrder?.orderId ?? "NR-261205-01"}
+            </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-ink-2">Modal Bahan</dt>
             <dd className="nr-tabular font-semibold text-ink">
-              {extraction ? "Siap dihitung di SCRUM-24" : "Menunggu input"}
+              {activeCalc
+                ? `${formatRupiah(activeCalc.totalHppBahan)} (${formatRupiah(activeCalc.hppPerBox)}/box)`
+                : "Menunggu input"}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4 py-3">
+            <dt className="text-ink-2">Margin Kotor</dt>
+            <dd
+              className={[
+                "nr-tabular font-semibold",
+                activeCalc?.marginStatus === "PERINGATAN"
+                  ? "text-[var(--color-danger-ink)]"
+                  : activeCalc
+                    ? "text-[var(--color-ok-ink)]"
+                    : "text-ink",
+              ].join(" ")}
+            >
+              {activeCalc
+                ? `${formatPercent(activeCalc.grossMarginPct)} (${activeCalc.marginStatus === "AMAN" ? "Aman" : "Di bawah target"})`
+                : "—"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-ink-2">Uang Belanja Pasar</dt>
-            <dd className="nr-tabular font-semibold text-ink">—</dd>
+            <dd className="nr-tabular font-semibold text-ink">
+              {activeCalc ? formatRupiah(activeCalc.totalMarketCashNeeded) : "—"}
+            </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-ink-2">Perlu Dicek</dt>
             <dd className="nr-tabular font-medium text-ink">
-              {extraction ? `${reviewCount} item` : "—"}
+              {extraction ? `${unresolvedReviewFlags.length} item tersisa` : "—"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
