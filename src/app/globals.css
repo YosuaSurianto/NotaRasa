@@ -1,26 +1,166 @@
 @import "tailwindcss";
 
+/* Hallmark · genre: utilitarian · macrostructure: Workbench · theme: custom (Kertas Nota Jogja)
+ * paper: oklch(97.5% 0.008 95) · accent: oklch(42% 0.125 148)
+ * display: Bricolage Grotesque · body: Geist · axes: light / geometric-sans / chromatic-green ~148°
+ * contrast: pass (40–41) · tokens: pass (48) · mobile: pass (34, 49, 50–57)
+ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* Surfaces & Ink (tinted warm-ivory toward 95°, zero pure #fff/#000) */
+  --color-paper: oklch(97.5% 0.008 95);
+  --color-paper-2: oklch(94.5% 0.011 95);
+  --color-paper-3: oklch(91.5% 0.013 95);
+  --color-ink: oklch(20% 0.014 85);
+  --color-ink-2: oklch(34% 0.012 85);
+  --color-muted: oklch(46% 0.012 85);
+  --color-rule: oklch(84% 0.012 95);
+  --color-rule-2: oklch(72% 0.015 95);
+
+  /* Single Brand Accent: Hijau Pandan (<= 5% viewport footprint) */
+  --color-accent: oklch(42% 0.125 148);
+  --color-accent-hover: oklch(36% 0.125 148);
+  --color-accent-ink: oklch(97.5% 0.008 95);
+  --color-focus: oklch(48% 0.18 148);
+
+  /* Semantic Status (always paired with icon + text, never color alone) */
+  --color-warn-bg: oklch(94% 0.045 85);
+  --color-warn-ink: oklch(34% 0.095 75);
+  --color-warn-rule: oklch(76% 0.11 80);
+
+  --color-danger-bg: oklch(95% 0.032 25);
+  --color-danger-ink: oklch(42% 0.155 25);
+  --color-danger-rule: oklch(75% 0.12 25);
+
+  --color-ok-bg: oklch(94% 0.038 148);
+  --color-ok-ink: oklch(35% 0.11 148);
+
+  /* 4pt Spacing & Motion */
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-mid: 200ms;
+
+  /* Z-index scale */
+  --z-base: 1;
+  --z-sticky: 200;
+  --z-nav: 300;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--color-paper);
+  --color-paper-2: var(--color-paper-2);
+  --color-paper-3: var(--color-paper-3);
+  --color-ink: var(--color-ink);
+  --color-ink-2: var(--color-ink-2);
+  --color-muted: var(--color-muted);
+  --color-rule: var(--color-rule);
+  --color-rule-2: var(--color-rule-2);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  font-style: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+/* Instant focus ring, never animated */
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Constant 1px border input contract (zero layout shift across 8 states) */
+.nr-input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: 6px;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  padding: 0.625rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.45;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nr-input:hover:not(:disabled) {
+    background-color: var(--color-paper-2);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.nr-input:focus-visible {
+  border-color: var(--color-ink-2);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.nr-input[aria-invalid="true"] {
+  border-color: var(--color-danger-ink);
+}
+
+.nr-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.nr-helper {
+  min-height: 1.4em;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.nr-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body {
+    background: oklch(99% 0.002 95);
+  }
+  .no-print {
+    display: none !important;
+  }
 }
