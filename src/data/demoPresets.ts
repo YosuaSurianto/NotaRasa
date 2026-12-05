@@ -8,12 +8,41 @@ import type { AIExtractionResult } from '../types/notarasa';
  * Dev 2: pakai `extraction` sebagai mock JSON hasil /api/extract sebelum API siap.
  */
 
+export interface DemoVoiceNoteSample {
+  label: string;
+  language: string;
+  durationHintSec: number;
+  assetPath: string;
+  transcript: string;
+}
+
+export interface DemoScreenshotSample {
+  label: string;
+  customerName: string;
+  assetPath: string;
+  summary: string;
+}
+
+export interface DemoReceiptSample {
+  label: string;
+  sourceMarket: string;
+  items: readonly {
+    rawText: string;
+    matchedIngredientId: string;
+    pricePerUnit: number;
+    unit: string;
+    note?: string;
+  }[];
+}
+
 export interface DemoPreset {
   id: string;
   label: string;
   description: string;
   chatText: string;
   extraction: AIExtractionResult;
+  sampleVoiceNote?: DemoVoiceNoteSample;
+  sampleReceipt?: DemoReceiptSample;
 }
 
 const CHAT_AYAM_BAKAR = [
@@ -132,6 +161,56 @@ const EXTRACTION_SNACK_BOX: AIExtractionResult = {
   beforeRevisionBaseline: { quantity: 75, packagingType: 'BIASA', hadAddons: false },
 };
 
+export const DEMO_VN_SAMPLE: DemoVoiceNoteSample = {
+  label: 'Contoh VN WA asli (konfirmasi DP 50%)',
+  language: 'id-ID',
+  durationHintSec: 8,
+  assetPath: '/demo/vn-dp-konfirmasi.ogg',
+  transcript:
+    'Oke siap mas, nanti DP 50%-nya akan saya transfer ya. Sebelumnya terima kasih mas.',
+};
+
+export const DEMO_SCREENSHOT_SAMPLES: readonly DemoScreenshotSample[] = [
+  {
+    label: 'Screenshot WA Agus (30 nasi kotak, 25 ewu)',
+    customerName: 'Agus',
+    assetPath: '/demo/screenshot-wa-agus-30-nasi-kotak.jpg',
+    summary: 'Chat WA Jawa: 30 nasi kotak @ 25 ewu (total 750 ewu).',
+  },
+  {
+    label: 'Screenshot WA Rahma (40 snack + minum, 30 ribu)',
+    customerName: 'Rahma',
+    assetPath: '/demo/screenshot-wa-rahma-40-snack-box.jpg',
+    summary: 'Chat WA pengajian: 40 kotak snack + minum @ 30 ribu (total 1.200.000).',
+  },
+];
+
+export const DEMO_RECEIPT_SAMPLE: DemoReceiptSample = {
+  label: 'Contoh Nota Belanja Pasar Beringharjo (Lapis 2 OCR)',
+  sourceMarket: 'Pasar Beringharjo',
+  items: [
+    {
+      rawText: 'Ayam karkas 6 kg @34.000',
+      matchedIngredientId: 'ayam-karkas',
+      pricePerUnit: 34000,
+      unit: 'kg',
+    },
+    {
+      rawText: 'Cabai rawit merah 1/4 kg @65.000',
+      matchedIngredientId: 'cabai-rawit-merah',
+      pricePerUnit: 65000,
+      unit: 'kg',
+    },
+    {
+      rawText: 'Bawang putih kating 3 ons @36.000',
+      matchedIngredientId: 'bawang-putih',
+      pricePerUnit: 36000,
+      unit: 'kg',
+      note: 'Tulisan tangan agak buram, wajib dicek pemilik (gerbang manusia)',
+    },
+  ],
+};
+
 export const DEMO_PRESETS: readonly DemoPreset[] = [
   {
     id: 'demo-ayam-bakar-50-box',
@@ -139,6 +218,8 @@ export const DEMO_PRESETS: readonly DemoPreset[] = [
     description: 'Chat campur Jawa, jumlah 30 ke 60 ke 50, box premium, tambah lalapan.',
     chatText: CHAT_AYAM_BAKAR,
     extraction: EXTRACTION_AYAM_BAKAR,
+    sampleVoiceNote: DEMO_VN_SAMPLE,
+    sampleReceipt: DEMO_RECEIPT_SAMPLE,
   },
   {
     id: 'demo-snack-box-75',
@@ -148,3 +229,47 @@ export const DEMO_PRESETS: readonly DemoPreset[] = [
     extraction: EXTRACTION_SNACK_BOX,
   },
 ];
+
+export const DEMO_PRESET_BY_ID: ReadonlyMap<string, DemoPreset> = new Map(
+  DEMO_PRESETS.map((preset) => [preset.id, preset]),
+);
+
+/** Normalisasi teks chat preset agar spasi tepi dan CRLF tidak memecah kecocokan cache. */
+export function normalizePresetChat(rawChat: string): string {
+  return rawChat
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .join('\n')
+    .trim();
+}
+
+const PRESET_BY_NORMALIZED_CHAT: ReadonlyMap<string, DemoPreset> = new Map(
+  DEMO_PRESETS.map((preset) => [normalizePresetChat(preset.chatText), preset]),
+);
+
+function clonePresetExtraction(extraction: AIExtractionResult): AIExtractionResult {
+  if (typeof structuredClone === 'function') {
+    return structuredClone(extraction);
+  }
+  return JSON.parse(JSON.stringify(extraction)) as AIExtractionResult;
+}
+
+/**
+ * Cari preset demo statis (0 kuota API, O(1) Map lookup < 1 ms).
+ * Mengembalikan salinan baru `extraction` supaya edit juri di Langkah 2 tidak pernah memutasi cache statis.
+ */
+export function matchDemoPreset(rawChat: string): DemoPreset | null {
+  const normalized = normalizePresetChat(rawChat);
+  if (!normalized) {
+    return null;
+  }
+  const hit = PRESET_BY_NORMALIZED_CHAT.get(normalized);
+  if (!hit) {
+    return null;
+  }
+  return {
+    ...hit,
+    extraction: clonePresetExtraction(hit.extraction),
+  };
+}

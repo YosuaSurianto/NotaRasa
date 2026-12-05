@@ -9,7 +9,7 @@
  *   dan BUKAN dari nama file saja.
  */
 
-import { DEMO_PRESETS } from "../../data/demoPresets";
+import { DEMO_PRESETS, matchDemoPreset, normalizePresetChat } from "../../data/demoPresets";
 import {
   STORAGE_KEYS,
   readSessionJson,
@@ -120,12 +120,7 @@ async function sha256Text(text: string): Promise<string | null> {
 
 /** Normalisasi teks chat: trim tiap baris lalu gabungkan dengan newline. */
 export function normalizeChatText(rawChat: string): string {
-  return rawChat
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => line.trim())
-    .join("\n")
-    .trim();
+  return normalizePresetChat(rawChat);
 }
 
 /**
@@ -188,14 +183,18 @@ export function lookupPresetCache(params: {
   if (params.hasAttachments) {
     return null;
   }
-  const normalized = normalizeChatText(params.rawChat);
-  if (!normalized) {
+  const hit = matchDemoPreset(params.rawChat);
+  if (!hit) {
     return null;
   }
-  return (
-    DEMO_INPUT_PRESETS.find((preset) => normalizeChatText(preset.chatText) === normalized) ??
-    null
-  );
+  const entry = DEMO_INPUT_PRESETS.find((preset) => preset.id === hit.id);
+  if (!entry) {
+    return null;
+  }
+  return {
+    ...entry,
+    extraction: hit.extraction,
+  };
 }
 
 function readPersistedCache(customSessionStorage?: StorageLike | null): CachedExtractEntry[] {

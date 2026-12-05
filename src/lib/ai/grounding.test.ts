@@ -249,6 +249,20 @@ describe('penjaga: aturan kamus ditegakkan di kode (QA #7)', () => {
     );
     expect(n.map((x) => x.needsReview)).toEqual([true, true, false]);
   });
+
+  it('harga dengan kata Jawa "ewu" (25 ewu = 25000) diterima tanpa peringatan palsu', () => {
+    const chat = 'regane saben kotak 25 ewu to mas ?';
+    const out = applyGuards(
+      withField('agreedUnitPrice', {
+        value: 25000,
+        sourceQuote: chat,
+        needsReview: false,
+      }),
+      ctx({ chatText: chat }),
+    );
+    expect(out.agreedUnitPrice.needsReview).toBe(false);
+    expect(out.agreedUnitPrice.value).toBe(25000);
+  });
 });
 
 describe('penjaga: baseline, nota, resep', () => {

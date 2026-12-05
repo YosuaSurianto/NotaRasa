@@ -750,7 +750,16 @@ export function StepInput({
           rows={5}
           value={rawChat}
           disabled={isSubmitting}
-          onChange={(e) => onRawChatChange(e.target.value)}
+          onChange={(e) => {
+            const nextValue = e.target.value;
+            onRawChatChange(nextValue);
+            if (activePresetId !== null) {
+              const currentPreset = INPUT_DEMO_PRESETS.find((p) => p.id === activePresetId);
+              if (!currentPreset || currentPreset.chatText.trim() !== nextValue.trim()) {
+                onActivePresetIdChange(null);
+              }
+            }
+          }}
           placeholder="Contoh: Bu pesan 50 box ayam bakar sambal bawang buat Sabtu jam 10.00 WIB, dus sing apik, tambah lalapan..."
           className="nr-input text-base resize-y min-h-[8rem]"
         />

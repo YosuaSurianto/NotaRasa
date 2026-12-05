@@ -141,12 +141,12 @@ function quoteMentionsNumber(quoteNorm: string, n: number): boolean {
   return NUMBER_WORDS.some(([word, v]) => v === n && new RegExp(`(^|[^a-z])${word}([^a-z]|$)`).test(quoteNorm));
 }
 
-/** Apakah kutipan memuat harga: 18.000, 18000, 18rb, 18 ribu, 18k. */
+/** Apakah kutipan memuat harga: 18.000, 18000, 18rb, 18 ribu, 18 ewu, 18k. */
 function quoteMentionsPrice(quoteNorm: string, price: number): boolean {
   const nums = (quoteNorm.match(/\d[\d.,]*/g) ?? []).map((s) => Number(s.replace(/[.,]/g, '')));
   if (nums.some((v) => v === price)) return true;
-  // 18rb, 18 ribu, 18k, 18.5rb
-  const shorthand = quoteNorm.match(/(\d+(?:[.,]\d+)?)\s*(?:rb|ribu|k)\b/g) ?? [];
+  // 18rb, 18 ribu, 25 ewu, 18k, 18.5rb
+  const shorthand = quoteNorm.match(/(\d+(?:[.,]\d+)?)\s*(?:rb|ribu|ewu|èwu|k)\b/g) ?? [];
   return shorthand.some((m) => {
     const num = Number(m.replace(/[^\d.,]/g, '').replace(',', '.'));
     return Math.round(num * 1000) === price;
@@ -201,7 +201,7 @@ const GREETING_ONLY_RE = /^\s*(mbak|mas|bu|ibu|pak|bapak|kak|kakak|sis|bro)\s*[.
 const PEDES_SITIK_RE = /\bped(?:h)?es\s+(?:sitik|sithik|sethithik|sedikit)\b/;
 const NO_SPICY_RE = /\b(?:ora|ojo|aja|ampun|tidak|jangan)\s+ped(?:h)?es\b/;
 const DUS_SING_APIK_RE = /\b(?:dus|kardus|dos|box|kotak)\s+sing\s+apik\b|\bsing\s+apik\b/;
-const PREMIUM_HINT_RE = /premium|kraft|\brp\s*\.?\s*\d|\d+\s*(?:rb|ribu|k)\b|harga/;
+const PREMIUM_HINT_RE = /premium|kraft|\brp\s*\.?\s*\d|\d+\s*(?:rb|ribu|ewu|èwu|k)\b|harga/;
 
 export function applyGuards(data: AIExtractionResult, ctx: GroundingContext): AIExtractionResult {
   const out: AIExtractionResult = { ...data };
