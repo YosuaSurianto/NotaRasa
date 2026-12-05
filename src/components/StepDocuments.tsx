@@ -93,7 +93,7 @@ export function StepDocuments({
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onBackToReview}
@@ -209,7 +209,7 @@ export function StepDocuments({
                   Jadwal Antar
                 </p>
                 <p className="font-semibold" style={{ color: EXPORT_COLORS.ink }}>
-                  {formatDateId(faktur.deliveryDate) || "—"}
+                  {formatDateId(faktur.deliveryDate) || "-"}
                   {faktur.deliveryTime ? `, ${faktur.deliveryTime}` : ""}
                 </p>
               </div>
@@ -632,7 +632,7 @@ export function StepDocuments({
               </div>
               <div className="sm:text-right">
                 <p className="text-xs" style={{ color: EXPORT_COLORS.ink2 }}>
-                  Modal Bahan (HPP — tidak berubah oleh stok rumah)
+                  Modal Bahan (HPP: tidak berubah oleh stok rumah)
                 </p>
                 <p
                   className="nr-tabular text-xl font-bold"

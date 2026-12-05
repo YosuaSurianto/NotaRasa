@@ -26,7 +26,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NotaRasa — Catat Pesanan & Hitung HPP Katering",
+  title: "NotaRasa - Catat Pesanan & Hitung HPP Katering",
   description:
     "Asisten administrasi pesanan kustom dan hitung modal bahan harian untuk UMKM katering Yogyakarta.",
 };

@@ -702,7 +702,7 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
           />
         )}
 
-        {/* Langkah 3: 3 Dokumen Sinkron — Faktur DP, SPK Dapur, Daftar Belanja */}
+        {/* Langkah 3: 3 Dokumen Sinkron (Faktur DP, SPK Dapur, Daftar Belanja) */}
         {step === 3 && publishedOrder && (
           <StepDocuments
             order={publishedOrder}
@@ -749,25 +749,25 @@ function WorkspaceWorkbench({ isClient }: { isClient: boolean }) {
             >
               {activeCalc
                 ? `${formatPercent(activeCalc.grossMarginPct)} (${activeCalc.marginStatus === "AMAN" ? "Aman" : "Di bawah target"})`
-                : "—"}
+                : "-"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-ink-2">Uang Belanja Pasar</dt>
             <dd className="nr-tabular font-semibold text-ink">
-              {activeCalc ? formatRupiah(activeCalc.totalMarketCashNeeded) : "—"}
+              {activeCalc ? formatRupiah(activeCalc.totalMarketCashNeeded) : "-"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-ink-2">Perlu Dicek</dt>
             <dd className="nr-tabular font-medium text-ink">
-              {extraction ? `${unresolvedReviewFlags.length} item tersisa` : "—"}
+              {extraction ? `${unresolvedReviewFlags.length} item tersisa` : "-"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-ink-2">Revisi Batal</dt>
             <dd className="nr-tabular font-medium text-ink">
-              {extraction ? `${cancelledRevisionCount} revisi` : "—"}
+              {extraction ? `${cancelledRevisionCount} revisi` : "-"}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-4 py-3">

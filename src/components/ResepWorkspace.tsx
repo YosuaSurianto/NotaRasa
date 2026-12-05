@@ -357,7 +357,7 @@ function ResepWorkspaceInner({ isClient }: { isClient: boolean }) {
               <span className="nr-tabular text-sm font-bold text-ink">
                 {editorPreviewCalc
                   ? `${formatRupiah(editorPreviewCalc.totalHppBahan)} (${formatRupiah(editorPreviewCalc.hppPerBox)}/box · ${formatPercent(editorPreviewCalc.grossMarginPct)})`
-                  : "—"}
+                  : "-"}
               </span>
             </div>
           </div>

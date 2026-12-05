@@ -336,7 +336,7 @@ export function StepReviewMargin({
                   <li>
                     <span className="font-medium">Jam kirim:</span>{" "}
                     <span className="font-bold text-[var(--color-ok-ink)]">
-                      {extraction.deliveryTime.value || "—"}
+                      {extraction.deliveryTime.value || "-"}
                     </span>
                   </li>
                 </ul>
@@ -358,7 +358,7 @@ export function StepReviewMargin({
               onChange={(e) => onSelectRecipe(e.target.value)}
               className="nr-input text-base"
             >
-              <option value="">— Pilih resep katering —</option>
+              <option value="">Pilih resep katering</option>
               {recipes.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name} (patokan {r.basePortions} box · default {formatRupiah(r.defaultSellPrice)})
@@ -654,7 +654,7 @@ export function StepReviewMargin({
                   <li key={ocrKey} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <div>
                       <p className="font-medium text-ink">
-                        {ocr.rawName} —{" "}
+                        {ocr.rawName}:{" "}
                         <span className="nr-tabular font-semibold">
                           {formatRupiah(ocr.unitPrice)}/{ocr.unit}
                         </span>
@@ -696,7 +696,7 @@ export function StepReviewMargin({
         <SectionHeading
           stepTag="Bagian B"
           title="Modal Bahan (HPP) 3 Lapis & Margin"
-          subtitle="Ubah angka apa saja — hitung ulang langsung 0 ms di browser tanpa AI."
+          subtitle="Ubah angka apa saja: hitung ulang langsung 0 ms di browser tanpa AI."
         />
 
         {/* Kartu Perbandingan Before vs After */}
@@ -1031,7 +1031,7 @@ export function StepReviewMargin({
           >
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <div className="space-y-1">
-              <p className="font-semibold">Jadwal kirim belum valid — dokumen belum dapat terbit</p>
+              <p className="font-semibold">Jadwal kirim belum valid: dokumen belum dapat terbit</p>
               {!dateValidation.ok && <p className="text-xs text-ink">{dateValidation.message}</p>}
               {!timeValidation.ok && <p className="text-xs text-ink">{timeValidation.message}</p>}
             </div>
@@ -1054,7 +1054,7 @@ export function StepReviewMargin({
               <ul className="list-disc pl-4 text-xs text-ink space-y-0.5">
                 {unresolvedReviewFlags.map((flag) => (
                   <li key={flag.key}>
-                    <strong>{flag.label}</strong> — {flag.reason}
+                    <strong>{flag.label}</strong>: {flag.reason}
                   </li>
                 ))}
               </ul>
@@ -1065,7 +1065,7 @@ export function StepReviewMargin({
             <Lock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             <div className="space-y-2">
               <p className="font-semibold">
-                Angka baru saja diubah — konfirmasi ulang sebelum dokumen terbit
+                Angka baru saja diubah: konfirmasi ulang sebelum dokumen terbit
               </p>
               <label className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-ink cursor-pointer">
                 <input
@@ -1102,7 +1102,7 @@ export function StepReviewMargin({
             type="button"
             disabled={!canPublish}
             onClick={onPublish}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-accent px-5 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-55 disabled:cursor-not-allowed"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-accent px-5 py-2 text-center text-sm font-semibold text-accent-ink transition-colors sm:w-auto duration-150 hover:bg-[var(--color-accent-hover)] active:translate-y-px disabled:opacity-55 disabled:cursor-not-allowed"
           >
             <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Saya Sudah Cek &amp; Setuju → Terbitkan 3 Dokumen</span>
