@@ -222,7 +222,7 @@ describe('validasi input (anti 413 dan media palsu)', () => {
     }
   });
 
-  it('total file di atas 3,5 MB atau VN di atas 1,5 MB: 413 sebelum file dibaca', async () => {
+  it('total file di atas 4 MB atau VN di atas 4 MB: 413 sebelum file dibaca', async () => {
     const big = file(bigFile(PNG, Math.floor(EXTRACT_LIMITS.maxTotalFileBytes / 2) + 10), 'a.png');
     const { res, body } = await run(formOf({ chat: 'x', screenshots: [big, file(bigFile(PNG, Math.floor(EXTRACT_LIMITS.maxTotalFileBytes / 2) + 10), 'b.png')] }), neverCalled);
     expect(res.status).toBe(413);
@@ -476,6 +476,20 @@ a
     expect(calls[0].contents[0].parts.find((p) => p.inlineData?.mimeType === 'audio/ogg')?.inlineData?.data).toBe(
       Buffer.from(OGG).toString('base64'),
     );
+
+    const mp4Audio = Uint8Array.from([0, 0, 0, 24, ...'ftypisom'.split('').map((c) => c.charCodeAt(0)), ...new Array(16).fill(0)]);
+    const mp4Calls = modelAnswering(PRESET.extraction);
+    const mp4Res = await run(
+      formOf({
+        chat: PRESET.chatText,
+        voiceNote: file(mp4Audio, 'rekaman.mp4', 'video/mp4'),
+      }),
+      mp4Calls.provider,
+    );
+    expect(mp4Res.res.status).toBe(200);
+    expect(
+      mp4Calls.calls[0].contents[0].parts.filter((p) => p.inlineData).map((p) => p.inlineData!.mimeType),
+    ).toEqual(['audio/mp4']);
   });
 
   it('resep kustom: masuk ke prompt, id jahat dinetralkan, format salah ditolak 400', async () => {

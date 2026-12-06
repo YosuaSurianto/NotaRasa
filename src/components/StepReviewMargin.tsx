@@ -87,18 +87,16 @@ const LAYER_META: Record<
 > = {
   PORTAL_RESMI: {
     badge: "Lapis 1 · Portal Resmi",
-    className:
-      "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
+    className: "text-ink-2 font-medium",
   },
   NOTA_UMKM: {
     badge: "Lapis 2 · Nota UMKM",
-    className:
-      "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
+    className: "text-[var(--color-ok-ink)] font-semibold",
   },
   ESTIMASI: {
     badge: "Lapis 3 · Estimasi",
     className:
-      "border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] text-[var(--color-warn-ink)]",
+      "rounded bg-[var(--color-warn-bg)] px-2 py-0.5 font-semibold text-[var(--color-warn-ink)]",
   },
 };
 
@@ -187,7 +185,7 @@ function MarginBadge({
         "inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap nr-tabular tabular-nums",
         isOk
           ? "bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]"
-          : "bg-[var(--color-danger-bg)] text-[var(--color-danger-ink)] border border-[var(--color-danger-rule)]",
+          : "bg-[var(--color-danger-ink)] text-card",
       ].join(" ")}
     >
       {isOk ? (
@@ -281,12 +279,12 @@ export function StepReviewMargin({
       {fallbackNotice && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/65 p-3.5 text-sm text-[var(--color-warn-ink)]"
+          className="flex items-start gap-2.5 rounded-lg border border-rule border-l-[3px] border-l-[var(--color-warn)] bg-card p-3.5 text-sm text-ink"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
           <div>
-            <p className="font-semibold">Mode isi manual aktif</p>
-            <p className="text-ink">{fallbackNotice}</p>
+            <p className="font-semibold text-[var(--color-warn-ink)]">Mode isi manual aktif</p>
+            <p className="text-ink-2">{fallbackNotice}</p>
           </div>
         </div>
       )}
@@ -315,7 +313,7 @@ export function StepReviewMargin({
 
             <div className="grid grid-cols-1 divide-y divide-rule md:grid-cols-2 md:divide-y-0 md:divide-x">
               {/* Kolom Kiri: Revisi Batal (Merah Coret) */}
-              <div className="bg-[var(--color-danger-bg)]/55 p-3.5 space-y-1.5">
+              <div className="bg-card p-3.5 space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-danger-ink)]">
                   Revisi Batal
                 </p>
@@ -344,7 +342,7 @@ export function StepReviewMargin({
               </div>
 
               {/* Kolom Kanan: Rincian Aktif (Hijau Daun) */}
-              <div className="bg-[var(--color-ok-bg)]/55 p-3.5 space-y-1.5">
+              <div className="bg-paper/60 p-3.5 space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-ok-ink)]">
                   Aktif Dipakai
                 </p>
@@ -723,7 +721,7 @@ export function StepReviewMargin({
                           )}
                         </p>
                         {note.needsReview && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/75 px-3 py-1.5 text-[var(--color-warn-ink)]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rule border-l-[3px] border-l-[var(--color-warn)] bg-paper px-3 py-1.5 text-ink">
                             <span className="inline-flex items-center gap-1.5 font-medium">
                               <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
                               <span>
@@ -891,10 +889,10 @@ export function StepReviewMargin({
 
               <div
                 className={[
-                  "p-4 space-y-1.5",
+                  "p-4 space-y-1.5 bg-card",
                   after.marginStatus === "PERINGATAN"
-                    ? "bg-[var(--color-danger-bg)]/45"
-                    : "bg-[var(--color-ok-bg)]/45",
+                    ? "border-t-[3px] border-t-[var(--color-danger)] md:border-t-0 md:border-l-[3px] md:border-l-[var(--color-danger)]"
+                    : "border-t-[3px] border-t-[var(--color-ok)] md:border-t-0 md:border-l-[3px] md:border-l-[var(--color-ok)]",
                 ].join(" ")}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1103,7 +1101,9 @@ export function StepReviewMargin({
                     key={item.ingredientId}
                     className={[
                       "px-4 py-3 transition-colors duration-150",
-                      isYellow ? "bg-[var(--color-warn-bg)]/45" : "bg-card",
+                      isYellow
+                        ? "border-l-[3px] border-l-[var(--color-warn)] bg-paper/75"
+                        : "bg-card",
                     ].join(" ")}
                   >
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_136px_104px] sm:items-center sm:gap-4">
@@ -1115,7 +1115,7 @@ export function StepReviewMargin({
                           </span>
                           <span
                             className={[
-                              "inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+                              "inline-flex items-center text-[11px] whitespace-nowrap",
                               layerMeta.className,
                             ].join(" ")}
                           >
@@ -1233,13 +1233,15 @@ export function StepReviewMargin({
         {(!dateValidation.ok || !timeValidation.ok) && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-lg border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm text-[var(--color-danger-ink)]"
+            className="flex items-start gap-2.5 rounded-lg border border-rule border-l-[3px] border-l-[var(--color-danger)] bg-card p-3.5 text-sm text-ink"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-danger-ink)]" aria-hidden="true" />
             <div className="space-y-1">
-              <p className="font-semibold">Jadwal kirim belum valid: dokumen belum dapat terbit</p>
-              {!dateValidation.ok && <p className="text-xs text-ink">{dateValidation.message}</p>}
-              {!timeValidation.ok && <p className="text-xs text-ink">{timeValidation.message}</p>}
+              <p className="font-semibold text-[var(--color-danger-ink)]">
+                Jadwal kirim belum valid: dokumen belum dapat terbit
+              </p>
+              {!dateValidation.ok && <p className="text-xs text-ink-2">{dateValidation.message}</p>}
+              {!timeValidation.ok && <p className="text-xs text-ink-2">{timeValidation.message}</p>}
             </div>
           </div>
         )}
@@ -1247,31 +1249,33 @@ export function StepReviewMargin({
         {unresolvedReviewFlags.length > 0 ? (
           <div
             role="status"
-            className="flex items-start gap-2.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 p-3.5 text-sm text-[var(--color-warn-ink)]"
+            className="flex items-start gap-3 rounded-lg border border-rule border-l-[3px] border-l-[var(--color-warn)] bg-card p-4 text-sm text-ink"
           >
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <p className="font-semibold">
-                Tombol terbit masih terkunci ({unresolvedReviewFlags.length} item Perlu Dicek)
-              </p>
-              <p className="text-xs text-ink">
-                Centang semua item bertanda kuning berikut sebelum menerbitkan 3 dokumen:
-              </p>
-              <ul className="space-y-1.5 text-xs text-ink">
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div>
+                <p className="font-semibold text-ink">
+                  Tombol terbit masih terkunci ({unresolvedReviewFlags.length} item perlu dicek)
+                </p>
+                <p className="text-xs text-ink-2">
+                  Centang seluruh item berikut sebelum menerbitkan 3 dokumen:
+                </p>
+              </div>
+              <ul className="divide-y divide-rule rounded-md border border-rule bg-paper/45 px-3 text-xs text-ink">
                 {unresolvedReviewFlags.map((flag) => (
                   <li
                     key={flag.key}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-warn-rule)] bg-card px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
                   >
                     <div className="min-w-0 flex-1">
                       <strong>{flag.label}</strong>: {flag.reason}
                     </div>
                     {flag.blocking ? (
-                      <span className="inline-flex shrink-0 items-center rounded bg-[var(--color-danger-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-danger-ink)] border border-[var(--color-danger-rule)]">
+                      <span className="inline-flex shrink-0 items-center rounded bg-[var(--color-danger-ink)] px-2.5 py-1 text-xs font-semibold text-card">
                         Perbaiki di form atas
                       </span>
                     ) : (
-                      <label className="inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center gap-2 rounded-md border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-3 font-semibold text-[var(--color-warn-ink)] cursor-pointer transition-colors duration-150 hover:bg-[var(--color-warn-bg)]/80">
+                      <label className="inline-flex min-h-[44px] sm:min-h-[36px] shrink-0 items-center gap-2 rounded-md border border-rule bg-card px-3 font-semibold text-ink cursor-pointer transition-colors duration-150 hover:bg-paper-2">
                         <input
                           type="checkbox"
                           checked={confirmedKeys.includes(flag.key)}
@@ -1287,10 +1291,10 @@ export function StepReviewMargin({
             </div>
           </div>
         ) : requiresPostEditCheck && !postEditConfirmed ? (
-          <div className="flex items-start gap-2.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 p-3.5 text-sm text-[var(--color-warn-ink)]">
+          <div className="flex items-start gap-2.5 rounded-lg border border-rule border-l-[3px] border-l-[var(--color-warn)] bg-card p-4 text-sm text-ink">
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
             <div className="space-y-1.5">
-              <p className="font-semibold">
+              <p className="font-semibold text-[var(--color-warn-ink)]">
                 Angka baru saja diubah: konfirmasi ulang sebelum dokumen terbit
               </p>
               <label className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 font-semibold text-ink cursor-pointer">
@@ -1305,7 +1309,7 @@ export function StepReviewMargin({
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-2.5 rounded-lg border border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] p-3.5 text-sm font-medium text-[var(--color-ok-ink)]">
+          <div className="flex items-center gap-2.5 rounded-lg border border-rule border-l-[3px] border-l-[var(--color-ok)] bg-card p-3.5 text-sm font-medium text-[var(--color-ok-ink)]">
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               Semua rincian &amp; item estimasi sudah dikonfirmasi pemilik. Siap

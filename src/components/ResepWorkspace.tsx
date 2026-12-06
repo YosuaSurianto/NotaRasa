@@ -867,7 +867,7 @@ function ResepWorkspaceInner({
               />
             </div>
 
-            <div className="rounded-xl border border-rule bg-paper-2/60 px-3 py-2 flex flex-col justify-center">
+            <div className="rounded-lg border border-rule bg-paper px-3 py-2 flex flex-col justify-center">
               <span className="text-xs text-ink-2">Pratinjau Modal Bahan</span>
               <span className="nr-tabular tabular-nums text-sm font-bold text-ink">
                 {editorPreviewCalc
@@ -893,7 +893,7 @@ function ResepWorkspaceInner({
                 onClick={() =>
                   setDraftIngredients((prev) => [...prev, makeEmptyIngredientRow()])
                 }
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-rule bg-paper-2 px-3.5 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-3 active:scale-[0.97] transition-all"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md bg-paper-2 px-3.5 text-xs font-semibold text-ink whitespace-nowrap hover:bg-paper-3 transition-colors"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Tambah Bahan</span>
@@ -910,10 +910,10 @@ function ResepWorkspaceInner({
                 <div
                   key={ing.rowKey}
                   className={[
-                    "rounded-xl border p-3 space-y-2.5",
+                    "rounded-lg border border-rule p-3 space-y-2.5",
                     aiNote?.needsReview || aiNote?.priceSource === "MANUAL"
-                      ? "border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/45"
-                      : "border-rule bg-paper-2/50",
+                      ? "border-l-[3px] border-l-[var(--color-warn)] bg-card"
+                      : "bg-paper/65",
                   ].join(" ")}
                 >
                   {aiNote && (
@@ -923,12 +923,12 @@ function ResepWorkspaceInner({
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {aiNote.priceSource === "MANUAL" && (
-                          <span className="rounded-full border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2 py-0.5 font-medium text-[var(--color-warn-ink)]">
+                          <span className="rounded bg-[var(--color-warn-bg)] px-2 py-0.5 font-medium text-[var(--color-warn-ink)]">
                             Harga isi manual nanti
                           </span>
                         )}
                         {aiNote.needsReview && (
-                          <span className="rounded-full border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-2 py-0.5 font-semibold text-[var(--color-warn-ink)]">
+                          <span className="rounded bg-[var(--color-warn-bg)] px-2 py-0.5 font-semibold text-[var(--color-warn-ink)]">
                             Perlu dicek{aiNote.reviewReason ? `: ${aiNote.reviewReason}` : ""}
                           </span>
                         )}
@@ -1213,24 +1213,26 @@ function ResepWorkspaceInner({
                   </ul>
 
                   {hasHiddenIngredients && (
-                    <button
-                      type="button"
-                      onClick={() => toggleRecipeExpanded(recipe.id)}
-                      aria-expanded={isExpanded}
-                      className="mt-2 mb-1 inline-flex min-h-[44px] sm:min-h-[36px] w-full items-center justify-center gap-1.5 rounded-md border border-rule bg-paper/65 px-3 text-xs font-semibold text-ink-2 transition-colors duration-150 hover:bg-paper-2 hover:text-ink"
-                    >
-                      {isExpanded ? (
-                        <>
-                          <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>Sembunyikan bahan</span>
-                        </>
-                      ) : (
-                        <>
-                          <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>Lihat semua bahan ({recipe.ingredients.length})</span>
-                        </>
-                      )}
-                    </button>
+                    <div className="border-t border-rule/70 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleRecipeExpanded(recipe.id)}
+                        aria-expanded={isExpanded}
+                        className="inline-flex min-h-[44px] sm:min-h-[32px] items-center gap-1.5 text-xs font-semibold text-accent transition-colors duration-150 hover:text-[var(--color-accent-hover)]"
+                      >
+                        {isExpanded ? (
+                          <>
+                            <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>Sembunyikan bahan</span>
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>Lihat semua bahan ({recipe.ingredients.length})</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>

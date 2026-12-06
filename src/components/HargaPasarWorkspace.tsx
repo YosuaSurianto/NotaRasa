@@ -4,7 +4,6 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   ChevronDown,
   ChevronUp,
-  Flame,
   RotateCcw,
   Search,
   TrendingDown,
@@ -40,16 +39,16 @@ type LayerFilter = "ALL" | PriceLayer;
 const LAYER_BADGE: Readonly<Record<PriceLayer, { label: string; className: string }>> = {
   PORTAL_RESMI: {
     label: "Lapis 1 · Portal Resmi",
-    className: "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
+    className: "text-ink-2 font-medium",
   },
   NOTA_UMKM: {
     label: "Lapis 2 · Nota UMKM",
-    className: "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]",
+    className: "text-[var(--color-ok-ink)] font-semibold",
   },
   ESTIMASI: {
     label: "Lapis 3 · Estimasi",
     className:
-      "border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] text-[var(--color-warn-ink)]",
+      "rounded bg-[var(--color-warn-bg)] px-2 py-0.5 font-semibold text-[var(--color-warn-ink)]",
   },
 };
 
@@ -262,31 +261,35 @@ function HargaPasarInner({
       {/* Panel Opsional Simulasi Lonjakan Harga */}
       <section
         aria-label="Simulasi lonjakan harga ayam dan cabai"
-        className="rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/45 overflow-hidden"
+        className="rounded-lg border border-rule bg-card overflow-hidden"
       >
         <button
           type="button"
           aria-expanded={isSimOpen}
           onClick={() => setIsSimOpen((prev) => !prev)}
-          className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-[var(--color-warn-bg)]/70"
+          className="flex min-h-[52px] w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors duration-150 hover:bg-paper/70"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <Flame className="h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />
-            <div className="min-w-0">
-              <span className="block text-sm font-bold text-ink">
-                Simulasi Lonjakan Harga Ayam &amp; Cabai (Opsional)
-              </span>
-              <span className="block text-xs text-ink-2">
-                Cek dampak kenaikan +10% / +25% ke Modal Bahan dan Margin tanpa mengubah data asli
-              </span>
-            </div>
+          <div className="min-w-0">
+            <span className="block text-sm font-bold text-ink">
+              Simulasi Lonjakan Harga Ayam &amp; Cabai
+            </span>
+            <span className="block text-xs text-ink-2">
+              Uji dampak +10% / +25% ke Modal Bahan dan Margin tanpa mengubah data asli
+            </span>
           </div>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent whitespace-nowrap shrink-0">
-            <span>{isSimOpen ? "Tutup" : "Buka Simulasi"}</span>
+          <span
+            className={[
+              "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors",
+              isSimOpen
+                ? "bg-ink text-card"
+                : "bg-paper-2 text-ink hover:bg-paper-3",
+            ].join(" ")}
+          >
+            <span>{isSimOpen ? "Tutup" : "Simulasi"}</span>
             {isSimOpen ? (
-              <ChevronUp className="h-4 w-4" aria-hidden="true" />
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </span>
         </button>
@@ -298,7 +301,7 @@ function HargaPasarInner({
           ].join(" ")}
         >
           <div className="overflow-hidden">
-            <div className="border-t border-[var(--color-warn-rule)] bg-card p-4 space-y-4">
+            <div className="border-t border-rule bg-paper/45 p-4 space-y-4">
               {/* Pilih Resep & Porsi */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="min-w-0 sm:col-span-2">
@@ -370,7 +373,7 @@ function HargaPasarInner({
 
               {/* Kontrol Lonjakan Ayam & Cabai (+10% / +25%) */}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="rounded-md border border-rule bg-paper/60 p-3 space-y-2">
+                <div className="rounded-md border border-rule bg-card p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-ink">Daging Ayam Karkas</span>
                     <span className="nr-tabular tabular-nums text-ink-2 whitespace-nowrap">
@@ -389,7 +392,7 @@ function HargaPasarInner({
                             "min-h-[44px] sm:min-h-[38px] rounded-md border px-2 text-xs font-semibold whitespace-nowrap transition-colors duration-150",
                             active
                               ? "border-accent bg-accent text-accent-ink"
-                              : "border-rule bg-card text-ink hover:bg-paper-2",
+                              : "border-rule bg-paper text-ink hover:bg-paper-2",
                           ].join(" ")}
                         >
                           {opt.label}
@@ -399,7 +402,7 @@ function HargaPasarInner({
                   </div>
                 </div>
 
-                <div className="rounded-md border border-rule bg-paper/60 p-3 space-y-2">
+                <div className="rounded-md border border-rule bg-card p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                     <span className="font-bold text-ink">Cabai Merah &amp; Rawit</span>
                     <span className="nr-tabular tabular-nums text-ink-2">
@@ -424,7 +427,7 @@ function HargaPasarInner({
                             "min-h-[44px] sm:min-h-[38px] rounded-md border px-2 text-xs font-semibold whitespace-nowrap transition-colors duration-150",
                             active
                               ? "border-accent bg-accent text-accent-ink"
-                              : "border-rule bg-card text-ink hover:bg-paper-2",
+                              : "border-rule bg-paper text-ink hover:bg-paper-2",
                           ].join(" ")}
                         >
                           {opt.label}
@@ -436,7 +439,7 @@ function HargaPasarInner({
               </div>
 
               {/* Hasil Simulasi Instan */}
-              <div className="grid grid-cols-1 divide-y divide-rule rounded-md border border-rule bg-paper/60 sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
+              <div className="grid grid-cols-1 divide-y divide-rule rounded-md border border-rule bg-card sm:grid-cols-3 sm:divide-y-0 sm:divide-x">
                 <div className="p-3.5">
                   <span className="text-xs text-ink-2 block">Modal Bahan Normal</span>
                   <p className="nr-tabular tabular-nums text-base font-bold text-ink">
@@ -601,7 +604,7 @@ function HargaPasarInner({
                   </span>
                   <span
                     className={[
-                      "inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap md:hidden",
+                      "inline-flex shrink-0 items-center text-[11px] whitespace-nowrap md:hidden",
                       badge.className,
                     ].join(" ")}
                   >
@@ -617,7 +620,7 @@ function HargaPasarInner({
                 <div className="hidden md:block">
                   <span
                     className={[
-                      "inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+                      "inline-flex items-center text-[11px] whitespace-nowrap",
                       badge.className,
                     ].join(" ")}
                   >

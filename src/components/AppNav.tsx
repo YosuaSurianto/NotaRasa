@@ -46,7 +46,7 @@ export function DesktopSidebar() {
       className="no-print hidden md:flex md:w-[232px] lg:w-[248px] shrink-0 flex-col border-r border-rule bg-card md:sticky md:top-0 md:h-dvh"
     >
       {/* Merek tepat di pojok kiri atas */}
-      <div className="border-b border-rule px-5 py-4">
+      <div className="border-b border-rule px-5 py-5">
         <Link
           href="/"
           className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-ink whitespace-nowrap transition-opacity duration-150 hover:opacity-80"
@@ -56,17 +56,16 @@ export function DesktopSidebar() {
             alt=""
             width={28}
             height={28}
-            className="h-7 w-7 shrink-0 rounded-md border border-rule object-cover"
+            className="h-7 w-7 shrink-0 rounded object-cover"
           />
           <span>NotaRasa</span>
         </Link>
-        <p className="mt-1 text-xs text-ink-2">Buku kerja katering UMKM</p>
       </div>
 
       {/* Menu Utama Vertikal */}
       <nav aria-label="Menu utama" className="flex-1 overflow-y-auto px-3 py-4">
         <ul className="space-y-1">
-          {NAV_ITEMS.map(({ href, label, hint, icon: Icon }) => {
+          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = pathname === href;
             return (
               <li key={href}>
@@ -74,33 +73,20 @@ export function DesktopSidebar() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={[
-                    "group relative flex min-h-[46px] items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-150",
+                    "group flex min-h-[40px] items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-150",
                     active
-                      ? "bg-paper text-ink font-semibold border border-rule"
-                      : "text-ink-2 hover:bg-paper/70 hover:text-ink border border-transparent",
+                      ? "bg-ink text-card font-semibold"
+                      : "text-ink-2 font-medium hover:bg-paper-2/75 hover:text-ink",
                   ].join(" ")}
                 >
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-accent"
-                    />
-                  )}
                   <Icon
                     className={[
                       "h-4 w-4 shrink-0",
-                      active ? "text-accent" : "text-muted group-hover:text-ink",
+                      active ? "text-card" : "text-muted group-hover:text-ink",
                     ].join(" ")}
                     aria-hidden="true"
                   />
-                  <span className="min-w-0">
-                    <span className="block text-sm leading-tight whitespace-nowrap">
-                      {label}
-                    </span>
-                    <span className="block text-[11px] font-normal text-ink-2 truncate mt-0.5">
-                      {hint}
-                    </span>
-                  </span>
+                  <span className="truncate whitespace-nowrap">{label}</span>
                 </Link>
               </li>
             );
@@ -109,24 +95,15 @@ export function DesktopSidebar() {
       </nav>
 
       {/* Konteks Acuan Pasar & Tautan Halaman Depan */}
-      <div className="border-t border-rule px-4 py-3.5 space-y-2.5 text-xs">
-        <div className="rounded-lg border border-rule bg-paper px-3 py-2.5 space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-ink">Acuan Harga Pasar</span>
-            <span
-              className="h-1.5 w-1.5 rounded-full bg-[var(--color-ok)] shrink-0"
-              aria-hidden="true"
-            />
-          </div>
-          <p className="text-ink-2 leading-snug">
-            Pasar Beringharjo, Prawirotaman, PIHPS BI
-          </p>
-          <p className="font-mono text-[11px] text-muted">Snapshot 2 Des 2026</p>
+      <div className="border-t border-rule px-5 py-4 space-y-3 text-xs">
+        <div className="space-y-0.5 text-ink-2">
+          <p className="font-semibold text-ink">Pasar Beringharjo &amp; PIHPS</p>
+          <p className="font-mono text-[11px] text-muted tabular-nums">Acuan 2 Des 2026</p>
         </div>
 
         <Link
           href="/"
-          className="inline-flex min-h-[36px] w-full items-center justify-between rounded-lg px-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:bg-paper hover:text-ink"
+          className="inline-flex min-h-[32px] w-full items-center justify-between text-xs font-medium text-ink-2 transition-colors duration-150 hover:text-ink"
         >
           <span>Halaman pengenalan</span>
           <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
