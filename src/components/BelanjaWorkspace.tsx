@@ -251,20 +251,20 @@ function BelanjaWorkspaceInner({
             seluruh takaran bahan per lapak pasar tanpa duplikat.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={handleSeedSampleBatch}
             className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-lg border border-rule bg-card px-3 text-xs font-semibold text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
           >
             <PlusCircle className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-            <span>Muat 2 Contoh Pesanan Tanggal Sama</span>
+            <span>Muat 2 Contoh</span>
           </button>
           <Link
             href="/pesan"
-            className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)]"
+            className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-semibold text-accent-ink whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-accent-hover)]"
           >
-            <span>+ Catat Pesanan</span>
+            <span>+ Pesanan</span>
           </Link>
         </div>
       </div>
