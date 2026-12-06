@@ -15,6 +15,8 @@ import {
   selectUsableReceiptItems,
   unresolvedFlags,
 } from './hppCalculator';
+import { parseDeliveryTimeInput, validateDeliveryTime } from '../dateTimeParser';
+import { generateNextOrderId } from '../storage';
 import { AYAM, EX_AYAM, makeApproved, mustRecipe } from './test-fixtures';
 
 /**
@@ -303,5 +305,13 @@ describe('QA #11, #12, #13: pembulatan dan format', () => {
     };
     const text = spkToWhatsApp(buildSpk(makeApproved(ex, AYAM), AYAM));
     expect(text).not.toMatch(/Rp\s?15|15\.000|DP 30/i);
+  });
+
+  it('validasi jam menolak WITA/WIT dan generateNextOrderId konsisten dengan kalender WIB', () => {
+    expect(parseDeliveryTimeInput('09.00 WIB')).toBe('09.00 WIB');
+    expect(parseDeliveryTimeInput('09.00 WITA')).toBeNull();
+    expect(validateDeliveryTime('09.00 WITA').ok).toBe(false);
+    // 18:30 UTC = 01:30 WIB hari berikutnya (2026-12-06)
+    expect(generateNextOrderId(new Date('2026-12-05T18:30:00Z'), [])).toBe('NR-261206-01');
   });
 });

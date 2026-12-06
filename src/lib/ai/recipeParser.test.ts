@@ -330,7 +330,7 @@ describe('penjaga bahan', () => {
   it('takaran dibulatkan tiga desimal dan nama dibersihkan dari baris baru dan karakter kontrol', () => {
     const t = 'buat 50 box: gula 0.3333 kg';
     const r = must(
-      finalizeRecipe(draft({ ingredients: [ing({ name: 'Gula\npasir\u0000 ‮', quantity: 0.3333, sourceQuote: 'gula 0.3333 kg' })] }), { text: t, hasPhoto: false }),
+      finalizeRecipe(draft({ ingredients: [ing({ name: 'Gula\npasir\u0000 \u202e', quantity: 0.3333, sourceQuote: 'gula 0.3333 kg' })] }), { text: t, hasPhoto: false }),
     );
     expect(r.recipe.ingredients[0].quantityPerBase).toBe(0.333);
     expect(r.recipe.ingredients[0].name).toBe('Gula pasir');

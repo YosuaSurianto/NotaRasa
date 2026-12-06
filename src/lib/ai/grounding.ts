@@ -5,6 +5,7 @@ import {
   isValidPricePerBox,
   isValidQuantity,
   isValidTime,
+  MAX_PRICE_PER_BOX,
   weekdayOf,
 } from '../engine/validation';
 
@@ -29,6 +30,8 @@ export interface GroundingContext {
   chatText: string;
   /** true bila ada screenshot chat atau voice note: kutipan bisa berasal dari sana. Foto nota tidak dihitung. */
   hasChatMedia: boolean;
+  /** false secara eksplisit bila tidak ada foto nota belanja: ocrReceiptItems akan dikosongkan. */
+  hasReceiptPhoto?: boolean;
   /** Id resep yang valid. */
   recipeIds: readonly string[];
   /** Tanggal hari ini WIB (YYYY-MM-DD), untuk menolak tanggal kirim yang sudah lewat. */
@@ -48,6 +51,22 @@ const QUOTED_KEYS = [
 
 type QuotedKey = (typeof QUOTED_KEYS)[number];
 
+const INVISIBLE_UNICODE_RE = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
+const CONTROL_OR_BIDI_RE = /[\u0000-\u001f\u007f\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
+
+const MAX_FIELD_LEN = 120;
+const MAX_NOTE_LEN = 240;
+const MAX_QUOTE_LEN = 300;
+const MAX_ADDONS = 20;
+const MAX_SPECIAL_NOTES = 20;
+const MAX_CANCELLED_REVISIONS = 30;
+const MAX_OCR_ITEMS = 50;
+
+function cleanLine(s: string, max: number): string {
+  const cleaned = s.normalize('NFC').replace(CONTROL_OR_BIDI_RE, ' ').replace(/\s+/g, ' ').trim();
+  return cleaned.length > max ? cleaned.slice(0, max).trim() : cleaned;
+}
+
 /**
  * Samakan huruf besar kecil, spasi, karakter tak terlihat (ZWSP, LRM dari ekspor WhatsApp),
  * bentuk Unicode (NFC), dan tanda kutip lengkung. Ejaan tetap dibandingkan apa adanya.
@@ -55,10 +74,10 @@ type QuotedKey = (typeof QUOTED_KEYS)[number];
 export function normalizeText(s: string): string {
   return s
     .normalize('NFC')
-    .replace(/[​-‏‪-‮⁠﻿]/g, '')
-    .replace(/[‘’ʼ]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/…/g, '...')
+    .replace(INVISIBLE_UNICODE_RE, '')
+    .replace(/[\u2018\u2019\u02BC]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2026/g, '...')
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
@@ -240,10 +259,16 @@ export function applyGuards(data: AIExtractionResult, ctx: GroundingContext): AI
     out.quantity = flag(out.quantity, 'Kutipan tidak memuat angka jumlah tersebut.');
   }
 
-  // --- Revisi jumlah: kata bilangan Jawa jadi digit supaya SPK dan tampilan Sebelum vs Sesudah konsisten ---
-  out.cancelledRevisions = out.cancelledRevisions.map((r) =>
-    isQuantityField(r.field) ? { ...r, oldValue: numberWordsToDigits(r.oldValue), newValue: numberWordsToDigits(r.newValue) } : r,
-  );
+  // --- Revisi jumlah: bersihkan kontrol/baris baru, ubah kata bilangan Jawa jadi digit ---
+  out.cancelledRevisions = out.cancelledRevisions.slice(0, MAX_CANCELLED_REVISIONS).map((r) => {
+    const field = cleanLine(r.field, MAX_FIELD_LEN);
+    const oldRaw = cleanLine(r.oldValue, MAX_FIELD_LEN);
+    const newRaw = cleanLine(r.newValue, MAX_FIELD_LEN);
+    const sourceQuote = cleanLine(r.sourceQuote, MAX_QUOTE_LEN);
+    return isQuantityField(field)
+      ? { field, oldValue: numberWordsToDigits(oldRaw), newValue: numberWordsToDigits(newRaw), sourceQuote }
+      : { field, oldValue: oldRaw, newValue: newRaw, sourceQuote };
+  });
 
   // --- Konsistensi rantai revisi: nilai akhir revisi Jumlah harus sama dengan jumlah aktif ---
   const lastQty = [...out.cancelledRevisions].reverse().find((r) => isQuantityField(r.field));
@@ -324,10 +349,21 @@ export function applyGuards(data: AIExtractionResult, ctx: GroundingContext): AI
     out.packagingType = flag(out.packagingType, 'Jenis kemasan belum jelas ("sing apik" tanpa kata premium, kraft, atau harga).');
   }
 
+  // --- Add-on: bersihkan teks, batasi jumlah, dan cegah angka estimasi ekstrem ---
+  out.addons = out.addons.slice(0, MAX_ADDONS).map((a) => ({
+    ...a,
+    name: cleanLine(a.name, MAX_FIELD_LEN),
+    sourceQuote: cleanLine(a.sourceQuote, MAX_QUOTE_LEN),
+    estimatedUnitCost:
+      Number.isFinite(a.estimatedUnitCost) && a.estimatedUnitCost >= 0 && a.estimatedUnitCost <= MAX_PRICE_PER_BOX
+        ? a.estimatedUnitCost
+        : 0,
+  }));
+
   // --- Catatan khusus ---
-  out.specialNotes = out.specialNotes.map((n) => {
+  out.specialNotes = out.specialNotes.slice(0, MAX_SPECIAL_NOTES).map((n) => {
     const q = normalizeText(n.sourceQuote);
-    let note = n;
+    let note = { ...n, text: cleanLine(n.text, MAX_NOTE_LEN), sourceQuote: cleanLine(n.sourceQuote, MAX_QUOTE_LEN) };
     if (q === '') {
       note = { ...note, needsReview: true, reviewReason: note.reviewReason || 'Tidak ada kutipan sumber untuk catatan ini.' };
     } else if (verifyAgainstChat && !chat.includes(q)) {
@@ -344,10 +380,35 @@ export function applyGuards(data: AIExtractionResult, ctx: GroundingContext): AI
     return note;
   });
 
-  // --- Nota: harga tidak valid selalu ditandai buram agar pemilik memeriksa ---
-  out.ocrReceiptItems = out.ocrReceiptItems.map((it) =>
-    Number.isFinite(it.unitPrice) && it.unitPrice > 0 ? it : { ...it, isBlurry: true, confidence: 'LOW' as const },
-  );
+  // --- Bersihkan karakter kontrol dan baris baru pada field teks bebas (anti injeksi baris WA/UI) ---
+  out.customerName = {
+    ...out.customerName,
+    value: cleanLine(out.customerName.value, MAX_FIELD_LEN),
+    sourceQuote: cleanLine(out.customerName.sourceQuote, MAX_QUOTE_LEN),
+  };
+  out.menuName = {
+    ...out.menuName,
+    value: cleanLine(out.menuName.value, MAX_FIELD_LEN),
+    sourceQuote: cleanLine(out.menuName.sourceQuote, MAX_QUOTE_LEN),
+  };
+  out.packagingNote = {
+    ...out.packagingNote,
+    value: cleanLine(out.packagingNote.value, MAX_NOTE_LEN),
+    sourceQuote: cleanLine(out.packagingNote.sourceQuote, MAX_QUOTE_LEN),
+  };
+
+  // --- Nota: tanpa foto nota, kosongkan hasil OCR karangan; harga tidak valid selalu ditandai buram ---
+  if (ctx.hasReceiptPhoto === false) {
+    out.ocrReceiptItems = [];
+  } else {
+    out.ocrReceiptItems = out.ocrReceiptItems.slice(0, MAX_OCR_ITEMS).map((it) => {
+      const cleanRawName = cleanLine(it.rawName, MAX_FIELD_LEN);
+      const validPrice = Number.isFinite(it.unitPrice) && it.unitPrice > 0 && it.unitPrice <= MAX_PRICE_PER_BOX;
+      return validPrice
+        ? { ...it, rawName: cleanRawName }
+        : { ...it, rawName: cleanRawName, isBlurry: true, confidence: 'LOW' as const };
+    });
+  }
 
   // --- Baseline Sebelum vs Sesudah memakai jumlah AKHIR, agar yang dibandingkan hanya kemasan dan tambahan ---
   if (out.beforeRevisionBaseline && isValidQuantity(out.quantity.value)) {

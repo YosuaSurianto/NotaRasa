@@ -70,20 +70,29 @@ export function isWaLinkSafe(text: string): boolean {
 }
 
 /**
- * Isian bebas yang memuat uang: tidak boleh muncul di SPK Dapur. Mencakup Rp, rb, ribu, juta,
- * angka berpemisah ribuan (18.000), serta kata harga, DP, bayar, transfer, HPP, margin, laba, modal.
+ * Isian bebas yang memuat uang: tidak boleh muncul di SPK Dapur. Mencakup Rp, rb, ribu, ewu, jt, juta,
+ * angka berpemisah ribuan (18.000), serta kata harga, DP, bayar, transfer, ongkir, diskon, HPP, margin, laba, modal.
  */
 const MONEY_IN_TEXT =
-  /\brp\s*\.?\s*\d|\d+\s*(?:rb|ribu|k)\b|\d{1,3}(?:\.\d{3})+\b(?!\s*(?:box|dus|pcs|porsi|bungkus|gram|kg|ml|liter)\b)|\b(?:juta|rupiah|dp|harga|bayar|transfer|hpp|margin|laba|profit|modal)\b/i;
+  /\brp\s*\.?\s*\d|\d+\s*(?:rb|ribu|ewu|\u00e8wu|jt|juta|k)\b|\d{1,3}(?:\.\d{3})+\b(?!\s*(?:box|dus|pcs|porsi|bungkus|gram|kg|ml|liter)\b)|\b(?:juta|rupiah|idr|dp|harga|bayar|transfer|hpp|margin|laba|profit|modal|ongkir|diskon|biaya|uang)\b/i;
 
 /** Nama kolom revisi yang berisi uang: seluruh revisinya dibuang dari SPK. */
 const MONEY_FIELD = /harga|\bdp\b|bayar|biaya|total|ongkir|diskon|tarif|uang/i;
 
 const KITCHEN_MONEY_PLACEHOLDER = '(menyebut biaya, lihat chat asli)';
 
+/** Pastikan teks satu baris tanpa kontrol/bidi/newline agar tidak menyisipkan baris palsu di pesan WhatsApp. */
+function oneLine(text: string): string {
+  return text
+    .replace(/[\r\n\u0000-\u001f\u007f\u202A-\u202E\u2066-\u2069]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** Isian bebas untuk dokumen dapur: bila menyebut uang, diganti rujukan ke chat asli. */
 function kitchenSafe(text: string): string {
-  return MONEY_IN_TEXT.test(text) ? KITCHEN_MONEY_PLACEHOLDER : text;
+  const safe = oneLine(text);
+  return MONEY_IN_TEXT.test(safe) ? KITCHEN_MONEY_PLACEHOLDER : safe;
 }
 
 /** Tanggal dan jam kirim untuk dokumen. Bila belum diisi, tertulis jelas, bukan kosong atau "undefined". */
@@ -93,11 +102,14 @@ function deliveryText(date: string, time: string): string {
   return `${d}, ${t}`;
 }
 
-const orBlank = (value: string, fallback: string): string => (value.trim() ? value : fallback);
+const orBlank = (value: string, fallback: string): string => {
+  const cleaned = oneLine(value);
+  return cleaned ? cleaned : fallback;
+};
 
 function orderDetails(
   order: ApprovedOrder,
-  clean: (s: string) => string = (s) => s,
+  clean: (s: string) => string = oneLine,
 ): { packaging: string; addons: string[]; notes: string[] } {
   const ex = order.extraction;
   // Kemasan memakai angka hitung (order.packagingType), bukan extraction, supaya sama dengan HPP
@@ -154,18 +166,18 @@ export function buildFaktur(order: ApprovedOrder, opts: { dpPct?: number; bankAc
     deliveryDate: ex.deliveryDate.value,
     deliveryTime: ex.deliveryTime.value,
     details,
-    bankAccount: opts.bankAccount ?? BANK_ACCOUNT_FICTIVE,
+    bankAccount: oneLine(opts.bankAccount ?? BANK_ACCOUNT_FICTIVE),
   };
 }
 
 export function fakturToWhatsApp(f: FakturDoc): string {
   return [
-    `*FAKTUR DP ${f.orderId}*`,
-    `Kepada: ${f.customerName}`,
+    `*FAKTUR DP ${oneLine(f.orderId)}*`,
+    `Kepada: ${oneLine(f.customerName)}`,
     '',
-    `${f.menuName}`,
+    `${oneLine(f.menuName)}`,
     `${f.quantity} box x ${formatRupiah(f.pricePerBox)} = ${formatRupiah(f.total)}`,
-    ...f.details,
+    ...f.details.map(oneLine),
     '',
     `Kirim: ${deliveryText(f.deliveryDate, f.deliveryTime)}`,
     '',
@@ -173,7 +185,7 @@ export function fakturToWhatsApp(f: FakturDoc): string {
     `DP ${f.dpPct}%: *${formatRupiah(f.dp)}*`,
     `Sisa bayar: ${formatRupiah(f.remaining)}`,
     '',
-    `Transfer ke: ${f.bankAccount}`,
+    `Transfer ke: ${oneLine(f.bankAccount)}`,
     'Terima kasih sudah memesan.',
   ].join('\n');
 }
@@ -214,14 +226,17 @@ export function buildSpk(order: ApprovedOrder, recipe?: Recipe): SpkDoc {
   if (d.addons.length > 0) highlights.push(`TAMBAHAN: ${d.addons.join(', ')}`);
   for (const n of notes) highlights.push(`CATATAN: ${n}`);
   for (const r of ex.cancelledRevisions) {
+    const field = oneLine(r.field);
+    const oldVal = oneLine(r.oldValue);
+    const newVal = oneLine(r.newValue);
     // Revisi harga atau biaya tidak relevan untuk dapur dan tidak boleh bocor ke SPK
-    if (MONEY_FIELD.test(r.field) || MONEY_IN_TEXT.test(r.oldValue) || MONEY_IN_TEXT.test(r.newValue)) continue;
-    highlights.push(`REVISI ${r.field.toUpperCase()}: ${r.oldValue} sudah BATAL, jadi ${r.newValue}`);
+    if (MONEY_FIELD.test(field) || MONEY_IN_TEXT.test(oldVal) || MONEY_IN_TEXT.test(newVal)) continue;
+    highlights.push(`REVISI ${field.toUpperCase()}: ${oldVal} sudah BATAL, jadi ${newVal}`);
   }
 
   const checklist = [
     'Cek semua bahan sudah lengkap',
-    recipe ? `Masak ${recipe.name} untuk ${qty} porsi` : `Masak ${menuName} untuk ${qty} porsi`,
+    recipe ? `Masak ${kitchenSafe(recipe.name)} untuk ${qty} porsi` : `Masak ${menuName} untuk ${qty} porsi`,
     `Siapkan kemasan: ${d.packaging}`,
     ...(d.addons.length > 0 ? [`Siapkan tambahan: ${d.addons.join(', ')}`] : []),
     ...notes.map((n) => `Perhatikan: ${n}`),
@@ -236,24 +251,24 @@ export function buildSpk(order: ApprovedOrder, recipe?: Recipe): SpkDoc {
     deliveryDate: ex.deliveryDate.value,
     deliveryTime: ex.deliveryTime.value,
     highlights,
-    ingredients: order.shoppingItems.map((it) => ({ name: it.name, displayQty: it.displayQty })),
+    ingredients: order.shoppingItems.map((it) => ({ name: kitchenSafe(it.name), displayQty: it.displayQty })),
     checklist,
   };
 }
 
 export function spkToWhatsApp(s: SpkDoc): string {
   return [
-    `*SPK DAPUR ${s.orderId}*`,
-    `${s.menuName}: ${s.quantity} box`,
+    `*SPK DAPUR ${oneLine(s.orderId)}*`,
+    `${oneLine(s.menuName)}: ${s.quantity} box`,
     '',
     '*REVISI PENTING & JAM ANTAR*',
-    ...s.highlights.map((h) => `! ${h}`),
+    ...s.highlights.map((h) => `! ${oneLine(h)}`),
     '',
     '*Bahan*',
-    ...s.ingredients.map((i) => `- ${i.name}: ${i.displayQty}`),
+    ...s.ingredients.map((i) => `- ${oneLine(i.name)}: ${i.displayQty}`),
     '',
     '*Checklist masak*',
-    ...s.checklist.map((c) => `[ ] ${c}`),
+    ...s.checklist.map((c) => `[ ] ${oneLine(c)}`),
   ].join('\n');
 }
 
@@ -325,9 +340,10 @@ export function buildShoppingList(items: ShoppingLineItem[], meta?: ShoppingMeta
 
 export function shoppingToWhatsApp(doc: ShoppingListDoc, title = 'DAFTAR BELANJA PASAR'): string {
   const m = doc.meta;
-  const lines: string[] = [m ? `*${title} ${m.orderId}*` : `*${title}*`];
+  const safeTitle = oneLine(title);
+  const lines: string[] = [m ? `*${safeTitle} ${oneLine(m.orderId)}*` : `*${safeTitle}*`];
   if (m) {
-    lines.push(`${m.menuName}: ${m.quantity} box`);
+    lines.push(`${oneLine(m.menuName)}: ${m.quantity} box`);
     lines.push(`Kirim: ${deliveryText(m.deliveryDate, m.deliveryTime)}`);
   }
   for (const g of doc.groups) {
@@ -335,7 +351,7 @@ export function shoppingToWhatsApp(doc: ShoppingListDoc, title = 'DAFTAR BELANJA
     for (const it of g.items) {
       const stock = it.alreadyInStock ? ' (sudah ada di rumah)' : '';
       const flag = it.needsConfirmation ? ' [perlu dicek]' : '';
-      lines.push(`[ ] ${it.name} ${it.displayQty}: ${formatRupiah(it.subtotal)}${stock}${flag}`);
+      lines.push(`[ ] ${oneLine(it.name)} ${it.displayQty}: ${formatRupiah(it.subtotal)}${stock}${flag}`);
     }
   }
   lines.push('', `Uang belanja pasar: *${formatRupiah(doc.totalMarketCashNeeded)}*`);
@@ -356,7 +372,8 @@ export interface DocumentSet {
   problems: string[];
 }
 
-const SPK_MONEY_LEAK = /\brp\s*\.?\s*\d|\brupiah\b|\bhpp\b|\bmargin\b|\blaba\b|\bprofit\b|\bmodal\b|\bdp\b/i;
+const SPK_MONEY_LEAK =
+  /\brp\s*\.?\s*\d|\d+\s*(?:rb|ribu|ewu|\u00e8wu|jt|juta)\b|\b(?:rupiah|idr|hpp|margin|laba|profit|modal|dp|ongkir|diskon|transfer)\b/i;
 const FAKTUR_COST_LEAK = /\bhpp\b|\bmargin\b|\blaba\b|\bprofit\b|\bmodal\b/i;
 
 /**
@@ -396,7 +413,7 @@ export function checkDocumentConsistency(
   const sameIngredients =
     spk.ingredients.length === order.shoppingItems.length &&
     order.shoppingItems.every(
-      (it, i) => spk.ingredients[i].name === it.name && spk.ingredients[i].displayQty === it.displayQty,
+      (it, i) => spk.ingredients[i].name === kitchenSafe(it.name) && spk.ingredients[i].displayQty === it.displayQty,
     ) &&
     items.length === order.shoppingItems.length;
   if (!sameIngredients) problems.push('Bahan atau takaran di SPK berbeda dari Daftar Belanja.');

@@ -504,4 +504,50 @@ a
     const { res } = await run(formOf({ chat: '', screenshots: file(PNG, 's.png') }), okProvider());
     expect(res.status).toBe(200);
   });
+
+  it('validasi isSameOrigin memblokir Sec-Fetch-Site cross-site, HTTP downgrade, dan Origin hilang saat requireOrigin true', async () => {
+    const { isSameOrigin } = await import('./multipart');
+    const crossSite = new Request('https://notarasa.vercel.app/api/extract', {
+      method: 'POST',
+      headers: { host: 'notarasa.vercel.app', 'sec-fetch-site': 'cross-site' },
+    });
+    expect(isSameOrigin(crossSite, { requireOrigin: false })).toBe(false);
+
+    const noOriginProd = new Request('https://notarasa.vercel.app/api/extract', {
+      method: 'POST',
+      headers: { host: 'notarasa.vercel.app', 'sec-fetch-site': 'same-origin' },
+    });
+    expect(isSameOrigin(noOriginProd, { requireOrigin: true })).toBe(false);
+
+    const downgrade = new Request('https://notarasa.vercel.app/api/extract', {
+      method: 'POST',
+      headers: { origin: 'http://notarasa.vercel.app', host: 'notarasa.vercel.app', 'x-forwarded-proto': 'https' },
+    });
+    expect(isSameOrigin(downgrade, { requireOrigin: true })).toBe(false);
+
+    const validProd = new Request('https://notarasa.vercel.app/api/extract', {
+      method: 'POST',
+      headers: { origin: 'https://notarasa.vercel.app', host: 'notarasa.vercel.app', 'sec-fetch-site': 'same-origin', 'x-forwarded-proto': 'https' },
+    });
+    expect(isSameOrigin(validProd, { requireOrigin: true })).toBe(true);
+  });
+
+  it('request gagal validasi (400) tidak memakan kuota global rate limiter', async () => {
+    const limiter = createRateLimiter({ windowMs: 60_000, perIp: 10, global: 1 });
+    const bad = () =>
+      new Request('http://localhost/api/extract', {
+        method: 'POST',
+        body: formOf({ chat: '' }),
+        headers: { 'x-real-ip': '1.2.3.4' },
+      });
+    const good = () =>
+      new Request('http://localhost/api/extract', {
+        method: 'POST',
+        body: formOf({ chat: 'pesan 5 box' }),
+        headers: { 'x-real-ip': '9.9.9.9' },
+      });
+    expect((await handleExtract(bad(), { provider: neverCalled, now: NOW, log: () => {}, limiter })).status).toBe(400);
+    expect((await handleExtract(bad(), { provider: neverCalled, now: NOW, log: () => {}, limiter })).status).toBe(400);
+    expect((await handleExtract(good(), { provider: okProvider(), now: NOW, log: () => {}, limiter })).status).toBe(200);
+  });
 });

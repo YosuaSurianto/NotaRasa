@@ -73,15 +73,34 @@ function json(body: ParseRecipeResponse, status: number): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
+const INTERNAL_AI_CODES: ReadonlySet<ExtractErrorCode> = new Set([
+  'NO_API_KEY',
+  'AUTH',
+  'PROVIDER_NOT_CONFIGURED',
+  'INTERNAL',
+]);
+
+function isProdEnv(): boolean {
+  return process.env.NODE_ENV === 'production';
+}
+
 function failure(
   code: ExtractErrorCode,
   latencyMs: number,
   attempts: ExtractMeta['attempts'] = [],
   detail?: string,
 ): { response: Response; code: ExtractErrorCode } {
-  const meta: ExtractMeta = { modelUsed: null, source: 'MANUAL_FALLBACK', latencyMs, attempts, errorCode: code };
-  const reason = detail ? `${USER_MESSAGES[code]} ${detail}` : USER_MESSAGES[code];
-  return { response: json({ ok: false, fallback: 'MANUAL', reason, meta }, STATUS[code]), code };
+  const redact = isProdEnv();
+  const publicCode: ExtractErrorCode = redact && INTERNAL_AI_CODES.has(code) ? 'ALL_MODELS_FAILED' : code;
+  const meta: ExtractMeta = {
+    modelUsed: null,
+    source: 'MANUAL_FALLBACK',
+    latencyMs,
+    attempts: redact ? [] : attempts,
+    errorCode: publicCode,
+  };
+  const reason = detail ? `${USER_MESSAGES[publicCode]} ${detail}` : USER_MESSAGES[publicCode];
+  return { response: json({ ok: false, fallback: 'MANUAL', reason, meta }, STATUS[publicCode]), code };
 }
 
 export async function handleParseRecipe(request: Request, deps: ParseRecipeDeps = {}): Promise<Response> {
@@ -116,10 +135,11 @@ export async function handleParseRecipe(request: Request, deps: ParseRecipeDeps 
   async function run(): Promise<{ response: Response; code?: ExtractErrorCode }> {
     if (!isSameOrigin(request)) return failure('FORBIDDEN_ORIGIN', elapsed());
 
-    const decision = deps.limiter?.check(clientIp(request.headers));
-    if (decision && !decision.allowed) {
+    const ipKey = clientIp(request.headers);
+    const ipDecision = deps.limiter?.checkIp ? deps.limiter.checkIp(ipKey) : deps.limiter?.check(ipKey);
+    if (ipDecision && !ipDecision.allowed) {
       const limited = failure('RATE_LIMITED', elapsed());
-      limited.response.headers.set('Retry-After', String(decision.retryAfterSec));
+      limited.response.headers.set('Retry-After', String(ipDecision.retryAfterSec));
       return limited;
     }
 
@@ -201,13 +221,29 @@ export async function handleParseRecipe(request: Request, deps: ParseRecipeDeps 
     req.budgetMs = Math.max(0, PARSE_RECIPE_LIMITS.totalBudgetMs - elapsed());
     req.signal = request.signal;
 
+    // Cek batas global tepat sebelum memanggil AI agar request tidak valid tidak menghabiskan kuota pengguna lain
+    if (deps.limiter?.checkGlobal) {
+      const globalDecision = deps.limiter.checkGlobal();
+      if (!globalDecision.allowed) {
+        const limited = failure('RATE_LIMITED', elapsed());
+        limited.response.headers.set('Retry-After', String(globalDecision.retryAfterSec));
+        return limited;
+      }
+    }
+
     const provider = deps.provider ?? createProvider();
     const result = await provider.generateJson(req);
     attemptsMeta = toMetaAttempts(result.attempts);
 
     if (!result.ok) return failure(result.reason, elapsed(), attemptsMeta);
     modelUsed = result.model;
-    const meta: ExtractMeta = { modelUsed: result.model, source: 'AI', latencyMs: elapsed(), attempts: attemptsMeta };
+    const redact = isProdEnv();
+    const meta: ExtractMeta = {
+      modelUsed: redact ? null : result.model,
+      source: 'AI',
+      latencyMs: elapsed(),
+      attempts: redact ? [] : attemptsMeta,
+    };
 
     // Draf ditolak pemeriksa (contoh jumlah porsi tidak disebut): pesan yang bisa ditindaklanjuti, bukan error teknis
     if (!result.data.ok) {

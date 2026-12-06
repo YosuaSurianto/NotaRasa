@@ -6,6 +6,8 @@
  * Aman dipakai saat SSR, mode incognito/terbatas, maupun saat JSON rusak.
  */
 
+import { todayWibIso } from './engine/validation';
+
 export const STORAGE_PREFIX = 'notarasa:v1:';
 
 export const STORAGE_KEYS = {
@@ -510,6 +512,26 @@ function removePrefixedKeys(storage: StorageLike | null): void {
 // Validator runtime ringan untuk mencegah error dari data lokal usang/korup
 // ---------------------------------------------------------------------------
 
+function isExtractionObject(raw: unknown): raw is StoredAIExtraction {
+  if (!isPlainObject(raw)) {
+    return false;
+  }
+  return (
+    isPlainObject(raw.customerName) &&
+    isPlainObject(raw.menuName) &&
+    isPlainObject(raw.quantity) &&
+    isPlainObject(raw.deliveryDate) &&
+    isPlainObject(raw.deliveryTime) &&
+    isPlainObject(raw.packagingType) &&
+    isPlainObject(raw.packagingNote) &&
+    isPlainObject(raw.agreedUnitPrice) &&
+    Array.isArray(raw.addons) &&
+    Array.isArray(raw.specialNotes) &&
+    Array.isArray(raw.cancelledRevisions) &&
+    Array.isArray(raw.ocrReceiptItems)
+  );
+}
+
 function isOrderArray(raw: unknown): raw is StoredApprovedOrder[] {
   if (!Array.isArray(raw)) {
     return false;
@@ -518,7 +540,7 @@ function isOrderArray(raw: unknown): raw is StoredApprovedOrder[] {
     (item) =>
       isPlainObject(item) &&
       typeof item.orderId === 'string' &&
-      isPlainObject(item.extraction) &&
+      isExtractionObject(item.extraction) &&
       Array.isArray(item.shoppingItems) &&
       typeof item.totalHppBahan === 'number',
   );
@@ -558,6 +580,7 @@ function isWorkspaceDraft(raw: unknown): raw is WorkspaceDraft {
   return (
     (raw.step === 1 || raw.step === 2 || raw.step === 3) &&
     typeof raw.rawChat === 'string' &&
+    (raw.extraction === null || isExtractionObject(raw.extraction)) &&
     typeof raw.overheadOptional === 'number' &&
     typeof raw.targetMarginPct === 'number' &&
     Array.isArray(raw.inStockIngredientIds) &&
@@ -648,16 +671,14 @@ export function deleteOrder(
   return { orders: result.ok ? nextOrders : existing, result };
 }
 
-/** Buat nomor nota berurutan per tanggal dengan format "NR-YYMMDD-NN". */
+/** Buat nomor nota berurutan per tanggal WIB (UTC+7) dengan format "NR-YYMMDD-NN". */
 export function generateNextOrderId(
   date: Date = new Date(),
   existingOrders?: readonly StoredApprovedOrder[],
   customStorage?: StorageLike | null,
 ): string {
-  const yy = String(date.getFullYear()).slice(-2);
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  const datePrefix = `NR-${yy}${mm}${dd}-`;
+  const wib = todayWibIso(date); // YYYY-MM-DD
+  const datePrefix = `NR-${wib.slice(2, 4)}${wib.slice(5, 7)}${wib.slice(8, 10)}-`;
 
   const orders = existingOrders ?? loadOrders(customStorage);
   let maxSeq = 0;

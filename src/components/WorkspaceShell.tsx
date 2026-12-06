@@ -13,6 +13,7 @@ import {
 import { StepReviewMargin } from "@/components/StepReviewMargin";
 import { StepDocuments } from "@/components/StepDocuments";
 import { validateDeliveryDate, validateDeliveryTime } from "@/lib/dateTimeParser";
+import { isValidPricePerBox } from "@/lib/engine/validation";
 import { clearClientExtractCache } from "@/lib/ai/cache";
 import {
   DEFAULT_RECIPES,
@@ -367,18 +368,6 @@ function WorkspaceWorkbench({
     marketPriceMap,
   ]);
 
-  const reviewFlags = useMemo(() => {
-    if (!extraction || !beforeAfter) {
-      return [];
-    }
-    return collectReviewFlags(extraction, beforeAfter.after);
-  }, [extraction, beforeAfter]);
-
-  const unresolvedReviewFlags = useMemo(
-    () => unresolvedFlags(reviewFlags, confirmedKeys),
-    [reviewFlags, confirmedKeys],
-  );
-
   const dateValidation = useMemo(
     () => validateDeliveryDate(extraction?.deliveryDate.value ?? ""),
     [extraction?.deliveryDate.value],
@@ -387,6 +376,31 @@ function WorkspaceWorkbench({
   const timeValidation = useMemo(
     () => validateDeliveryTime(extraction?.deliveryTime.value ?? ""),
     [extraction?.deliveryTime.value],
+  );
+
+  const reviewFlags = useMemo(() => {
+    if (!extraction || !beforeAfter) {
+      return [];
+    }
+    const normalizedForFlags: StoredAIExtraction = {
+      ...extraction,
+      deliveryDate: dateValidation.ok
+        ? { ...extraction.deliveryDate, value: dateValidation.iso }
+        : extraction.deliveryDate,
+      deliveryTime: timeValidation.ok
+        ? { ...extraction.deliveryTime, value: timeValidation.formatted }
+        : extraction.deliveryTime,
+      agreedUnitPrice:
+        extraction.agreedUnitPrice.value === null && !isValidPricePerBox(sellPricePerBox)
+          ? { ...extraction.agreedUnitPrice, value: sellPricePerBox }
+          : extraction.agreedUnitPrice,
+    };
+    return collectReviewFlags(normalizedForFlags, beforeAfter.after);
+  }, [extraction, beforeAfter, dateValidation, timeValidation, sellPricePerBox]);
+
+  const unresolvedReviewFlags = useMemo(
+    () => unresolvedFlags(reviewFlags, confirmedKeys),
+    [reviewFlags, confirmedKeys],
   );
 
   const requiresPostEditCheck = hasEditedNumbers && unresolvedReviewFlags.length === 0;
@@ -525,6 +539,18 @@ function WorkspaceWorkbench({
 
   function handleSellPriceChange(nextPrice: number) {
     setSellPricePerBox(nextPrice);
+    setExtraction((prev) =>
+      prev
+        ? {
+            ...prev,
+            agreedUnitPrice: {
+              ...prev.agreedUnitPrice,
+              value: nextPrice,
+              needsReview: false,
+            },
+          }
+        : prev,
+    );
     lockGateAfterNumberEdit();
   }
 
@@ -1121,7 +1147,7 @@ function WorkspaceWorkbench({
         <div
           role="region"
           aria-label="Ringkasan cepat modal dan margin"
-          className="no-print fixed inset-x-0 bottom-[calc(54px+env(safe-area-inset-bottom))] md:bottom-0 z-[var(--z-sticky)] border-t border-rule bg-card/95 backdrop-blur-sm px-3 py-2 lg:hidden"
+          className="no-print fixed inset-x-0 md:left-[232px] bottom-[calc(54px+env(safe-area-inset-bottom))] md:bottom-0 z-[var(--z-sticky)] border-t border-rule bg-card/95 backdrop-blur-sm px-3 py-2 lg:hidden"
         >
           <div className="mx-auto flex max-w-md items-center justify-between gap-2.5">
             <div className="flex min-w-0 items-center gap-3">

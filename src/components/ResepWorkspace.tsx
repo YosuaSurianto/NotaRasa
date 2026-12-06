@@ -93,7 +93,9 @@ function slugifyRecipeName(name: string): string {
   const base = name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/g, "");
   return base || `resep-${Date.now()}`;
 }
 
@@ -164,6 +166,8 @@ function ResepWorkspaceInner({
   const [aiDraftFeedback, setAiDraftFeedback] = useState<AiDraftFeedback | null>(null);
   const aiGalleryInputRef = useRef<HTMLInputElement | null>(null);
   const aiCameraInputRef = useRef<HTMLInputElement | null>(null);
+  const parseInFlightRef = useRef<boolean>(false);
+  const aiParseCacheRef = useRef<Map<string, ParseRecipeData>>(new Map());
 
   function allocateRowKey(): string {
     nextRowSeqRef.current += 1;
@@ -307,24 +311,67 @@ function ResepWorkspaceInner({
     if (aiCameraInputRef.current) aiCameraInputRef.current.value = "";
   }
 
+  function applyParsedRecipeDraft(data: ParseRecipeData, latencyMs: number) {
+    const { recipe, notes, skipped, warnings, needsReview } = data;
+    const notesById: Record<string, ParsedRecipeIngredientNote> = {};
+    for (const note of notes) {
+      notesById[note.ingredientId] = note;
+    }
+    setEditingId(null);
+    setDraftName(recipe.name);
+    setDraftPortions(recipe.basePortions);
+    setDraftSellPrice(recipe.defaultSellPrice);
+    setDraftIngredients(
+      recipe.ingredients.map((ing) => ({
+        ...ing,
+        rowKey: allocateRowKey(),
+        isCustom: !marketPriceMap.has(ing.ingredientId),
+      })),
+    );
+    setAiDraftFeedback({
+      warnings,
+      skipped,
+      notesById,
+      needsReview,
+      latencyMs,
+    });
+    setFormError(null);
+    setIsEditorOpen(true);
+    setIsAiPanelOpen(false);
+    scrollEditorIntoView();
+  }
+
   async function handleParseRecipeWithAi() {
-    if (isParsingRecipe || isCompressingPhoto) return;
+    if (parseInFlightRef.current || isParsingRecipe || isCompressingPhoto) return;
     setAiError(null);
     setStatusNotice(null);
 
-    if (aiRecipeText.trim() === "" && !aiPhoto) {
+    const trimmedText = aiRecipeText.trim();
+    if (trimmedText === "" && !aiPhoto) {
       setAiError("Tulis kalimat resep santai atau unggah foto catatan resep terlebih dahulu.");
       return;
     }
 
+    const cacheKey = `${trimmedText}::${
+      aiPhoto
+        ? `${aiPhoto.name}:${aiPhoto.compressedBytes}:${aiPhoto.dataUrl.slice(0, 64)}:${aiPhoto.dataUrl.slice(-64)}`
+        : "no-photo"
+    }`;
+    const cachedData = aiParseCacheRef.current.get(cacheKey);
+    if (cachedData) {
+      applyParsedRecipeDraft(cachedData, 1);
+      return;
+    }
+
+    parseInFlightRef.current = true;
     setIsParsingRecipe(true);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), PARSE_RECIPE_TIMEOUT_MS);
 
     try {
       const formData = new FormData();
-      if (aiRecipeText.trim()) {
-        formData.append("text", aiRecipeText.trim());
+      if (trimmedText) {
+        formData.append("text", trimmedText);
       }
       if (aiPhoto) {
         formData.append("photo", aiPhoto.file, aiPhoto.name);
@@ -332,7 +379,7 @@ function ResepWorkspaceInner({
       const existingIds = recipes
         .map((r) => r.id)
         .filter((id) => /^[A-Za-z0-9_-]{1,80}$/.test(id))
-        .slice(0, 30);
+        .slice(0, 200);
       if (existingIds.length > 0) {
         formData.append("existingIds", JSON.stringify(existingIds));
       }
@@ -351,33 +398,8 @@ function ResepWorkspaceInner({
       }
 
       if (response.ok && parsedBody && parsedBody.ok) {
-        const { recipe, notes, skipped, warnings, needsReview } = parsedBody.data;
-        const notesById: Record<string, ParsedRecipeIngredientNote> = {};
-        for (const note of notes) {
-          notesById[note.ingredientId] = note;
-        }
-        setEditingId(null);
-        setDraftName(recipe.name);
-        setDraftPortions(recipe.basePortions);
-        setDraftSellPrice(recipe.defaultSellPrice);
-        setDraftIngredients(
-          recipe.ingredients.map((ing) => ({
-            ...ing,
-            rowKey: allocateRowKey(),
-            isCustom: !marketPriceMap.has(ing.ingredientId),
-          })),
-        );
-        setAiDraftFeedback({
-          warnings,
-          skipped,
-          notesById,
-          needsReview,
-          latencyMs: parsedBody.meta.latencyMs,
-        });
-        setFormError(null);
-        setIsEditorOpen(true);
-        setIsAiPanelOpen(false);
-        scrollEditorIntoView();
+        aiParseCacheRef.current.set(cacheKey, parsedBody.data);
+        applyParsedRecipeDraft(parsedBody.data, parsedBody.meta.latencyMs);
         return;
       }
 
@@ -393,6 +415,7 @@ function ResepWorkspaceInner({
     } finally {
       window.clearTimeout(timeoutId);
       setIsParsingRecipe(false);
+      parseInFlightRef.current = false;
     }
   }
 
@@ -606,6 +629,7 @@ function ResepWorkspaceInner({
               <textarea
                 id="ai-recipe-text"
                 rows={3}
+                maxLength={4000}
                 disabled={isParsingRecipe}
                 value={aiRecipeText}
                 onChange={(e) => setAiRecipeText(e.target.value)}
@@ -805,6 +829,7 @@ function ResepWorkspaceInner({
               <input
                 id="recipe-name-input"
                 type="text"
+                maxLength={80}
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
                 placeholder="Contoh: Nasi Liwet Solo Ayam Suwir"
@@ -877,7 +902,10 @@ function ResepWorkspaceInner({
 
             <div className="space-y-2.5">
               {draftIngredients.map((ing, idx) => {
-                const aiNote = aiDraftFeedback?.notesById[ing.ingredientId];
+                const aiNote =
+                  aiDraftFeedback && Object.hasOwn(aiDraftFeedback.notesById, ing.ingredientId)
+                    ? aiDraftFeedback.notesById[ing.ingredientId]
+                    : undefined;
                 return (
                 <div
                   key={ing.rowKey}
@@ -1023,6 +1051,7 @@ function ResepWorkspaceInner({
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                       <input
                         type="text"
+                        maxLength={80}
                         aria-label={`Nama tampilan bahan baris ${idx + 1}`}
                         value={ing.name}
                         onChange={(e) => updateIngredientRow(idx, { name: e.target.value })}
@@ -1098,7 +1127,9 @@ function ResepWorkspaceInner({
             overheadOptional: 0,
             prices: marketPriceMap,
           });
-          const isExpanded = Boolean(expandedRecipeIds[recipe.id]);
+          const isExpanded = Boolean(
+            Object.hasOwn(expandedRecipeIds, recipe.id) && expandedRecipeIds[recipe.id],
+          );
           const hasHiddenIngredients = recipe.ingredients.length > 5;
           const visibleIngredients = isExpanded
             ? recipe.ingredients

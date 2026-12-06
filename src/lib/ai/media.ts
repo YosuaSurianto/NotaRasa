@@ -43,7 +43,20 @@ export function sniffMedia(bytes: Uint8Array): SniffedMedia | null {
   }
   if (ascii(bytes, 0, 4) === 'fLaC') return { kind: 'audio', mimeType: 'audio/flac' };
   if (ascii(bytes, 0, 4) === 'FORM' && ascii(bytes, 8, 12).startsWith('AIF')) return { kind: 'audio', mimeType: 'audio/aiff' };
-  if (ascii(bytes, 0, 3) === 'ID3') return { kind: 'audio', mimeType: 'audio/mpeg' };
+  // Header ID3v2 valid: "ID3", versi mayor 2..4, revisi 0, bit flag rendah 0, dan 4 byte ukuran syncsafe (< 0x80)
+  if (
+    ascii(bytes, 0, 3) === 'ID3' &&
+    bytes[3] >= 2 &&
+    bytes[3] <= 4 &&
+    bytes[4] === 0 &&
+    (bytes[5] & 0x0f) === 0 &&
+    bytes[6] < 0x80 &&
+    bytes[7] < 0x80 &&
+    bytes[8] < 0x80 &&
+    bytes[9] < 0x80
+  ) {
+    return { kind: 'audio', mimeType: 'audio/mpeg' };
+  }
   // Bingkai audio: ADTS AAC (layer 00) atau MPEG audio (layer 01..11)
   if (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) {
     const layer = (bytes[1] >> 1) & 0x03;

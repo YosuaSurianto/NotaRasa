@@ -54,9 +54,10 @@ describe('hasEmbeddedMetadata', () => {
     return new Uint8Array(out);
   }
 
-  it('PNG: eXIf terdeteksi, PNG bersih lolos', () => {
+  it('PNG: eXIf serta tEXt/iTXt sebelum dan setelah IDAT terdeteksi, PNG bersih lolos', () => {
     const header = { type: 'IHDR', data: new Array(13).fill(0) };
     expect(hasEmbeddedMetadata(png([header, { type: 'eXIf', data: [1, 2, 3, 4] }, { type: 'IDAT', data: [0] }, { type: 'IEND', data: [] }]))).toBe(true);
+    expect(hasEmbeddedMetadata(png([header, { type: 'IDAT', data: [0] }, { type: 'tEXt', data: ascii('Comment\0GPS') }, { type: 'IEND', data: [] }]))).toBe(true);
     expect(hasEmbeddedMetadata(png([header, { type: 'IDAT', data: [0] }, { type: 'IEND', data: [] }]))).toBe(false);
   });
 

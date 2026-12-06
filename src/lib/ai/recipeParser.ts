@@ -352,10 +352,10 @@ function quoteMentionsPriceValue(quote: string, price: number): boolean {
 }
 
 function cleanLabel(s: string, max: number): string {
-  // Tanpa karakter kontrol atau baris baru: nama dari AI tampil di UI dan dokumen
+  // Tanpa karakter kontrol, bidi, atau baris baru: nama dari AI tampil di UI dan dokumen
   return s
     .normalize('NFC')
-    .replace(/[\u0000-\u001f\u007f​-‏‪-‮⁠﻿]/g, ' ')
+    .replace(/[\u0000-\u001f\u007f\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, max)

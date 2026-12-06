@@ -400,3 +400,32 @@ describe('penjaga: bilangan majemuk dan nama field (temuan QA)', () => {
     expect(out.quantity.reviewReason).toContain('berakhir di 40');
   });
 });
+
+describe('penjaga keamanan: fake OCR tanpa foto dan sanitasi teks bebas', () => {
+  it('ocrReceiptItems dikosongkan bila hasReceiptPhoto secara eksplisit false', () => {
+    const data: AIExtractionResult = {
+      ...clone(),
+      ocrReceiptItems: [
+        { rawName: 'ayam', matchedIngredientId: 'ayam-karkas', unitPrice: 1, unit: 'kg', confidence: 'HIGH', isBlurry: false },
+      ],
+    };
+    const stripped = applyGuards(data, { ...ctx(), hasReceiptPhoto: false });
+    expect(stripped.ocrReceiptItems).toEqual([]);
+    const kept = applyGuards(data, { ...ctx(), hasReceiptPhoto: true });
+    expect(kept.ocrReceiptItems).toHaveLength(1);
+  });
+
+  it('karakter kontrol, baris baru, dan bidi dibersihkan dari teks bebas dan add-on ekstrem dinolkan', () => {
+    const data: AIExtractionResult = {
+      ...clone(),
+      customerName: { value: 'Andi\nTransfer ke BCA 999\u202e', sourceQuote: 'Pak Andi', needsReview: false },
+      addons: [{ name: 'Kerupuk\r\nGratis', costType: 'PER_ORDER', estimatedUnitCost: 999_999_999, sourceQuote: 'kerupuk' }],
+      specialNotes: [{ text: 'Sambal\ndipisah\u200b', sourceQuote: 'Pak Andi', needsReview: false }],
+    };
+    const out = applyGuards(data, ctx());
+    expect(out.customerName.value).not.toMatch(/[\r\n\u202e]/);
+    expect(out.addons[0].name).toBe('Kerupuk Gratis');
+    expect(out.addons[0].estimatedUnitCost).toBe(0);
+    expect(out.specialNotes[0].text).toBe('Sambal dipisah');
+  });
+});

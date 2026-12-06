@@ -25,19 +25,48 @@ export function filesOf(form: FormData, name: string): File[] {
 }
 
 /**
- * Tolak permintaan browser dari situs lain (CSRF dan pemakaian kuota oleh halaman pihak ketiga).
- * Header Origin dikirim browser pada POST lintas-situs dan tidak bisa dipalsukan oleh skrip halaman.
- * Tanpa Origin (curl, server ke server) diizinkan: ini bukan autentikasi, hanya penutup celah browser.
+ * Tolak permintaan lintas-situs (CSRF dan penyalahgunaan kuota oleh situs/skrip pihak ketiga).
+ * - Di production, header Origin wajib ada pada POST agar skrip tanpa Origin tidak bebas menembak AI.
+ * - Sec-Fetch-Site (bila dikirim browser) wajib same-origin atau none.
+ * - Skema HTTPS dijaga agar Origin HTTP tidak lolos ke endpoint HTTPS.
+ * - x-forwarded-host hanya dipercaya saat berjalan di balik proksi Vercel (VERCEL=1).
  */
-export function isSameOrigin(request: Request): boolean {
-  const origin = request.headers.get('origin');
-  if (!origin) return true;
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? new URL(request.url).host;
+export function isSameOrigin(request: Request, options?: { requireOrigin?: boolean }): boolean {
+  const fetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+    return false;
+  }
+
+  const requireOrigin = options?.requireOrigin ?? process.env.NODE_ENV === 'production';
+  const origin = request.headers.get('origin')?.trim();
+  if (!origin) return !requireOrigin;
+
+  let parsedOrigin: URL;
+  let requestUrl: URL;
   try {
-    return new URL(origin).host === host;
+    parsedOrigin = new URL(origin);
+    requestUrl = new URL(request.url);
   } catch {
     return false;
   }
+
+  if (parsedOrigin.protocol !== 'http:' && parsedOrigin.protocol !== 'https:') {
+    return false;
+  }
+
+  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  const expectedProto =
+    forwardedProto === 'https' || forwardedProto === 'http' ? `${forwardedProto}:` : requestUrl.protocol;
+  if (expectedProto === 'https:' && parsedOrigin.protocol !== 'https:') {
+    return false;
+  }
+
+  const forwardedHost =
+    process.env.VERCEL === '1'
+      ? request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+      : undefined;
+  const expectedHost = forwardedHost || request.headers.get('host')?.trim() || requestUrl.host;
+  return parsedOrigin.host.toLowerCase() === expectedHost.toLowerCase();
 }
 
 /**

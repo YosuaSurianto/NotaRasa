@@ -209,6 +209,26 @@ describe('add-on: harga dari katalog, bukan dari AI', () => {
     expect(k2?.priceLayer).toBe('NOTA_UMKM');
     expect(k2?.needsConfirmation).toBe(false);
   });
+
+  it('add-on katalog (Lalapan) bisa diedit harganya oleh pemilik lewat ownerAddonCosts', () => {
+    const c = calculateOrder({
+      ...baseInput(),
+      ownerAddonCosts: { 'addon-lalapan': 30000 },
+    });
+    const lal = c.shoppingItems.find((i) => i.ingredientId === 'addon-lalapan');
+    expect(lal?.unitPrice).toBe(30000);
+    expect(lal?.subtotal).toBe(30000);
+    expect(lal?.priceLayer).toBe('NOTA_UMKM');
+    expect(lal?.sourceLabel).toBe('Diisi pemilik');
+    expect(lal?.needsConfirmation).toBe(false);
+  });
+
+  it('kunci prototipe seperti "constructor" tidak menyebabkan tabrakan objek di ownerAddonCosts/ownerPrices', () => {
+    const addons = [{ name: 'constructor', costType: 'PER_ORDER' as const, estimatedUnitCost: 5000, sourceQuote: 'x' }];
+    const c = calculateOrder({ ...baseInput(), addons });
+    const item = c.shoppingItems.find((i) => i.ingredientId === 'addon-constructor');
+    expect(item?.unitPrice).toBe(5000);
+  });
 });
 
 describe('skala dan kemasan', () => {

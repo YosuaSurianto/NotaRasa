@@ -41,7 +41,7 @@ export const MAX_VOICE_NOTE_BYTES = Math.round(1.5 * 1024 * 1024); // 1,5 MiB (s
 export const MAX_TOTAL_PAYLOAD_BYTES = Math.round(3.5 * 1024 * 1024); // 3,5 MiB (3.670.016 B)
 const API_EXTRACT_TIMEOUT_MS = 55_000;
 
-const SUPPORTED_AUDIO_EXTENSIONS = /\.(ogg|mp3|wav|m4a|aac|opus|webm)$/i;
+const SUPPORTED_AUDIO_EXTENSIONS = /\.(ogg|mp3|wav|m4a|aac|opus)$/i;
 
 export interface ExtractMeta {
   modelUsed: string | null;
@@ -648,9 +648,9 @@ export function StepInput({
           formData.append("voiceNote", voiceNote.file, voiceNote.name);
         }
         const activeRecipes = loadRecipes(DEFAULT_RECIPES)
-          .filter((r) => /^[A-Za-z0-9_-]{1,80}$/.test(r.id))
+          .filter((r) => /^[A-Za-z0-9_-]{1,80}$/.test(r.id) && r.name.trim().length > 0)
           .slice(0, 30)
-          .map((r) => ({ id: r.id, name: r.name }));
+          .map((r) => ({ id: r.id, name: r.name.trim().slice(0, 80) }));
         if (activeRecipes.length > 0) {
           formData.append("recipes", JSON.stringify(activeRecipes));
         }
@@ -817,6 +817,7 @@ export function StepInput({
           ref={textareaRef}
           id={textareaId}
           rows={9}
+          maxLength={20000}
           value={rawChat}
           disabled={isSubmitting}
           onChange={(e) => {
@@ -993,7 +994,7 @@ export function StepInput({
                   </span>
                 </p>
                 <p className="text-xs text-ink-2">
-                  Format .ogg, .mp3, atau .wav (maksimal 1,5 MB)
+                  Format .ogg, .mp3, .wav, atau .m4a (maksimal 1,5 MB)
                 </p>
               </div>
             </div>
@@ -1013,7 +1014,7 @@ export function StepInput({
               ref={voiceInputRef}
               id={voiceInputId}
               type="file"
-              accept="audio/*,.ogg,.mp3,.wav"
+              accept="audio/*,.ogg,.mp3,.wav,.m4a,.aac"
               disabled={isSubmitting || isCompressing}
               onChange={handleVoiceChange}
               className="sr-only text-base"

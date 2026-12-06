@@ -46,10 +46,11 @@ describe('sniffMedia: audio', () => {
 });
 
 describe('sniffMedia: ditolak', () => {
-  it('teks, HTML, PDF, file terlalu pendek, RIFF lain, brand ISO tak dikenal', () => {
+  it('teks, HTML, PDF, file terlalu pendek, RIFF lain, ID3 palsu, brand ISO tak dikenal', () => {
     expect(sniffMedia(new TextEncoder().encode('ini bukan gambar sama sekali, hanya teks'))).toBeNull();
     expect(sniffMedia(new TextEncoder().encode('<!DOCTYPE html><html></html>'))).toBeNull();
     expect(sniffMedia(new TextEncoder().encode('%PDF-1.7 isi isi isi isi'))).toBeNull();
+    expect(sniffMedia(new TextEncoder().encode('ID3 teks biasa bukan header mp3'))).toBeNull();
     expect(sniffMedia(Uint8Array.from([0xff, 0xd8, 0xff]))).toBeNull();
     expect(sniffMedia(bytes('RIFF', 0, 0, 0, 0, 'AVI '))).toBeNull();
     expect(sniffMedia(bytes(0, 0, 0, 24, 'ftyp', 'qt  '))).toBeNull();

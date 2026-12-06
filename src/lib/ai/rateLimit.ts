@@ -18,6 +18,10 @@ export type RateDecision = { allowed: true } | { allowed: false; retryAfterSec: 
 
 export interface RateLimiter {
   check(key: string): RateDecision;
+  /** Cek dan catat batas per IP saja (sebelum validasi berat), tanpa memakan jatah global. */
+  checkIp?(key: string): RateDecision;
+  /** Cek dan catat batas global saja (tepat sebelum memanggil penyedia AI). */
+  checkGlobal?(): RateDecision;
 }
 
 interface Bucket {
@@ -41,16 +45,44 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
     return null;
   }
 
+  function pruneBuckets(t: number): void {
+    if (buckets.size <= MAX_TRACKED_KEYS) return;
+    for (const [k, b] of buckets) {
+      if (t >= b.resetAt) buckets.delete(k);
+    }
+    // Pertahankan IP yang sedang aktif diblokir: gusur entri lama yang belum kena blokir dulu
+    if (buckets.size > MAX_TRACKED_KEYS) {
+      const targetSize = MAX_TRACKED_KEYS - Math.max(1, Math.floor(MAX_TRACKED_KEYS / 8));
+      for (const [k, b] of buckets) {
+        if (buckets.size <= targetSize) break;
+        if (b.count < options.perIp) buckets.delete(k);
+      }
+      for (const k of buckets.keys()) {
+        if (buckets.size <= targetSize) break;
+        buckets.delete(k);
+      }
+    }
+  }
+
+  function touchIpBucket(key: string, t: number): Bucket {
+    pruneBuckets(t);
+    const existing = buckets.get(key);
+    let ipBucket: Bucket;
+    if (existing) {
+      // Segarkan posisi entri di Map agar IP yang aktif tidak tergusur lebih dulu
+      buckets.delete(key);
+      ipBucket = existing;
+    } else {
+      ipBucket = { count: 0, resetAt: 0 };
+    }
+    buckets.set(key, ipBucket);
+    return ipBucket;
+  }
+
   return {
     check(key: string): RateDecision {
       const t = now();
-      // Bersihkan jendela yang sudah lewat agar peta tidak membesar tanpa batas
-      if (buckets.size > MAX_TRACKED_KEYS) {
-        for (const [k, b] of buckets) if (t >= b.resetAt) buckets.delete(k);
-        if (buckets.size > MAX_TRACKED_KEYS) buckets.clear();
-      }
-      const ipBucket = buckets.get(key) ?? { count: 0, resetAt: 0 };
-      buckets.set(key, ipBucket);
+      const ipBucket = touchIpBucket(key, t);
 
       const ipWait = take(ipBucket, options.perIp, t);
       if (ipWait !== null) return { allowed: false, retryAfterSec: ipWait, scope: 'ip' };
@@ -58,6 +90,21 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       if (globalWait !== null) return { allowed: false, retryAfterSec: globalWait, scope: 'global' };
 
       ipBucket.count += 1;
+      globalBucket.count += 1;
+      return { allowed: true };
+    },
+    checkIp(key: string): RateDecision {
+      const t = now();
+      const ipBucket = touchIpBucket(key, t);
+      const ipWait = take(ipBucket, options.perIp, t);
+      if (ipWait !== null) return { allowed: false, retryAfterSec: ipWait, scope: 'ip' };
+      ipBucket.count += 1;
+      return { allowed: true };
+    },
+    checkGlobal(): RateDecision {
+      const t = now();
+      const globalWait = take(globalBucket, options.global, t);
+      if (globalWait !== null) return { allowed: false, retryAfterSec: globalWait, scope: 'global' };
       globalBucket.count += 1;
       return { allowed: true };
     },

@@ -47,11 +47,27 @@ describe('rate limiter', () => {
     expect(rl.check('d').allowed).toBe(false); // jatah global 3 baru habis oleh a, b, c
   });
 
-  it('peta tidak membesar tanpa batas', () => {
-    const { rl, advance } = limiter({ perIp: 100, global: 1_000_000 });
+  it('peta tidak membesar tanpa batas dan eviksi FIFO tetap menahan IP aktif', () => {
+    const { rl, advance } = limiter({ perIp: 2, global: 1_000_000 });
+    expect(rl.check('attacker').allowed).toBe(true);
+    expect(rl.check('attacker').allowed).toBe(true);
+    expect(rl.check('attacker').allowed).toBe(false);
     for (let i = 0; i < 2_500; i++) rl.check(`ip-${i}`);
+    // IP yang aktif ter-throttle tetap ditolak meski ribuan IP baru masuk (tidak clear() seluruh map)
+    expect(rl.check('attacker').allowed).toBe(false);
     advance(120_000);
     expect(rl.check('baru').allowed).toBe(true);
+  });
+
+  it('checkIp dan checkGlobal memisahkan kuota validasi per-IP vs kuota AI global', () => {
+    const { rl } = limiter({ perIp: 5, global: 2 });
+    expect(rl.checkIp?.('1.1.1.1')).toEqual({ allowed: true });
+    expect(rl.checkIp?.('1.1.1.1')).toEqual({ allowed: true });
+    expect(rl.checkIp?.('1.1.1.1')).toEqual({ allowed: true });
+    // 3x checkIp belum memakan kuota global sama sekali
+    expect(rl.checkGlobal?.()).toEqual({ allowed: true });
+    expect(rl.checkGlobal?.()).toEqual({ allowed: true });
+    expect(rl.checkGlobal?.()).toMatchObject({ allowed: false, scope: 'global' });
   });
 });
 

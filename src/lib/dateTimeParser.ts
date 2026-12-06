@@ -267,14 +267,13 @@ export function parseDeliveryTimeInput(raw: string): string | null {
     return null;
   }
 
-  // Format eksplisit HH:MM atau HH.MM (opsional WIB/WITA/WIT)
-  const explicitMatch = /^(\d{1,2})[:.](\d{2})(?:\s*(wib|wita|wit))?$/.exec(text);
+  // Format eksplisit HH:MM atau HH.MM (opsional WIB; WITA/WIT ditolak agar selaras dengan validator engine)
+  const explicitMatch = /^(\d{1,2})[:.](\d{2})(?:\s*wib)?$/.exec(text);
   if (explicitMatch) {
     const hour = Number(explicitMatch[1]);
     const minute = Number(explicitMatch[2]);
     if (hour > 23 || minute > 59) return null;
-    const zone = (explicitMatch[3] ?? "wib").toUpperCase();
-    return `${String(hour).padStart(2, "0")}.${String(minute).padStart(2, "0")} ${zone}`;
+    return `${String(hour).padStart(2, "0")}.${String(minute).padStart(2, "0")} WIB`;
   }
 
   // Format bahasa sehari-hari: wajib diawali jam/pukul/pkl atau punya periode waktu/WIB
@@ -325,7 +324,7 @@ export function validateDeliveryTime(raw: string): TimeValidationResult {
   if (!formatted) {
     return {
       ok: false,
-      message: 'Format jam tidak dikenali. Contoh valid: "09.00 WIB" atau "jam 9 isuk".',
+      message: 'Format jam tidak dikenali. Contoh valid: "09.00 WIB" atau "jam 9 isuk" (zona WIB).',
     };
   }
   return { ok: true, formatted };
@@ -359,7 +358,7 @@ export function extractDateTimeHintsFromChat(
 
   let deliveryTime = "";
   const timeMatch =
-    /(?:jam|pukul|pkl)\s*\d{1,2}(?:[:.]\d{2})?(?:\s*(?:isuk|esuk|pagi|siang|awan|sore|malam|bengi|wengi))?(?:\s*wib)?|\b\d{1,2}[:.]\d{2}\s*(?:wib|wita|wit)?\b/.exec(
+    /(?:jam|pukul|pkl)\s*\d{1,2}(?:[:.]\d{2})?(?:\s*(?:isuk|esuk|pagi|siang|awan|sore|malam|bengi|wengi))?(?:\s*wib)?|\b\d{1,2}[:.]\d{2}\s*(?:wib)?\b/.exec(
       normalized,
     );
   if (timeMatch) {

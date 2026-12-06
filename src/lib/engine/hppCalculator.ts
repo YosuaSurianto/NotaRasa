@@ -104,7 +104,8 @@ function positiveOrZero(n: number): number {
 function resolvePrice(id: string, recipeUnit: UnitType, input: OrderInput): ResolvedPrice {
   let ignored = '';
 
-  const owner = input.ownerPrices?.[id];
+  const owner =
+    input.ownerPrices && Object.hasOwn(input.ownerPrices, id) ? input.ownerPrices[id] : undefined;
   if (owner) {
     if (isPositive(owner.pricePerUnit) && isSameFamily(owner.unit, recipeUnit)) {
       return {
@@ -135,7 +136,10 @@ function resolvePrice(id: string, recipeUnit: UnitType, input: OrderInput): Reso
 
   const market = (input.prices ?? MARKET_PRICE_BY_ID).get(id);
   if (market && isPositive(market.pricePerUnit) && isSameFamily(market.unit, recipeUnit)) {
-    const rawMult = input.priceMultipliers?.[id];
+    const rawMult =
+      input.priceMultipliers && Object.hasOwn(input.priceMultipliers, id)
+        ? input.priceMultipliers[id]
+        : undefined;
     const mult = rawMult !== undefined && isPositive(rawMult) ? rawMult : 1;
     const label = mult !== 1 ? `${market.sourceLabel}, simulasi x${mult}` : market.sourceLabel;
     return {
@@ -163,10 +167,23 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+function fallbackAddonSuffix(text: string): string {
+  const norm = text.trim().toLowerCase();
+  if (!norm) return 'lainnya';
+  let h = 2166136261;
+  for (let i = 0; i < norm.length; i += 1) {
+    h ^= norm.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `x${(h >>> 0).toString(36)}`;
+}
+
 /** Kunci stabil sebuah add-on, dipakai untuk inStockIds, ownerAddonCosts, dan item:... */
 export function addonKey(addon: Addon): string {
   const entry = findAddon(addon.name);
-  return `addon-${entry ? entry.id : slug(addon.name)}`;
+  if (entry) return `addon-${entry.id}`;
+  const s = slug(addon.name);
+  return `addon-${s || fallbackAddonSuffix(addon.name)}`;
 }
 
 /**
@@ -283,21 +300,30 @@ export function calculateOrder(input: OrderInput): OrderCalculation {
     let label: string;
     let stall: MarketStall;
     let mismatch = false;
+    const owner =
+      input.ownerAddonCosts && Object.hasOwn(input.ownerAddonCosts, key)
+        ? input.ownerAddonCosts[key]
+        : undefined;
     if (entry) {
-      unitCost = entry.unitCost;
-      layer = entry.priceLayer;
-      label = entry.sourceLabel;
       stall = entry.stall;
-      const chatCost = Math.round(positiveOrZero(addon.estimatedUnitCost));
-      if (chatCost > 0 && chatCost !== entry.unitCost) {
-        mismatch = true;
-        label = `${label} (di chat tertulis Rp${chatCost}, katalog Rp${entry.unitCost}, cek)`;
+      if (owner !== undefined && isPositive(owner)) {
+        unitCost = Math.round(owner);
+        layer = 'NOTA_UMKM';
+        label = 'Diisi pemilik';
+      } else {
+        unitCost = entry.unitCost;
+        layer = entry.priceLayer;
+        label = entry.sourceLabel;
+        const chatCost = Math.round(positiveOrZero(addon.estimatedUnitCost));
+        if (chatCost > 0 && chatCost !== entry.unitCost) {
+          mismatch = true;
+          label = `${label} (di chat tertulis Rp${chatCost}, katalog Rp${entry.unitCost}, cek)`;
+        }
       }
     } else {
-      const owner = input.ownerAddonCosts?.[key];
       stall = 'LAINNYA';
       if (owner !== undefined && isPositive(owner)) {
-        unitCost = owner;
+        unitCost = Math.round(owner);
         layer = 'NOTA_UMKM';
         label = 'Diisi pemilik';
       } else {

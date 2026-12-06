@@ -256,6 +256,25 @@ export function StepReviewMargin({
     return buildReceiptCandidates(selectedRecipe, prices);
   }, [selectedRecipe]);
 
+  function handleToggleGateOrOcrKey(key: string, nextChecked: boolean) {
+    if (nextChecked && key.startsWith("ocr:")) {
+      const idx = Number.parseInt(key.slice(4), 10);
+      const ocr = Number.isInteger(idx) ? extraction.ocrReceiptItems[idx] : undefined;
+      if (ocr && !ocr.matchedIngredientId) {
+        const autoMatchedId = matchReceiptIngredientId(ocr, receiptCandidates);
+        if (autoMatchedId) {
+          onUpdateExtraction((prev) => ({
+            ...prev,
+            ocrReceiptItems: prev.ocrReceiptItems.map((item, i) =>
+              i === idx ? { ...item, matchedIngredientId: autoMatchedId } : item,
+            ),
+          }));
+        }
+      }
+    }
+    onToggleConfirmedKey(key, nextChecked);
+  }
+
   return (
     <div className="space-y-7 pt-1">
       {/* Banner Mode Manual jika API gagal/timeout */}
@@ -497,6 +516,11 @@ export function StepReviewMargin({
                 onCommit={onSellPriceChange}
                 className="nr-input nr-tabular tabular-nums text-base font-semibold"
               />
+              {sellPricePerBox < 1000 && (
+                <p role="alert" className="mt-1 text-xs font-medium text-[var(--color-danger-ink)]">
+                  Harga jual per box minimal Rp1.000 agar faktur dapat diterbitkan.
+                </p>
+              )}
               <FieldQuoteAndReview
                 fieldKey="agreedUnitPrice"
                 field={extraction.agreedUnitPrice}
@@ -779,20 +803,7 @@ export function StepReviewMargin({
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={(e) => {
-                            const nextChecked = e.target.checked;
-                            if (nextChecked && !ocr.matchedIngredientId && selectedIngredientId) {
-                              onUpdateExtraction((prev) => ({
-                                ...prev,
-                                ocrReceiptItems: prev.ocrReceiptItems.map((item, i) =>
-                                  i === idx
-                                    ? { ...item, matchedIngredientId: selectedIngredientId }
-                                    : item,
-                                ),
-                              }));
-                            }
-                            onToggleConfirmedKey(ocrKey, nextChecked);
-                          }}
+                          onChange={(e) => handleToggleGateOrOcrKey(ocrKey, e.target.checked)}
                           className="h-4 w-4 accent-[var(--color-accent)]"
                         />
                         <span>
@@ -908,33 +919,34 @@ export function StepReviewMargin({
                 </p>
               </div>
             </div>
-
-            {after.marginStatus === "PERINGATAN" &&
-              after.recommendedSellPricePerBox > after.sellPricePerBox && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm">
-                  <div className="text-[var(--color-danger-ink)]">
-                    <p className="font-semibold tabular-nums">
-                      Margin kotor ({formatPercent(after.grossMarginPct)}) di bawah target{" "}
-                      {formatDecimal(targetMarginPct, 0)}%
-                    </p>
-                    <p className="text-xs text-ink">
-                      Saran harga jual agar margin kembali aman:{" "}
-                      <strong className="nr-tabular tabular-nums">
-                        {formatRupiah(after.recommendedSellPricePerBox)}/box
-                      </strong>
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onSellPriceChange(after.recommendedSellPricePerBox)}
-                    className="min-h-[44px] sm:min-h-[40px] rounded-md border border-[var(--color-danger-rule)] bg-card px-3.5 text-xs font-semibold tabular-nums text-[var(--color-danger-ink)] whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
-                  >
-                    Pakai {formatRupiah(after.recommendedSellPricePerBox)}/box
-                  </button>
-                </div>
-              )}
           </div>
         )}
+
+        {/* Banner Peringatan Margin & Saran Harga Jual (selalu tampil saat margin di bawah target, dengan atau tanpa revisi) */}
+        {after.marginStatus === "PERINGATAN" &&
+          after.recommendedSellPricePerBox > after.sellPricePerBox && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-danger-rule)] bg-[var(--color-danger-bg)] p-3.5 text-sm">
+              <div className="text-[var(--color-danger-ink)]">
+                <p className="font-semibold tabular-nums">
+                  Margin kotor ({formatPercent(after.grossMarginPct)}) di bawah target{" "}
+                  {formatDecimal(targetMarginPct, 0)}%
+                </p>
+                <p className="text-xs text-ink">
+                  Saran harga jual agar margin kembali aman:{" "}
+                  <strong className="nr-tabular tabular-nums">
+                    {formatRupiah(after.recommendedSellPricePerBox)}/box
+                  </strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSellPriceChange(after.recommendedSellPricePerBox)}
+                className="min-h-[44px] sm:min-h-[40px] rounded-md border border-[var(--color-danger-rule)] bg-card px-3.5 text-xs font-semibold tabular-nums text-[var(--color-danger-ink)] whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
+              >
+                Pakai {formatRupiah(after.recommendedSellPricePerBox)}/box
+              </button>
+            </div>
+          )}
 
         {/* Garis Target Margin & Margin Aktual + Toggle Overhead/Ongkir */}
         <div className="grid grid-cols-1 divide-y divide-rule rounded-lg border border-rule bg-card md:grid-cols-2 md:divide-y-0 md:divide-x overflow-hidden">
@@ -1082,8 +1094,8 @@ export function StepReviewMargin({
                 const isYellow = item.needsConfirmation;
                 const isItemConfirmed = confirmedKeys.includes(`item:${item.ingredientId}`);
                 const hasOwnerEdit =
-                  ownerPrices[item.ingredientId] !== undefined ||
-                  ownerAddonCosts[item.ingredientId] !== undefined;
+                  Object.hasOwn(ownerPrices, item.ingredientId) ||
+                  Object.hasOwn(ownerAddonCosts, item.ingredientId);
                 const layerMeta = LAYER_META[item.priceLayer];
 
                 return (
@@ -1133,8 +1145,8 @@ export function StepReviewMargin({
                           </label>
                           <NumericInput
                             id={`price-${item.ingredientId}`}
-                            min={0}
-                            step={100}
+                            min={1}
+                            step={1}
                             value={item.unitPrice}
                             onCommit={(nextPrice) => onIngredientPriceChange(item, nextPrice)}
                             className="nr-input nr-tabular tabular-nums min-h-[44px] sm:min-h-[40px] py-1.5 text-base sm:text-sm font-medium"
@@ -1263,7 +1275,7 @@ export function StepReviewMargin({
                         <input
                           type="checkbox"
                           checked={confirmedKeys.includes(flag.key)}
-                          onChange={(e) => onToggleConfirmedKey(flag.key, e.target.checked)}
+                          onChange={(e) => handleToggleGateOrOcrKey(flag.key, e.target.checked)}
                           className="h-4 w-4 accent-[var(--color-accent)]"
                         />
                         <span>Sudah dicek</span>

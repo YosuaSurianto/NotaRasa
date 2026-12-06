@@ -183,23 +183,24 @@ export function hasEmbeddedMetadata(bytes: Uint8Array): boolean {
     return false;
   }
 
-  // PNG: chunk eXIf, atau iTXt berisi XMP.
+  // PNG: chunk eXIf, iTXt, tEXt, atau zTXt di mana pun sebelum IEND (termasuk setelah IDAT).
   if (bytes.length > 8 && asciiAt(bytes, 1, 3) === 'PNG') {
     let offset = 8;
     while (offset + 8 <= bytes.length) {
       const length =
         ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0;
       const type = asciiAt(bytes, offset + 4, 4);
-      if (type === 'eXIf') {
+      if (type === 'eXIf' || type === 'tEXt' || type === 'zTXt' || type === 'iTXt') {
         return true;
       }
-      if (type === 'iTXt' && asciiAt(bytes, offset + 8, 17) === 'XML:com.adobe.xmp') {
-        return true;
-      }
-      if (type === 'IDAT' || type === 'IEND') {
+      if (type === 'IEND') {
         return false;
       }
-      offset += 12 + length;
+      const nextOffset = offset + 12 + length;
+      if (nextOffset <= offset || nextOffset > bytes.length) {
+        return false;
+      }
+      offset = nextOffset;
     }
     return false;
   }

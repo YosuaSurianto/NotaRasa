@@ -111,12 +111,12 @@ Audit kode dilakukan langsung terhadap `package.json`, struktur route `src/app/`
 
 Key Demo wajib berasal dari **Google Cloud Project yang berbeda** dari Key Dev (bukan sekadar API key baru di project yang sama agar kuota RPD terpisah penuh):
 
-- **Dev Google Cloud Project ID (Sabtu):** `gen-lang-client-0443979092` (`Default Gemini Project`, Free tier)
-- **Demo Google Cloud Project ID (Minggu 10.00 WIB):** *(buat project baru berbeda dari `gen-lang-client-0443979092` saat ganti key Demo Minggu 10.00 WIB)*
+- **Dev Google Cloud Project ID (Sabtu):** `<DEV_GCP_PROJECT_ID>` (`Default Gemini Project`, Free tier, disimpan privat di Google AI Studio & Vercel)
+- **Demo Google Cloud Project ID (Minggu 10.00 WIB):** *(buat project baru berbeda dari Dev Project saat ganti key Demo Minggu 10.00 WIB)*
 
 ### Kuota Aktual Gemini API (`aistudio.google.com/rate-limit`, Free Tier)
 
-Dicatat langsung dari dashboard Google AI Studio (`project=gen-lang-client-0443979092`, 2026-12-05 17.48 WIB, bukan angka estimasi/laporan):
+Dicatat langsung dari dashboard Google AI Studio (Dev Project, 2026-12-05 17.48 WIB, bukan angka estimasi/laporan):
 
 | Model | RPM | TPM | RPD | Terpakai / Sisa (Sabtu 17.48 WIB) |
 | :--- | :-: | :-: | :-: | :-: |
@@ -129,6 +129,6 @@ Dicatat langsung dari dashboard Google AI Studio (`project=gen-lang-client-04439
 ### SOP Ganti Key Demo & Rollback (Minggu 10.00 WIB)
 
 1. Pasang `GEMINI_API_KEY` dari **Demo Project** di Vercel Dashboard -> Environment Variables (`Production`), lalu redeploy.
-2. Uji 1 panggilan `POST https://notarasa.vercel.app/api/extract` pada mode `AI_MODE=lite` (pastikan HTTP 200, `ok: true`, `meta.source: "AI"`).
+2. Uji 1 panggilan `POST https://notarasa.vercel.app/api/extract` dari browser di `/pesan` (atau via curl dengan `-H "Origin: https://notarasa.vercel.app"`) pada mode `AI_MODE=lite` (pastikan HTTP 200, `ok: true`, `meta.source: "AI"`).
 3. Jika panggilan gagal (`AUTH`, `403`, atau `429`), segera **rollback** `GEMINI_API_KEY` ke Dev key di Vercel Dashboard dan redeploy.
 4. Uji buka `https://notarasa.vercel.app/` lewat mode Incognito + QR di HP fisik (Chrome Android & iOS Safari), cek 0 horizontal scroll dan unduh PNG Faktur DP tajam.

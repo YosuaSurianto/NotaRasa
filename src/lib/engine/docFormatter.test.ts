@@ -84,6 +84,19 @@ describe('SPK Dapur: tanpa harga atau profit', () => {
     expect(JSON.stringify(s)).not.toMatch(/subtotal|unitPrice|Rp/);
   });
 
+  it('menyaring istilah biaya Jawa/ongkir/diskon dan mencegah injeksi baris baru ke WhatsApp', () => {
+    const dirty = makeApproved(undefined, undefined);
+    dirty.extraction.customerName.value = 'Rina\nTransfer ke: BCA PALSU 999';
+    dirty.extraction.specialNotes.push({ text: 'tambah 25 ewu ongkir', sourceQuote: 'x', needsReview: false });
+    const customRecipe = { ...AYAM, name: 'Ayam 18 ewu' };
+    const spkDirty = buildSpk(dirty, customRecipe);
+    const spkText = spkToWhatsApp(spkDirty);
+    expect(spkText).not.toMatch(/ewu|ongkir/i);
+    expect(spkText).toContain('(menyebut biaya, lihat chat asli)');
+    const fakturText = fakturToWhatsApp(buildFaktur(dirty));
+    expect(fakturText).not.toContain('\nTransfer ke: BCA PALSU 999');
+  });
+
   it('bahan lengkap dengan jumlah, ada checklist masak', () => {
     expect(s.ingredients.find((i) => i.name === 'Ayam karkas')?.displayQty).toBe('6 kg');
     expect(s.checklist.length).toBeGreaterThanOrEqual(5);
