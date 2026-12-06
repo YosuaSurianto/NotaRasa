@@ -30,12 +30,12 @@ const MiB = 1024 * 1024;
 export const EXTRACT_LIMITS = {
   maxScreenshots: 3,
   maxReceipts: 1,
-  /** Batas VN dari PRD. */
-  maxVoiceNoteBytes: 1.5 * MiB,
-  /** Total semua file, batas PRD (anti 413 Vercel Hobby 4,5 MB). */
-  maxTotalFileBytes: 3.5 * MiB,
-  /** Header Content-Length yang masih diproses, cadangan untuk field teks dan batas multipart. */
-  maxRequestBytes: 4 * MiB,
+  /** Batas VN longgar untuk rekaman panjang pelanggan sambil tetap aman di bawah batas Vercel. */
+  maxVoiceNoteBytes: 4 * MiB,
+  /** Total semua file (anti 413 Vercel 4,5 MB desimal = 4.500.000 B). */
+  maxTotalFileBytes: 4 * MiB,
+  /** Header Content-Length yang masih diproses (< 4.500.000 B Vercel), cadangan teks chat dan multipart. */
+  maxRequestBytes: 4.25 * MiB,
   maxChatChars: 20_000,
   maxRecipes: 30,
   /** Jumlah part multipart yang wajar (chat, 3 screenshot, nota, VN, recipes, dan sedikit cadangan). */
@@ -76,8 +76,8 @@ const USER_MESSAGES: Record<ExtractErrorCode, string> = {
   FORBIDDEN_ORIGIN: 'Permintaan dari situs lain tidak diizinkan.',
   RATE_LIMITED: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi, atau isi pesanan secara manual di Langkah 2.',
   INVALID_INPUT: 'Input tidak valid.',
-  PAYLOAD_TOO_LARGE: 'File terlalu besar. Kompres foto dan pastikan total di bawah 3,5 MB, voice note di bawah 1,5 MB.',
-  UNSUPPORTED_MEDIA: 'Format file tidak didukung. Gunakan JPG, PNG, WebP, HEIC untuk gambar dan OGG, MP3, WAV, M4A untuk audio.',
+  PAYLOAD_TOO_LARGE: 'File terlalu besar. Pastikan total lampiran & voice note di bawah 4 MB (batas server Vercel 4,5 MB).',
+  UNSUPPORTED_MEDIA: 'Format file tidak didukung. Gunakan JPG, PNG, WebP, HEIC untuk gambar dan OGG, MP3, WAV, M4A, MP4 untuk audio.',
   INTERNAL: 'Terjadi gangguan di server. Isi pesanan secara manual di Langkah 2.',
 };
 

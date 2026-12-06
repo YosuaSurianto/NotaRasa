@@ -26,7 +26,7 @@ describe('sniffMedia: gambar', () => {
 });
 
 describe('sniffMedia: audio', () => {
-  it('OGG (voice note WhatsApp Opus), MP3 dengan ID3, MP3 tanpa ID3, WAV, FLAC, M4A, AAC', () => {
+  it('OGG (voice note WhatsApp Opus), MP3 dengan ID3, MP3 tanpa ID3, WAV, FLAC, M4A, MP4, AAC', () => {
     expect(sniffMedia(OGG_OPUS)).toEqual({ kind: 'audio', mimeType: 'audio/ogg' });
     expect(sniffMedia(bytes('OggS', 0, 2, ...new Array(24).fill(0), 1, 'vorbis'))).toEqual({ kind: 'audio', mimeType: 'audio/ogg' });
     expect(sniffMedia(bytes('ID3', 3))).toEqual({ kind: 'audio', mimeType: 'audio/mpeg' });
@@ -34,13 +34,15 @@ describe('sniffMedia: audio', () => {
     expect(sniffMedia(bytes('RIFF', 0, 0, 0, 0, 'WAVE'))).toEqual({ kind: 'audio', mimeType: 'audio/wav' });
     expect(sniffMedia(bytes('fLaC'))).toEqual({ kind: 'audio', mimeType: 'audio/flac' });
     expect(sniffMedia(bytes(0, 0, 0, 32, 'ftyp', 'M4A '))).toEqual({ kind: 'audio', mimeType: 'audio/m4a' });
+    for (const brand of ['isom', 'iso2', 'mp41', 'mp42']) {
+      expect(sniffMedia(bytes(0, 0, 0, 32, 'ftyp', brand))).toEqual({ kind: 'audio', mimeType: 'audio/mp4' });
+    }
     expect(sniffMedia(bytes(0xff, 0xf1, 0x50))).toEqual({ kind: 'audio', mimeType: 'audio/aac' });
   });
 
-  it('video yang berbagi kontainer ditolak: Ogg Theora, MP4 (isom, mp42, mp41), WebM', () => {
+  it('video yang berbagi kontainer tetap ditolak: Ogg Theora, WebM', () => {
     expect(sniffMedia(bytes('OggS', 0, 2, ...new Array(22).fill(0), 1, 42, 0x80, 'theora'))).toBeNull();
     expect(sniffMedia(bytes('OggS', 0, 2))).toBeNull();
-    for (const brand of ['isom', 'mp42', 'mp41']) expect(sniffMedia(bytes(0, 0, 0, 32, 'ftyp', brand))).toBeNull();
     expect(sniffMedia(bytes(0x1a, 0x45, 0xdf, 0xa3))).toBeNull();
   });
 });

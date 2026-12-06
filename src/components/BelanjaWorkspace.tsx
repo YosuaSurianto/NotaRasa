@@ -335,7 +335,9 @@ function BelanjaWorkspaceInner({
                     key={order.orderId}
                     className={[
                       "p-3.5 transition-colors duration-150",
-                      isSelected ? "bg-[var(--color-accent-soft)]/50" : "bg-card hover:bg-paper/45",
+                      isSelected
+                        ? "border-l-[3px] border-l-accent bg-paper"
+                        : "bg-card hover:bg-paper/45",
                     ].join(" ")}
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -416,7 +418,7 @@ function BelanjaWorkspaceInner({
             {!batchCheck.ok ? (
               <div
                 role="status"
-                className="no-print flex items-start gap-2.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 p-4 text-sm text-[var(--color-warn-ink)]"
+                className="no-print flex items-start gap-2.5 rounded-lg border border-rule border-l-[3px] border-l-[var(--color-warn)] bg-card p-4 text-sm text-ink"
               >
                 {selectedOrders.length >= 2 ? (
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warn)]" aria-hidden="true" />

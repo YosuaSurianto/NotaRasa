@@ -37,11 +37,11 @@ import {
 import { extractDateTimeHintsFromChat } from "@/lib/dateTimeParser";
 
 export const MAX_SCREENSHOT_COUNT = 3;
-export const MAX_VOICE_NOTE_BYTES = Math.round(1.5 * 1024 * 1024); // 1,5 MiB (selaras dengan server)
-export const MAX_TOTAL_PAYLOAD_BYTES = Math.round(3.5 * 1024 * 1024); // 3,5 MiB (3.670.016 B)
+export const MAX_VOICE_NOTE_BYTES = 4 * 1024 * 1024; // 4 MiB (selaras dengan server, aman di bawah 4,5 MB Vercel)
+export const MAX_TOTAL_PAYLOAD_BYTES = 4 * 1024 * 1024; // 4 MiB (4.194.304 B < 4,5 MB Vercel)
 const API_EXTRACT_TIMEOUT_MS = 55_000;
 
-const SUPPORTED_AUDIO_EXTENSIONS = /\.(ogg|mp3|wav|m4a|aac|opus)$/i;
+const SUPPORTED_AUDIO_EXTENSIONS = /\.(ogg|mp3|wav|m4a|mp4|aac|opus)$/i;
 
 export interface ExtractMeta {
   modelUsed: string | null;
@@ -115,7 +115,7 @@ const AI_PROGRESS_STAGES = [
 
 function isSupportedAudioFile(file: File): boolean {
   const mime = (file.type || "").toLowerCase();
-  if (mime.startsWith("audio/")) {
+  if (mime.startsWith("audio/") || mime === "video/mp4") {
     return true;
   }
   return SUPPORTED_AUDIO_EXTENSIONS.test(file.name || "");
@@ -337,7 +337,7 @@ export function StepInput({
     if (voiceInputRef.current) voiceInputRef.current.value = "";
   }
 
-  // Hitung ukuran payload total secara real-time (maksimal 3,5 MB).
+  // Hitung ukuran payload total secara real-time (maksimal 4 MB).
   const sizeSummary = useMemo(() => {
     const textBytes = getUtf8ByteLength(rawChat);
     const screenshotBytes = screenshots.reduce((sum, item) => sum + item.compressedBytes, 0);
@@ -404,7 +404,7 @@ export function StepInput({
         const compressed = await compressImageToUnder200KB(file);
         if (runningBytes + compressed.compressedBytes > MAX_TOTAL_PAYLOAD_BYTES) {
           setErrorMessage(
-            `Total ukuran lampiran melebihi batas 3,5 MB. Kurangi ukuran atau hapus file lain terlebih dahulu.`,
+            `Total ukuran lampiran melebihi batas 4 MB. Kurangi ukuran atau hapus file lain terlebih dahulu.`,
           );
           break;
         }
@@ -457,7 +457,7 @@ export function StepInput({
         sizeSummary.totalBytes - (receiptPhoto?.compressedBytes ?? 0);
       if (baseWithoutOldReceipt + compressed.compressedBytes > MAX_TOTAL_PAYLOAD_BYTES) {
         setErrorMessage(
-          "Total ukuran file melebihi batas 3,5 MB. Hapus lampiran lain sebelum mengunggah foto nota.",
+          "Total ukuran file melebihi batas 4 MB. Hapus lampiran lain sebelum mengunggah foto nota.",
         );
         return;
       }
@@ -494,7 +494,7 @@ export function StepInput({
 
     setErrorMessage(null);
     if (!isSupportedAudioFile(file)) {
-      setErrorMessage("Format audio VN belum didukung. Gunakan file .ogg, .mp3, atau .wav.");
+      setErrorMessage("Format audio VN belum didukung. Gunakan file .ogg, .opus, .mp3, .wav, .m4a, atau .mp4.");
       return;
     }
     if (file.size === 0) {
@@ -503,7 +503,7 @@ export function StepInput({
     }
     if (file.size > MAX_VOICE_NOTE_BYTES) {
       setErrorMessage(
-        `Ukuran VN (${formatFileSize(file.size)}) melebihi batas maksimal 1,5 MB. Gunakan rekaman yang lebih singkat.`,
+        `Ukuran VN (${formatFileSize(file.size)}) melebihi batas maksimal 4 MB (batas upload server Vercel 4,5 MB). Gunakan format .ogg/.mp3 atau potong rekaman.`,
       );
       return;
     }
@@ -511,7 +511,7 @@ export function StepInput({
     const baseWithoutOldVoice = sizeSummary.totalBytes - (voiceNote?.sizeBytes ?? 0);
     if (baseWithoutOldVoice + file.size > MAX_TOTAL_PAYLOAD_BYTES) {
       setErrorMessage(
-        `Ukuran VN (${formatFileSize(file.size)}) membuat total lampiran melebihi batas 3,5 MB. Gunakan rekaman yang lebih singkat.`,
+        `Ukuran VN (${formatFileSize(file.size)}) membuat total lampiran melebihi batas 4 MB. Kurangi lampiran foto atau gunakan audio yang lebih singkat.`,
       );
       return;
     }
@@ -564,7 +564,7 @@ export function StepInput({
 
       if (sizeSummary.isOverLimit) {
         setErrorMessage(
-          `Total ukuran lampiran (${formatFileSize(sizeSummary.totalBytes)}) melebihi batas 3,5 MB. Hapus sebagian lampiran sebelum melanjutkan.`,
+          `Total ukuran lampiran (${formatFileSize(sizeSummary.totalBytes)}) melebihi batas 4 MB. Hapus sebagian lampiran sebelum melanjutkan.`,
         );
         return;
       }
@@ -852,7 +852,7 @@ export function StepInput({
             Lampiran Opsional
           </h2>
           <span className="text-xs text-muted">
-            Foto dikompres otomatis &lt;200 KB · Batas total 3,5 MB
+            Foto dikompres otomatis &lt;200 KB · Batas total 4 MB
           </span>
         </div>
 
@@ -884,7 +884,7 @@ export function StepInput({
               className={[
                 "inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-150",
                 screenshots.length > 0
-                  ? "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]"
+                  ? "border-[var(--color-ok-ink)] bg-[var(--color-ok-ink)] text-card"
                   : "border-rule bg-paper text-ink hover:bg-paper-2",
                 screenshots.length >= MAX_SCREENSHOT_COUNT || isSubmitting || isCompressing
                   ? "opacity-50 pointer-events-none"
@@ -935,7 +935,7 @@ export function StepInput({
                 className={[
                   "inline-flex min-h-[44px] sm:min-h-[38px] cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-150",
                   receiptPhoto !== null
-                    ? "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]"
+                    ? "border-[var(--color-ok-ink)] bg-[var(--color-ok-ink)] text-card"
                     : "border-rule bg-paper text-ink hover:bg-paper-2",
                   isSubmitting || isCompressing ? "opacity-50 pointer-events-none" : "",
                 ].join(" ")}
@@ -994,7 +994,7 @@ export function StepInput({
                   </span>
                 </p>
                 <p className="text-xs text-ink-2">
-                  Format .ogg, .mp3, .wav, atau .m4a (maksimal 1,5 MB)
+                  Format .ogg, .mp3, .wav, .m4a, atau .mp4 (maksimal 4 MB)
                 </p>
               </div>
             </div>
@@ -1003,7 +1003,7 @@ export function StepInput({
               className={[
                 "inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-150",
                 voiceNote !== null
-                  ? "border-[var(--color-ok-rule)] bg-[var(--color-ok-bg)] text-[var(--color-ok-ink)]"
+                  ? "border-[var(--color-ok-ink)] bg-[var(--color-ok-ink)] text-card"
                   : "border-rule bg-paper text-ink hover:bg-paper-2",
                 isSubmitting || isCompressing ? "opacity-50 pointer-events-none" : "",
               ].join(" ")}
@@ -1014,7 +1014,7 @@ export function StepInput({
               ref={voiceInputRef}
               id={voiceInputId}
               type="file"
-              accept="audio/*,.ogg,.mp3,.wav,.m4a,.aac"
+              accept="audio/*,video/mp4,.ogg,.opus,.mp3,.wav,.m4a,.mp4,.aac"
               disabled={isSubmitting || isCompressing}
               onChange={handleVoiceChange}
               className="sr-only text-base"
@@ -1090,11 +1090,11 @@ export function StepInput({
         </div>
       )}
 
-      {/* Live Size Meter Total 3,5 MB (tampil saat ada lampiran atau mendekati batas) */}
+      {/* Live Size Meter Total 4 MB (tampil saat ada lampiran atau mendekati batas) */}
       {(screenshots.length > 0 || receiptPhoto !== null || voiceNote !== null || sizeSummary.pct > 0) && (
         <div className="rounded-lg border border-rule bg-card px-4 py-2.5 space-y-1.5">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-medium text-ink-2">Total ukuran data (maks. 3,5 MB)</span>
+            <span className="font-medium text-ink-2">Total ukuran data (maks. 4 MB)</span>
             <span
               className={[
                 "nr-tabular tabular-nums font-semibold",
@@ -1105,12 +1105,12 @@ export function StepInput({
                     : "text-ink",
               ].join(" ")}
             >
-              {formatFileSize(sizeSummary.totalBytes)} / 3,5 MB ({sizeSummary.pct}%)
+              {formatFileSize(sizeSummary.totalBytes)} / 4 MB ({sizeSummary.pct}%)
             </span>
           </div>
           <div
             role="progressbar"
-            aria-label="Total ukuran lampiran terhadap batas 3,5 MB"
+            aria-label="Total ukuran lampiran terhadap batas 4 MB"
             aria-valuemin={0}
             aria-valuemax={MAX_TOTAL_PAYLOAD_BYTES}
             aria-valuenow={Math.min(sizeSummary.totalBytes, MAX_TOTAL_PAYLOAD_BYTES)}

@@ -4,7 +4,7 @@ Aplikasi web mobile-first untuk pemilik katering rumahan di Yogyakarta (Jogja AI
 
 ## Alur Inti 3 Langkah
 
-1. **Langkah 1 - Input Pesanan:** Tempel teks chat WA, unggah 1-3 screenshot WA, 1 foto nota belanja (kompresi `<canvas>` <200 KB/foto), 1 voice note WA (<=1,5 MB), atau pilih 2 Preset Demo (0 kuota API, `<200ms`, bisa langsung diedit juri).
+1. **Langkah 1 - Input Pesanan:** Tempel teks chat WA, unggah 1-3 screenshot WA, 1 foto nota belanja (kompresi `<canvas>` <200 KB/foto), 1 voice note WA (<=4 MB), atau pilih 2 Preset Demo (0 kuota API, `<200ms`, bisa langsung diedit juri).
 2. **Langkah 2 - Periksa & Amankan Margin (Gerbang Manusia):** Tinjau hasil ekstraksi + kutipan sumber, revisi batal dicoret merah, item ragu/estimasi bertanda kuning `Perlu dicek`, perbandingan **Sebelum Revisi vs Sesudah Revisi**, slider Target Margin (default 50%), dan toggle Biaya Operasional/Ongkir. Tombol penerbitan terkunci sampai seluruh item kuning dikonfirmasi pemilik.
 3. **Langkah 3 - 3 Dokumen Sinkron:**
    - **Faktur DP** (salin WA, tautan `wa.me`, ekspor PNG/PDF)
@@ -45,7 +45,7 @@ npm run build      # production build Next.js
   - Default `AI_MODE=lite`: `gemini-3.5-flash-lite` (`minimal`, 8 dtk) -> `gemini-3.6-flash` (`low`, 8 dtk) -> Lapis 4 Mode Manual.
   - Mode demo `AI_MODE=demo`: `gemini-4-hydrogen` (`low`, 10 dtk) -> `gemini-3.5-flash-lite` -> `gemini-3.6-flash` -> Lapis 4 Mode Manual.
 - **Cache 2 Lapis:** Preset Demo Cache statis (`src/data/demoPresets.ts`, 0 kuota, `<200ms`) + SHA-256 Client Cache (`src/lib/ai/cache.ts`, `sessionStorage`, LRU maks. 5 entri).
-- **Anti-413 Vercel Hobby:** Kompresi gambar di browser <200 KB/foto, batas VN <=1,5 MB, batas total payload <=3,5 MB, validasi magic-byte di server.
+- **Anti-413 Vercel Hobby:** Kompresi gambar di browser <200 KB/foto, batas VN <=4 MB, batas total file <=4 MB (aman di bawah limit 4,5 MB Vercel), validasi magic-byte di server.
 
 ### Diagram AI vs Kode Deterministik
 

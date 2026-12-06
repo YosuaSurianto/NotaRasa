@@ -92,6 +92,7 @@ function syncClonedFormControls(source: HTMLElement, clone: HTMLElement): void {
 }
 
 function flattenScrollContainers(root: HTMLElement): void {
+  root.classList.remove("animate-step-enter", "animate-shimmer", "animate-num-flash");
   root.style.width = `${EXPORT_CARD_WIDTH}px`;
   root.style.maxWidth = `${EXPORT_CARD_WIDTH}px`;
   root.style.maxHeight = "none";
@@ -101,16 +102,33 @@ function flattenScrollContainers(root: HTMLElement): void {
   root.style.overflowY = "visible";
   root.style.boxShadow = "none";
   root.style.backdropFilter = "none";
+  root.style.animation = "none";
+  root.style.transition = "none";
+  root.style.opacity = "1";
+  root.style.transform = "none";
   root.style.margin = "0";
 
   const descendants = root.querySelectorAll<HTMLElement>("*");
   descendants.forEach((el) => {
+    // Hentikan animasi masuk (.animate-step-enter dimulai dari opacity: 0 saat clone masuk DOM)
+    // agar toBlob tidak menyalin computed opacity: 0 dan menghasilkan PNG kosong.
+    const hadAnimationClass =
+      el.classList.contains("animate-step-enter") ||
+      el.classList.contains("animate-shimmer") ||
+      el.classList.contains("animate-num-flash");
+    if (hadAnimationClass) {
+      el.classList.remove("animate-step-enter", "animate-shimmer", "animate-num-flash");
+      el.style.opacity = "1";
+      el.style.transform = "none";
+    }
     el.style.maxHeight = "none";
     el.style.overflow = "visible";
     el.style.overflowX = "visible";
     el.style.overflowY = "visible";
     el.style.boxShadow = "none";
     el.style.backdropFilter = "none";
+    el.style.animation = "none";
+    el.style.transition = "none";
   });
 }
 
@@ -356,7 +374,7 @@ export function DocumentExportCard({
               type="button"
               onClick={handleCopyWa}
               title="Teks panjang (>1.000 karakter): salin teks lalu tempel di WhatsApp agar tidak terpotong."
-              className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)]/60 px-3 text-xs sm:text-sm font-medium text-[var(--color-warn-ink)] whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-warn-bg)]"
+              className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-rule bg-card px-3 text-xs sm:text-sm font-medium text-ink whitespace-nowrap transition-colors duration-150 hover:bg-paper-2"
             >
               <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Salin untuk WA</span>

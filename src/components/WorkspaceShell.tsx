@@ -914,7 +914,7 @@ function WorkspaceWorkbench({
       >
         {extraction === null ? (
           <div className="rounded-lg border border-rule bg-card overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-dashed border-rule-2 bg-paper-2/65 px-4 py-3">
+            <div className="flex items-center justify-between gap-2 border-b border-rule bg-paper px-4 py-3">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-2">
                 Slip Pratinjau Kerja
               </span>
@@ -922,7 +922,7 @@ function WorkspaceWorkbench({
             </div>
 
             {/* Status Masukan Aktif */}
-            <div className="px-4 py-3.5 space-y-2 border-b border-dashed border-rule-2">
+            <div className="px-4 py-3.5 space-y-2 border-b border-rule">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">
                 Masukan Siap Diproses
               </p>
@@ -957,7 +957,7 @@ function WorkspaceWorkbench({
             </div>
 
             {/* Acuan Inti Pasar Beringharjo Live */}
-            <div className="px-4 py-3.5 space-y-2 border-b border-dashed border-rule-2">
+            <div className="px-4 py-3.5 space-y-2 border-b border-rule">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted">
                   Acuan Beringharjo
@@ -1010,7 +1010,7 @@ function WorkspaceWorkbench({
           </div>
         ) : (
           <div className="animate-step-enter rounded-lg border border-rule bg-card overflow-hidden">
-            <div className="flex items-center justify-between gap-2 border-b border-dashed border-rule-2 bg-paper-2/65 px-4 py-3">
+            <div className="flex items-center justify-between gap-2 border-b border-rule bg-paper px-4 py-3">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-2">
                 Slip Ringkasan Pesanan
               </span>
@@ -1020,7 +1020,7 @@ function WorkspaceWorkbench({
             </div>
 
             {/* Angka Inti (Modal Bahan & Margin) */}
-            <div className="grid grid-cols-2 divide-x divide-rule border-b border-dashed border-rule-2 bg-paper/45">
+            <div className="grid grid-cols-2 divide-x divide-rule border-b border-rule bg-card">
               <div className="px-4 py-3.5">
                 <span className="block text-[11px] font-medium uppercase tracking-wide text-ink-2">
                   Modal Bahan
@@ -1068,7 +1068,7 @@ function WorkspaceWorkbench({
               </div>
             </div>
 
-            <dl className="divide-y divide-dashed divide-rule px-4 text-sm">
+            <dl className="divide-y divide-rule px-4 text-sm">
               <div className="flex items-center justify-between gap-4 py-2.5">
                 <dt className="text-ink-2">Uang Belanja Pasar</dt>
                 <dd
@@ -1127,7 +1127,7 @@ function WorkspaceWorkbench({
                   <button
                     type="button"
                     onClick={scrollToConfirmationGate}
-                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-4 text-xs font-semibold text-[var(--color-warn-ink)] whitespace-nowrap transition-colors duration-150 hover:bg-[var(--color-warn-bg)]/80"
+                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-ink px-4 text-xs font-semibold text-card whitespace-nowrap transition-opacity duration-150 hover:opacity-90"
                   >
                     <span>
                       {unresolvedReviewFlags.length > 0
@@ -1191,7 +1191,7 @@ function WorkspaceWorkbench({
               <button
                 type="button"
                 onClick={scrollToConfirmationGate}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-[var(--color-warn-rule)] bg-[var(--color-warn-bg)] px-3 text-xs font-semibold text-[var(--color-warn-ink)] whitespace-nowrap transition-colors duration-150"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-ink px-3.5 text-xs font-semibold text-card whitespace-nowrap transition-opacity duration-150 hover:opacity-90"
               >
                 {gatePendingCount > 0
                   ? `${unresolvedReviewFlags.length > 0 ? `Cek ${unresolvedReviewFlags.length} item` : "Periksa & Cek"}`

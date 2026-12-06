@@ -20,6 +20,7 @@ function ascii(bytes: Uint8Array, start: number, end: number): string {
 
 const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis']);
 const HEIF_BRANDS = new Set(['mif1', 'msf1']);
+const MP4_AUDIO_BRANDS = new Set(['isom', 'iso2', 'mp41', 'mp42', 'mp4a']);
 
 /** Kembalikan jenis dan MIME bila formatnya dikenal dan didukung Gemini, selain itu null. */
 export function sniffMedia(bytes: Uint8Array): SniffedMedia | null {
@@ -66,14 +67,16 @@ export function sniffMedia(bytes: Uint8Array): SniffedMedia | null {
     return null;
   }
 
-  // Kontainer ISO (ftyp): HEIC dan HEIF untuk gambar, selain itu M4A untuk audio
+  // Kontainer ISO (ftyp): HEIC dan HEIF untuk gambar, M4A dan MP4 (isom/iso2/mp41/mp42) untuk audio
   if (ascii(bytes, 4, 8) === 'ftyp') {
     const brand = ascii(bytes, 8, 12).toLowerCase();
     if (HEIC_BRANDS.has(brand)) return { kind: 'image', mimeType: 'image/heic' };
     if (HEIF_BRANDS.has(brand)) return { kind: 'image', mimeType: 'image/heif' };
-    // Hanya brand audio. isom, mp41, mp42 dipakai juga oleh video MP4, jadi ditolak.
     if (brand === 'm4a ' || brand === 'm4b ') {
       return { kind: 'audio', mimeType: 'audio/m4a' };
+    }
+    if (MP4_AUDIO_BRANDS.has(brand)) {
+      return { kind: 'audio', mimeType: 'audio/mp4' };
     }
     return null;
   }
