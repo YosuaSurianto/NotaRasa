@@ -109,6 +109,7 @@ export function LandingExperience() {
     let targetProgress = 0;
     let smoothProgress = 0;
     let rafId: number | null = null;
+    let lastTickTime = 0;
     let lastStopIdx = -1;
     let currentIsMobile: boolean | null = null;
     let scrubber: SpriteCanvasScrubber | null = null;
@@ -183,20 +184,27 @@ export function LandingExperience() {
       }
     };
 
-    const tick = () => {
+    const tick = (now: number) => {
       rafId = null;
       if (prefersReduced) {
         smoothProgress = targetProgress;
+        lastTickTime = 0;
         applyVisuals(smoothProgress);
         return;
       }
+      const dt = lastTickTime > 0 ? Math.min(0.05, (now - lastTickTime) / 1000) : 1 / 60;
+      lastTickTime = now;
+
       const diff = targetProgress - smoothProgress;
-      if (Math.abs(diff) < 0.0005) {
+      if (Math.abs(diff) < 0.0003) {
         smoothProgress = targetProgress;
+        lastTickTime = 0;
         applyVisuals(smoothProgress);
         return;
       }
-      smoothProgress += diff * 0.22;
+      // Refresh-rate independent exponential smoothing (identical silky feel on 60Hz, 120Hz, 144Hz)
+      const alpha = 1 - Math.exp(-dt * 9.5);
+      smoothProgress += diff * alpha;
       applyVisuals(smoothProgress);
       rafId = requestAnimationFrame(tick);
     };
@@ -204,6 +212,7 @@ export function LandingExperience() {
     const scheduleTick = () => {
       targetProgress = readScrollProgress();
       if (rafId === null) {
+        lastTickTime = 0;
         rafId = requestAnimationFrame(tick);
       }
     };

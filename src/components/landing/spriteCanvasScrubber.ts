@@ -1,5 +1,5 @@
 export interface SpriteProfile {
-  urls: readonly [string, string, string];
+  urls: readonly string[];
   cols: number;
   rows: number;
   cellW: number;
@@ -9,15 +9,24 @@ export interface SpriteProfile {
 
 export const DESKTOP_SPRITES: SpriteProfile = {
   urls: [
-    "/media/sprites/desktop_1.webp",
-    "/media/sprites/desktop_2.webp",
-    "/media/sprites/desktop_3.webp",
+    "/media/sprites/desktop_hd_1.webp",
+    "/media/sprites/desktop_hd_2.webp",
+    "/media/sprites/desktop_hd_3.webp",
+    "/media/sprites/desktop_hd_4.webp",
+    "/media/sprites/desktop_hd_5.webp",
+    "/media/sprites/desktop_hd_6.webp",
+    "/media/sprites/desktop_hd_7.webp",
+    "/media/sprites/desktop_hd_8.webp",
+    "/media/sprites/desktop_hd_9.webp",
+    "/media/sprites/desktop_hd_10.webp",
+    "/media/sprites/desktop_hd_11.webp",
+    "/media/sprites/desktop_hd_12.webp",
   ],
-  cols: 4,
-  rows: 6,
-  cellW: 854,
-  cellH: 480,
-  totalFrames: 72,
+  cols: 3,
+  rows: 4,
+  cellW: 1280,
+  cellH: 720,
+  totalFrames: 144,
 };
 
 export const MOBILE_SPRITES: SpriteProfile = {
@@ -68,10 +77,11 @@ export interface SpriteCanvasScrubber {
 }
 
 /**
- * Zero-decode-on-scroll 3-sprite Canvas 2D scrubber:
- * - Downloads and decodes only 3 WebP sprite sheets once on load (~0.83 MB mobile / ~1.33 MB desktop).
+ * Zero-decode-on-scroll WebP sprite Canvas 2D scrubber:
+ * - Desktop: 12 native 1280x720 WebP sprite sheets (full 144 frames, zero downscale).
+ * - Mobile: 3 lightweight 405x720 WebP sprite sheets (72 frames, ~0.83 MB total).
  * - Zero video.currentTime seeks, zero HTTP Range stalls, zero per-frame allocations.
- * - Caps internal canvas backing size to source frame density so GPU upscales crisply at 60 FPS.
+ * - Matches DPR up to native sprite cell resolution for crisp rendering at 60 FPS.
  */
 export function createSpriteCanvasScrubber(
   canvas: HTMLCanvasElement,
@@ -80,7 +90,7 @@ export function createSpriteCanvasScrubber(
 ): SpriteCanvasScrubber {
   const ctx = canvas.getContext("2d", { alpha: false });
   const abortController = new AbortController();
-  const sprites: (SpriteAsset | null)[] = [null, null, null];
+  const sprites: (SpriteAsset | null)[] = new Array(profile.urls.length).fill(null);
   const framesPerSprite = profile.cols * profile.rows;
 
   let destroyed = false;
@@ -143,13 +153,19 @@ export function createSpriteCanvasScrubber(
     const ch = canvas.clientHeight || window.innerHeight;
     if (!cw || !ch) return;
 
-    // Match viewport aspect ratio capped at native sprite cell resolution for maximum fill rate
-    const ratio = Math.min(1, profile.cellW / cw);
+    // Preserve native sprite sharpness across Retina/Windows DPR scaling without oversampling
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nativeScale = Math.max(profile.cellW / cw, profile.cellH / ch);
+    const ratio = Math.min(dpr, nativeScale);
     const nextW = Math.max(1, Math.round(cw * ratio));
     const nextH = Math.max(1, Math.round(ch * ratio));
     if (canvas.width !== nextW || canvas.height !== nextH) {
       canvas.width = nextW;
       canvas.height = nextH;
+      if (ctx) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+      }
       forceRedraw = true;
       renderFrame();
     }
@@ -166,7 +182,7 @@ export function createSpriteCanvasScrubber(
     try {
       const res = await fetch(profile.urls[idx], {
         signal: abortController.signal,
-        cache: "force-cache",
+        cache: "default",
       });
       if (!res.ok) return;
       const blob = await res.blob();
@@ -185,10 +201,20 @@ export function createSpriteCanvasScrubber(
   };
 
   resize();
-  // Sprite 0 (frames 0..23) starts immediately; sprites 1 and 2 load in parallel
-  void loadSprite(0);
-  void loadSprite(1);
-  void loadSprite(2);
+  // Prioritize sprite 0 so frame 0 paints first, then stream remaining sheets in small concurrent batches
+  void (async () => {
+    await loadSprite(0);
+    if (destroyed) return;
+    const concurrency = 3;
+    let nextIdx = 1;
+    const worker = async () => {
+      while (!destroyed && nextIdx < profile.urls.length) {
+        const idx = nextIdx++;
+        await loadSprite(idx);
+      }
+    };
+    await Promise.all(Array.from({ length: concurrency }, worker));
+  })();
 
   return {
     setProgress,
