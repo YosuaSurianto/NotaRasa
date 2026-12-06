@@ -316,3 +316,17 @@ h3,
     print-color-adjust: exact;
   }
 }
+
+/* Floating CTA visibility toggled via DOM attribute (0 React re-renders on scroll) */
+.nr-floating-cta {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 6px, 0);
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+
+.nr-floating-cta[data-visible] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0);
+}

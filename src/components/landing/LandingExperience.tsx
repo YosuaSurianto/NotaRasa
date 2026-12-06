@@ -3,6 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SECTION_STOPS, SumbuGauge } from "./SumbuGauge";
+import {
+  createSpriteCanvasScrubber,
+  DESKTOP_SPRITES,
+  MOBILE_SPRITES,
+  type SpriteCanvasScrubber,
+} from "./spriteCanvasScrubber";
 
 // Exact scroll ranges synchronized 1:1 to our 144-frame One-Shot Blender EEVEE flight
 const BEAT_WINDOWS = [
@@ -15,8 +21,6 @@ const BEAT_WINDOWS = [
 ] as const;
 
 const MOBILE_MEDIA_QUERY = "(max-width: 1023px)";
-const DESKTOP_VIDEO_SRC = "/media/jogja-scrollytelling.mp4";
-const MOBILE_VIDEO_SRC = "/media/jogja-scrollytelling-mobile.mp4";
 
 const FEATURES = [
   {
@@ -54,9 +58,9 @@ function beatOpacity(p: number, idx: number): number {
 }
 
 const SHADOW_DISPLAY =
-  "[text-shadow:0_2px_26px_rgba(12,7,5,0.98),0_1px_4px_rgba(12,7,5,1)]";
+  "[text-shadow:0_1px_10px_rgba(12,7,5,0.95)] lg:[text-shadow:0_2px_18px_rgba(12,7,5,0.96),0_1px_3px_rgba(12,7,5,1)]";
 const SHADOW_BODY =
-  "[text-shadow:0_2px_18px_rgba(12,7,5,0.98),0_1px_3px_rgba(12,7,5,1)]";
+  "[text-shadow:0_1px_6px_rgba(12,7,5,0.95)] lg:[text-shadow:0_2px_14px_rgba(12,7,5,0.96),0_1px_2px_rgba(12,7,5,1)]";
 
 /**
  * Editorial Dual-Orientation 3D Scrollytelling Landing Page:
@@ -71,11 +75,9 @@ const SHADOW_BODY =
  */
 export function LandingExperience() {
   const runwayRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const progressBarRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const [activeStop, setActiveStop] = useState(0);
-  const [videoReady, setVideoReady] = useState(false);
+  const [canvasReady, setCanvasReady] = useState(false);
 
   const handleJumpToProgress = useCallback((targetProgress: number) => {
     const runway = runwayRef.current;
@@ -89,46 +91,46 @@ export function LandingExperience() {
 
   useEffect(() => {
     const runway = runwayRef.current;
-    const video = videoRef.current;
-    if (!runway || !video) return;
+    const canvas = canvasRef.current;
+    if (!runway || !canvas) return;
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mobileMq = window.matchMedia(MOBILE_MEDIA_QUERY);
     const beatEls = Array.from(runway.querySelectorAll<HTMLElement>("[data-beat]"));
+    const lastBeatAlpha = new Float32Array(BEAT_WINDOWS.length).fill(-1);
+    const lastBeatVisible = new Uint8Array(BEAT_WINDOWS.length);
+    const lastBeatPointer = new Uint8Array(BEAT_WINDOWS.length);
+
+    const progressBars = Array.from(document.querySelectorAll<HTMLElement>("[data-nr-progress]"));
+    const sectionLabels = Array.from(document.querySelectorAll<HTMLElement>("[data-nr-section-label]"));
+    const floatingCtas = Array.from(document.querySelectorAll<HTMLElement>("[data-nr-floating-cta]"));
+
+    let scrollable = Math.max(1, runway.offsetHeight - window.innerHeight);
     let targetProgress = 0;
     let smoothProgress = 0;
-    let lastSeekTime = -1;
     let rafId: number | null = null;
-    let lastStopIdx = 0;
-    let activeSrc = "";
+    let lastStopIdx = -1;
+    let currentIsMobile: boolean | null = null;
+    let scrubber: SpriteCanvasScrubber | null = null;
 
-    const readScrollProgress = () => {
-      const rect = runway.getBoundingClientRect();
-      const scrollable = Math.max(1, runway.offsetHeight - window.innerHeight);
-      return clamp01(-rect.top / scrollable);
+    const measure = () => {
+      scrollable = Math.max(1, runway.offsetHeight - window.innerHeight);
+      scrubber?.resize();
     };
 
+    const readScrollProgress = () => clamp01(window.scrollY / scrollable);
+
     const applyVisuals = (p: number) => {
-      // 1. Seek all-I-frame Blender video cleanly (idle = 0% CPU/GPU)
-      if (video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0) {
-        const t = Math.min(video.duration - 0.02, Math.max(0, p * video.duration));
-        if (Math.abs(t - lastSeekTime) > 0.006) {
-          try {
-            video.currentTime = t;
-            lastSeekTime = t;
-          } catch {
-            // Ignore seek race before buffer ready
-          }
-        }
-      }
+      // 1. Update pre-decoded 3-sprite Canvas 2D frame cleanly (0 video seek, 0 scroll-time decode)
+      scrubber?.setProgress(p);
 
       // 2. Drive desktop 2px progress hairline
-      if (progressBarRef.current) {
-        progressBarRef.current.style.transform = `scaleX(${p.toFixed(4)})`;
+      for (const bar of progressBars) {
+        bar.style.transform = `scaleX(${p.toFixed(4)})`;
       }
 
-      // 3. Drive 6 editorial compositions smoothly via GPU opacity + transform
-      let dominantIdx = lastStopIdx;
+      // 3. Drive 6 editorial compositions with dirty-check so hidden sections skip style recalc
+      let dominantIdx = Math.max(0, lastStopIdx);
       let maxAlpha = -1;
       for (let i = 0; i < BEAT_WINDOWS.length; i++) {
         const el = beatEls[i];
@@ -137,18 +139,47 @@ export function LandingExperience() {
           maxAlpha = alpha;
           dominantIdx = i;
         }
-        if (el) {
-          el.style.opacity = alpha.toFixed(3);
-          const lift = (1 - alpha) * 14;
+        if (!el) continue;
+
+        const visible = alpha > 0.01 ? 1 : 0;
+        const interactive = alpha > 0.45 ? 1 : 0;
+        if (visible === 0 && lastBeatVisible[i] === 0 && lastBeatAlpha[i] === 0) {
+          continue;
+        }
+
+        if (visible !== lastBeatVisible[i]) {
+          el.style.visibility = visible ? "visible" : "hidden";
+          lastBeatVisible[i] = visible;
+        }
+        if (interactive !== lastBeatPointer[i]) {
+          el.style.pointerEvents = interactive ? "auto" : "none";
+          lastBeatPointer[i] = interactive;
+        }
+
+        const quantizedAlpha = visible ? Math.round(alpha * 250) / 250 : 0;
+        if (quantizedAlpha !== lastBeatAlpha[i]) {
+          lastBeatAlpha[i] = quantizedAlpha;
+          el.style.opacity = quantizedAlpha.toFixed(3);
+          const lift = (1 - quantizedAlpha) * 14;
           el.style.transform = `translate3d(0, ${lift.toFixed(1)}px, 0)`;
-          el.style.pointerEvents = alpha > 0.45 ? "auto" : "none";
-          el.style.visibility = alpha > 0.01 ? "visible" : "hidden";
         }
       }
 
+      // 4. Update active section chrome directly on DOM (zero React re-render during scroll)
       if (dominantIdx !== lastStopIdx) {
         lastStopIdx = dominantIdx;
-        setActiveStop(dominantIdx);
+        const activeMeta = SECTION_STOPS[dominantIdx];
+        for (const label of sectionLabels) {
+          label.textContent = activeMeta.label;
+        }
+        const showFloating = dominantIdx > 0 && dominantIdx < SECTION_STOPS.length - 1;
+        for (const cta of floatingCtas) {
+          cta.toggleAttribute("data-visible", showFloating);
+        }
+        const navItems = document.querySelectorAll<HTMLElement>("[data-nr-nav-item]");
+        for (const item of navItems) {
+          item.toggleAttribute("data-current", item.dataset.nrNavItem === activeMeta.id);
+        }
       }
     };
 
@@ -165,7 +196,7 @@ export function LandingExperience() {
         applyVisuals(smoothProgress);
         return;
       }
-      smoothProgress += diff * 0.16;
+      smoothProgress += diff * 0.22;
       applyVisuals(smoothProgress);
       rafId = requestAnimationFrame(tick);
     };
@@ -177,94 +208,63 @@ export function LandingExperience() {
       }
     };
 
-    const syncVideoSource = () => {
-      const desiredSrc = mobileMq.matches ? MOBILE_VIDEO_SRC : DESKTOP_VIDEO_SRC;
-      if (activeSrc === desiredSrc) return;
-      activeSrc = desiredSrc;
-      lastSeekTime = -1;
-      video.src = desiredSrc;
-      video.load();
+    const syncSpriteMode = () => {
+      const nextIsMobile = mobileMq.matches;
+      if (currentIsMobile === nextIsMobile) return;
+      currentIsMobile = nextIsMobile;
+
+      scrubber?.destroy();
+      setCanvasReady(false);
+      scrubber = createSpriteCanvasScrubber(
+        canvas,
+        nextIsMobile ? MOBILE_SPRITES : DESKTOP_SPRITES,
+        () => {
+          setCanvasReady(true);
+        }
+      );
+      scrubber.setProgress(smoothProgress);
     };
 
-    const handleLoadedData = () => {
-      setVideoReady(true);
-      lastSeekTime = -1;
-      applyVisuals(smoothProgress);
+    const handleResize = () => {
+      measure();
       scheduleTick();
     };
 
-    let unlocked = false;
-    const unlockVideo = () => {
-      if (unlocked) return;
-      unlocked = true;
-      video.muted = true;
-      video.playsInline = true;
-      if (video.readyState < 1) {
-        video.load();
-      }
-      // iOS Safari butuh play()->pause() muted pada gestur sentuh agar seek currentTime tidak membeku
-      const playPromise = video.play();
-      if (playPromise && typeof playPromise.then === "function") {
-        playPromise
-          .then(() => {
-            video.pause();
-            lastSeekTime = -1;
-            applyVisuals(smoothProgress);
-          })
-          .catch(() => {
-            // Low Power Mode memblokir play(): tetap biarkan poster fallback tampil aman
-          });
-      }
-    };
-
-    const handleSuspend = () => {
-      if (video.readyState >= 1) {
-        applyVisuals(smoothProgress);
-      }
-    };
-
-    syncVideoSource();
+    measure();
     targetProgress = readScrollProgress();
     smoothProgress = targetProgress;
+    syncSpriteMode();
     applyVisuals(smoothProgress);
 
-    video.addEventListener("loadeddata", handleLoadedData);
-    video.addEventListener("loadedmetadata", handleLoadedData);
-    video.addEventListener("canplay", handleLoadedData);
-    video.addEventListener("suspend", handleSuspend);
-    mobileMq.addEventListener("change", syncVideoSource);
+    mobileMq.addEventListener("change", syncSpriteMode);
     window.addEventListener("scroll", scheduleTick, { passive: true });
-    window.addEventListener("resize", scheduleTick, { passive: true });
-    window.addEventListener("touchstart", unlockVideo, { passive: true, once: true });
+    window.addEventListener("resize", handleResize, { passive: true });
 
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
-      video.removeEventListener("loadeddata", handleLoadedData);
-      video.removeEventListener("loadedmetadata", handleLoadedData);
-      video.removeEventListener("canplay", handleLoadedData);
-      video.removeEventListener("suspend", handleSuspend);
-      mobileMq.removeEventListener("change", syncVideoSource);
+      scrubber?.destroy();
+      mobileMq.removeEventListener("change", syncSpriteMode);
       window.removeEventListener("scroll", scheduleTick);
-      window.removeEventListener("resize", scheduleTick);
-      window.removeEventListener("touchstart", unlockVideo);
+      window.removeEventListener("resize", handleResize);
     };
   }, []);
 
   return (
     <div className="relative w-full bg-[#140E0B] text-[#FFFDF9]">
       {/* Top Wordmark + Desktop Hairline & CTA + Mobile Bottom Dock */}
-      <SumbuGauge
-        activeStop={activeStop}
-        progressBarRef={progressBarRef}
-        onSelectStop={handleJumpToProgress}
-      />
+      <SumbuGauge onSelectStop={handleJumpToProgress} />
 
       {/* Continuous 6-Act Scrollytelling Runway */}
       <div ref={runwayRef} className="relative h-[640svh] lg:h-[680svh] w-full">
-        {/* Sticky 100dvh Full-Bleed 3D Stage (9:16 mobile / 16:9 desktop) */}
+        {/* Sticky 100dvh Full-Bleed 3D Stage */}
         <div className="sticky top-0 h-[100dvh] w-full overflow-hidden bg-[#140E0B]">
-          {/* Dual-Orientation Instant Poster Fallback (art-directed: hanya unduh 1 poster sesuai viewport) */}
-          <picture className="pointer-events-none absolute inset-0 block h-full w-full">
+          {/* Dual-Orientation Instant Poster Fallback (hidden cleanly once Sprite 1 paints frame 0) */}
+          <picture
+            className={[
+              "pointer-events-none absolute inset-0 block h-full w-full transition-opacity duration-200",
+              canvasReady ? "invisible opacity-0" : "opacity-100",
+            ].join(" ")}
+          >
             <source media="(min-width: 1024px)" srcSet="/media/jogja-scrollytelling-poster.jpg" />
             <img
               src="/media/jogja-scrollytelling-mobile-poster.jpg"
@@ -275,17 +275,13 @@ export function LandingExperience() {
             />
           </picture>
 
-          {/* Single All-I-Frame Blender EEVEE Video */}
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            preload="auto"
-            tabIndex={-1}
-            disablePictureInPicture
+          {/* Pre-Decoded 3-Sprite 72-Frame Blender EEVEE Stage (0 video seeks, 60 FPS desktop & mobile) */}
+          <canvas
+            ref={canvasRef}
+            aria-hidden="true"
             className={[
-              "absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-300 will-change-transform",
-              videoReady ? "opacity-100" : "opacity-0",
+              "pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-200 will-change-transform",
+              canvasReady ? "opacity-100" : "opacity-0",
             ].join(" ")}
           />
 

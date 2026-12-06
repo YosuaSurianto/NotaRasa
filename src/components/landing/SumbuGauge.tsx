@@ -15,26 +15,18 @@ export const SECTION_STOPS = [
 ] as const;
 
 interface SumbuGaugeProps {
-  activeStop: number;
-  progressBarRef: React.RefObject<HTMLDivElement | null>;
   onSelectStop: (progress: number) => void;
 }
 
 /**
- * Product-Focused Landing Navigation Chrome:
- * - Desktop (>= 1024px): Quiet 2px top progress hairline, clean top-left brand mark,
- *   and a refined bottom-right floating "Coba sekarang" pill that auto-hides on Hero
- *   and Closing acts so there are never duplicate CTAs on screen.
- * - Mobile & Portrait Tablet (< 1024px): Clean bottom dock with section counter (1/6..6/6),
- *   slide-up "Navigasi" drawer, and warm amber "Coba sekarang" pill button.
+ * Product-Focused Landing Navigation Chrome (0 React re-renders during scroll):
+ * - Desktop (>= 1024px): Quiet 2px top progress hairline (`data-nr-progress`), top-left wordmark,
+ *   and bottom-right floating "Coba sekarang" pill toggled directly via `data-nr-floating-cta`.
+ * - Mobile (< 1024px): Clean bottom dock (`data-nr-section-label`), slide-up "Navigasi" drawer
+ *   updating active item via `data-nr-nav-item`, and auto-hiding `Coba sekarang` pill.
  */
-export function SumbuGauge({
-  activeStop,
-  progressBarRef,
-  onSelectStop,
-}: SumbuGaugeProps) {
+export function SumbuGauge({ onSelectStop }: SumbuGaugeProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
-  const showDesktopFloatingCta = activeStop > 0 && activeStop < SECTION_STOPS.length - 1;
 
   return (
     <>
@@ -44,7 +36,7 @@ export function SumbuGauge({
         className="pointer-events-none fixed inset-x-0 top-0 z-50 hidden h-[2px] bg-[#FFFDF9]/12 lg:block"
       >
         <div
-          ref={progressBarRef}
+          data-nr-progress
           style={{ transform: "scaleX(0)" }}
           className="h-full w-full origin-left bg-[#F5B84C] will-change-transform"
         />
@@ -71,15 +63,12 @@ export function SumbuGauge({
 
       {/* Desktop bottom-right floating CTA pill (cleanly clears top architecture, hides on Hero/Closing) */}
       <div
-        className={[
-          "fixed bottom-8 right-10 z-40 hidden transition-opacity duration-300 lg:block",
-          showDesktopFloatingCta ? "opacity-100" : "pointer-events-none opacity-0",
-        ].join(" ")}
+        data-nr-floating-cta
+        className="nr-floating-cta fixed bottom-8 right-10 z-40 hidden lg:block"
       >
         <Link
           href="/pesan"
-          tabIndex={showDesktopFloatingCta ? 0 : -1}
-          className="inline-flex min-h-[44px] items-center rounded-full border border-[#F5B84C]/65 bg-[#18110E]/90 px-5 text-[13px] font-semibold tracking-[-0.01em] text-[#FFFDF9] whitespace-nowrap transition-colors duration-200 hover:border-[#F5B84C] hover:bg-[#F5B84C] hover:text-[#18110E] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F5B84C] active:scale-[0.98]"
+          className="inline-flex min-h-[44px] items-center rounded-full border border-[#F5B84C]/65 bg-[#18110E] px-5 text-[13px] font-semibold tracking-[-0.01em] text-[#FFFDF9] whitespace-nowrap transition-colors duration-200 hover:border-[#F5B84C] hover:bg-[#F5B84C] hover:text-[#18110E] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F5B84C] active:scale-[0.98]"
         >
           Coba sekarang
         </Link>
@@ -100,52 +89,47 @@ export function SumbuGauge({
             ) : (
               <Menu className="h-4 w-4 shrink-0 text-[#F5B84C]" aria-hidden="true" />
             )}
-            <span className="truncate font-medium text-[#FFFDF9]">
-              {SECTION_STOPS[activeStop].label}
+            <span data-nr-section-label className="truncate font-medium text-[#FFFDF9]">
+              Beranda
             </span>
           </button>
 
-          {showDesktopFloatingCta && (
-            <Link
-              href="/pesan"
-              className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-[#F5B84C] px-4 text-xs font-bold text-[#18110E] whitespace-nowrap transition-colors active:scale-[0.98] active:bg-[#FFFDF9]"
-            >
-              Coba sekarang
-            </Link>
-          )}
+          <Link
+            href="/pesan"
+            data-nr-floating-cta
+            className="nr-floating-cta inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-[#F5B84C] px-4 text-xs font-bold text-[#18110E] whitespace-nowrap active:scale-[0.98] active:bg-[#FFFDF9]"
+          >
+            Coba sekarang
+          </Link>
         </div>
       </div>
 
-      {/* Mobile Section Navigation Sheet */}
-      {sheetOpen && (
-        <div
-          id="notarasa-mobile-nav"
-          className="fixed inset-x-0 bottom-[56px] z-40 border-t border-[#FFFDF9]/20 bg-[#140E0B] px-4 py-3.5 lg:hidden"
-        >
-          <p className="text-xs font-medium text-[#C8B7A6]">Navigasi</p>
-          <ol className="mt-2 divide-y divide-[#FFFDF9]/12">
-            {SECTION_STOPS.map((stop, idx) => (
-              <li key={stop.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSheetOpen(false);
-                    onSelectStop(stop.progress);
-                  }}
-                  className={[
-                    "flex min-h-[44px] w-full items-center text-left text-sm whitespace-nowrap cursor-pointer",
-                    activeStop === idx
-                      ? "font-bold text-[#F5B84C]"
-                      : "font-medium text-[#F5EFE6]",
-                  ].join(" ")}
-                >
-                  <span>{stop.label}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      {/* Mobile Section Navigation Sheet (kept mounted hidden so active highlight stays in sync) */}
+      <div
+        id="notarasa-mobile-nav"
+        hidden={!sheetOpen}
+        className="fixed inset-x-0 bottom-[56px] z-40 border-t border-[#FFFDF9]/20 bg-[#140E0B] px-4 py-3.5 lg:hidden"
+      >
+        <p className="text-xs font-medium text-[#C8B7A6]">Navigasi</p>
+        <ol className="mt-2 divide-y divide-[#FFFDF9]/12">
+          {SECTION_STOPS.map((stop, idx) => (
+            <li key={stop.id}>
+              <button
+                type="button"
+                data-nr-nav-item={stop.id}
+                data-current={idx === 0 ? "" : undefined}
+                onClick={() => {
+                  setSheetOpen(false);
+                  onSelectStop(stop.progress);
+                }}
+                className="flex min-h-[44px] w-full items-center text-left text-sm font-medium text-[#F5EFE6] whitespace-nowrap cursor-pointer data-[current]:font-bold data-[current]:text-[#F5B84C]"
+              >
+                <span>{stop.label}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
     </>
   );
 }
